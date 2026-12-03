@@ -12,6 +12,7 @@ import { ChildAccountProvider } from './context/ChildAccountContext';
 import { useChildAccount } from './context/useChildAccount';
 import { ProfileProvider } from './context/ProfileContext';
 import { I18nProvider } from './context/I18nContext';
+import { RewardsStore } from './services/RewardsStore';
 
 // Components
 import Layout from './components/layout/Layout';
@@ -165,7 +166,23 @@ const AssistantGate = () => {
 };
 
 const AppContent = () => {
-  const { isAuthenticated, loading } = useChildAccount();
+  const { activeChild, isAuthenticated, loading } = useChildAccount();
+
+  useEffect(() => {
+    if (loading) return undefined;
+
+    const applyRewardTheme = () => {
+      const themeId = isAuthenticated
+        ? RewardsStore.getActiveTheme(activeChild?.childId)
+        : null;
+      if (themeId) document.body.dataset.rewardTheme = themeId;
+      else delete document.body.dataset.rewardTheme;
+    };
+
+    applyRewardTheme();
+    window.addEventListener('makenna-reward-theme-change', applyRewardTheme);
+    return () => window.removeEventListener('makenna-reward-theme-change', applyRewardTheme);
+  }, [activeChild?.childId, isAuthenticated, loading]);
 
   useEffect(() => {
     if (loading) return undefined;

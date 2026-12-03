@@ -61,6 +61,16 @@ describe('RevisionPlannerService', () => {
     }
   });
 
+  it('keeps cards with invalid due dates visible instead of losing them from revision', () => {
+    RevisionPlannerService.seed('child-1', cards);
+    const stored = JSON.parse(localStorage.getItem('makenna_revision_planner_v1'));
+    stored['child-1'].cards[0].dueAt = 'not-a-date';
+    localStorage.setItem('makenna_revision_planner_v1', JSON.stringify(stored));
+
+    expect(RevisionPlannerService.buildPlan('child-1').map(({ id }) => id)).toContain('letter-a');
+    expect(RevisionPlannerService.getSummary('child-1').due).toBe(2);
+  });
+
   it('notifies subscribers on writes', () => {
     const listener = vi.fn();
     const unsubscribe = RevisionPlannerService.subscribe(listener);

@@ -73,7 +73,12 @@ const writeAll = (all) => {
   return true;
 };
 
-const defaultProgress = () => ({ found: [], completed: false, starsAwarded: false });
+const defaultProgress = () => ({
+  found: [],
+  completed: false,
+  starsAwarded: false,
+  rewardClaimed: false,
+});
 
 /** Compare an averaged camera sample with the hunt's reference colours. */
 export const detectColor = (rgb = [], targets = []) => {
@@ -114,8 +119,17 @@ export class CameraHuntService {
 
   static getProgress(childId, huntId) {
     if (!childId || !huntId) return defaultProgress();
+    const hunt = this.getHunt(huntId);
+    if (!hunt) return defaultProgress();
     const record = readAll()[childId]?.[huntId];
-    return { ...defaultProgress(), ...(record || {}) };
+    const progress = { ...defaultProgress(), ...(record || {}) };
+    progress.found = Array.isArray(progress.found)
+      ? [...new Set(progress.found.filter((targetId) => hunt.targets.some((target) => target.id === targetId)))]
+      : [];
+    progress.completed = progress.found.length === hunt.targets.length;
+    progress.starsAwarded = progress.completed && progress.starsAwarded === true;
+    progress.rewardClaimed = progress.rewardClaimed === true || progress.starsAwarded;
+    return progress;
   }
 
   static markFound(childId, huntId, targetId) {
@@ -124,33 +138,38 @@ export class CameraHuntService {
 
     const all = readAll();
     const childHunts = all[childId] || {};
-    const progress = { ...defaultProgress(), ...(childHunts[huntId] || {}) };
+    const progress = this.getProgress(childId, huntId);
     if (progress.found.includes(targetId)) return { ...progress, unchanged: true };
 
     const found = [...progress.found, targetId];
     let completed = progress.completed;
-    let starsAwarded = progress.starsAwarded;
+    let rewardClaimed = progress.rewardClaimed;
+    let starsAwarded = false;
 
     if (found.length >= hunt.targets.length && !completed) {
       completed = true;
-      const state = GamificationService.getState(childId);
-      state.stars = (state.stars || 0) + HUNT_REWARD_STARS;
-      GamificationService.saveState(childId, state);
-      starsAwarded = true;
+      if (!rewardClaimed) {
+        const state = GamificationService.getState(childId);
+        state.stars = Math.max(0, Number(state.stars) || 0) + HUNT_REWARD_STARS;
+        if (!GamificationService.saveState(childId, state)) return null;
+        rewardClaimed = true;
+        starsAwarded = true;
+      }
       if (hunt.id === 'ghana') GamificationService.addBadge(childId, 'ghana_explorer');
     }
 
-    const next = { found, completed, starsAwarded };
+    const next = { found, completed, starsAwarded, rewardClaimed };
     childHunts[huntId] = next;
     all[childId] = childHunts;
     return writeAll(all) ? { ...next } : null;
   }
 
   static reset(childId, huntId) {
-    if (!childId || !huntId) return false;
+    if (!childId || !this.getHunt(huntId)) return false;
     const all = readAll();
     const childHunts = all[childId] || {};
-    childHunts[huntId] = defaultProgress();
+    const progress = this.getProgress(childId, huntId);
+    childHunts[huntId] = { ...defaultProgress(), rewardClaimed: progress.rewardClaimed };
     all[childId] = childHunts;
     return writeAll(all);
   }

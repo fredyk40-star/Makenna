@@ -258,6 +258,46 @@ body[data-top-banner='true'] .update-preview-banner {
   }
 }
 
+body[data-reward-theme='ocean'] {
+  background-image: linear-gradient(to bottom right, #e0f2fe, #f0fdfa, #cffafe) !important;
+}
+
+.dark body[data-reward-theme='ocean'] {
+  background-image: linear-gradient(to bottom right, #082f49, #164e63, #0f172a) !important;
+}
+
+body[data-reward-theme='space'] {
+  background-image: linear-gradient(to bottom right, #ede9fe, #f5f3ff, #dbeafe) !important;
+}
+
+.dark body[data-reward-theme='space'] {
+  background-image: linear-gradient(to bottom right, #111827, #312e81, #0f172a) !important;
+}
+
+body[data-reward-theme='forest'] {
+  background-image: linear-gradient(to bottom right, #dcfce7, #f0fdf4, #ecfccb) !important;
+}
+
+.dark body[data-reward-theme='forest'] {
+  background-image: linear-gradient(to bottom right, #052e16, #14532d, #1c1917) !important;
+}
+
+body[data-reward-theme='rainbow'] {
+  background-image: linear-gradient(to bottom right, #fce7f3, #fef3c7, #ede9fe) !important;
+}
+
+.dark body[data-reward-theme='rainbow'] {
+  background-image: linear-gradient(to bottom right, #4c1d95, #831843, #312e81) !important;
+}
+
+body[data-reward-theme='golden'] {
+  background-image: linear-gradient(to bottom right, #fef3c7, #fffbeb, #fde68a) !important;
+}
+
+.dark body[data-reward-theme='golden'] {
+  background-image: linear-gradient(to bottom right, #451a03, #713f12, #292524) !important;
+}
+
 /* Loading shimmer effect */
 .shimmer {
   background: linear-gradient(

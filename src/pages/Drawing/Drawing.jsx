@@ -13,6 +13,7 @@ const Drawing = () => {
   const { childId } = useChildAccount();
   const [savedDrawings, setSavedDrawings] = useState([]);
   const [showGallery, setShowGallery] = useState(false);
+  const [saveMessage, setSaveMessage] = useState('');
 
   useEffect(() => {
     const refresh = () => setSavedDrawings(PortfolioService.listByKind(childId, 'drawing'));
@@ -22,17 +23,32 @@ const Drawing = () => {
 
   const saveDrawing = useCallback(async ({ image }) => {
     if (!childId || !image) return;
-    const thumbnail = await createThumbnail(image);
-    PortfolioService.save(childId, {
-      kind: 'drawing',
-      title: `My Drawing ${savedDrawings.length + 1}`,
-      image: thumbnail,
-    });
+    setSaveMessage('');
+    if (PortfolioService.getCapacity(childId).full
+      && !window.confirm('Your portfolio is full. Saving this drawing will replace the oldest piece. Continue?')) {
+      setSaveMessage('This drawing was not saved. Your portfolio is unchanged.');
+      return;
+    }
+
+    try {
+      const thumbnail = await createThumbnail(image);
+      const saved = PortfolioService.save(childId, {
+        kind: 'drawing',
+        title: `My Drawing ${savedDrawings.length + 1}`,
+        image: thumbnail,
+      });
+      setSaveMessage(saved ? 'Your drawing is saved in My Portfolio!' : 'Your drawing could not be saved. Check available device storage and try again.');
+    } catch (error) {
+      console.error('Could not prepare drawing for the portfolio:', error);
+      setSaveMessage('Your drawing could not be prepared for saving. Please try again.');
+    }
   }, [childId, savedDrawings.length]);
 
   const handleDelete = useCallback((entryId) => {
     if (window.confirm('Delete this drawing?')) {
-      PortfolioService.remove(childId, entryId);
+      setSaveMessage(PortfolioService.remove(childId, entryId)
+        ? 'Drawing deleted from your portfolio.'
+        : 'This drawing could not be deleted. Please try again.');
     }
   }, [childId]);
 
@@ -125,6 +141,11 @@ const Drawing = () => {
           </div>
         </div>
       </div>
+      {saveMessage && (
+        <p className="text-sm text-blue-700 dark:text-blue-300" role="status">
+          {saveMessage}
+        </p>
+      )}
 
       {showGallery && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">

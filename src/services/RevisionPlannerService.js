@@ -27,6 +27,11 @@ const readAll = () => {
   return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
 };
 
+const dueTimestamp = (dueAt) => {
+  const timestamp = Date.parse(dueAt);
+  return Number.isFinite(timestamp) ? timestamp : 0;
+};
+
 const writeAll = (all) => {
   if (!StorageService.set(PLANNER_KEY, all)) return false;
   notify();
@@ -118,8 +123,8 @@ export class RevisionPlannerService {
   static getDueCards(childId, now = new Date()) {
     const time = now.getTime();
     return this.list(childId)
-      .filter((card) => new Date(card.dueAt).getTime() <= time)
-      .sort((a, b) => new Date(a.dueAt).getTime() - new Date(b.dueAt).getTime());
+      .filter((card) => dueTimestamp(card.dueAt) <= time)
+      .sort((a, b) => dueTimestamp(a.dueAt) - dueTimestamp(b.dueAt));
   }
 
   /** Build a short, ordered revision session limited by an estimated duration. */
@@ -175,9 +180,9 @@ export class RevisionPlannerService {
   static getSummary(childId, now = new Date()) {
     const cards = this.list(childId);
     const time = now.getTime();
-    const due = cards.filter((card) => new Date(card.dueAt).getTime() <= time).length;
+    const due = cards.filter((card) => dueTimestamp(card.dueAt) <= time).length;
     const mastered = cards.filter((card) => card.repetitions >= 3 && card.intervalDays >= 21).length;
-    const upcoming = cards.filter((card) => new Date(card.dueAt).getTime() > time).length;
+    const upcoming = cards.filter((card) => dueTimestamp(card.dueAt) > time).length;
     return { total: cards.length, due, upcoming, mastered };
   }
 }

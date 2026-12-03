@@ -1,21 +1,17 @@
-import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { FaFlask, FaArrowLeft, FaCheck, FaBook, FaStar, FaLightbulb } from 'react-icons/fa';
 import { SCIENCE_DATA } from '../../data/scienceData';
+import { useChildAccount } from '../../context/useChildAccount';
+import VoiceButton from '../../components/audio/VoiceButton';
+import { ScienceProgressService } from '../../services/ScienceProgressService';
 
 const ScienceLab = () => {
-  const [completedExperiments, setCompletedExperiments] = useState([]);
-  const [collectedFacts, setCollectedFacts] = useState([]);
+  const { childId } = useChildAccount();
+  const { completedActivities, facts: collectedFacts } = ScienceProgressService.getProgress(childId);
 
-  useEffect(() => {
-    const storedCompleted = JSON.parse(localStorage.getItem('science_completed') || '[]');
-    const storedFacts = JSON.parse(localStorage.getItem('science_facts') || '[]');
-    setCompletedExperiments(storedCompleted);
-    setCollectedFacts(storedFacts);
-  }, []);
-
-  const progressPercentage = Math.round((completedExperiments.length / SCIENCE_DATA.length) * 100);
+  const availableActivities = SCIENCE_DATA.filter((activity) => activity.status !== 'coming-soon');
+  const progressPercentage = Math.round((completedActivities.length / availableActivities.length) * 100);
 
   return (
     <motion.div
@@ -39,7 +35,7 @@ const ScienceLab = () => {
         <div className="flex gap-4">
           <div className="bg-green-100 dark:bg-green-900/30 px-4 py-2 rounded-xl flex items-center gap-2">
             <FaCheck className="text-green-600" />
-            <span className="font-semibold">{completedExperiments.length} completed</span>
+            <span className="font-semibold">{completedActivities.length} completed</span>
           </div>
           <div className="bg-yellow-100 dark:bg-yellow-900/30 px-4 py-2 rounded-xl flex items-center gap-2">
             <FaLightbulb className="text-yellow-600" />
@@ -48,8 +44,24 @@ const ScienceLab = () => {
         </div>
       </div>
 
+      <div className="flex items-center justify-center gap-3 text-center text-gray-600 dark:text-gray-300">
+        <p>Explore each activity, listen, and finish a little challenge to save your progress.</p>
+        <VoiceButton
+          text="Welcome to the Science Lab! Explore each activity, listen to learn, and finish a little challenge to save your progress."
+          label="Listen to Science Lab introduction"
+          size="small"
+        />
+      </div>
+
       {/* Progress Bar */}
-      <div className="bg-gray-200 dark:bg-gray-700 rounded-full h-4 overflow-hidden">
+      <div
+        className="bg-gray-200 dark:bg-gray-700 rounded-full h-4 overflow-hidden"
+        role="progressbar"
+        aria-label="Science activities completed"
+        aria-valuemin={0}
+        aria-valuemax={availableActivities.length}
+        aria-valuenow={completedActivities.length}
+      >
         <div
           className="bg-gradient-to-r from-green-500 to-blue-500 h-full rounded-full transition-all duration-500"
           style={{ width: `${progressPercentage}%` }}
@@ -59,7 +71,7 @@ const ScienceLab = () => {
       {/* Activities Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {SCIENCE_DATA.map((activity, index) => {
-          const isCompleted = completedExperiments.includes(activity.id);
+          const isCompleted = completedActivities.includes(activity.id);
           return (
             <Link
               to={activity.status === 'coming-soon' ? '#' : activity.path}
@@ -110,9 +122,9 @@ const ScienceLab = () => {
         </h3>
         {collectedFacts.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-64 overflow-y-auto">
-            {collectedFacts.map((fact, idx) => (
-              <div key={idx} className="p-3 bg-blue-50 dark:bg-blue-900/30 rounded-lg text-sm">
-                📚 {fact}
+            {collectedFacts.map((fact) => (
+              <div key={fact.id} className="p-3 bg-blue-50 dark:bg-blue-900/30 rounded-lg text-sm">
+                📚 {fact.text}
               </div>
             ))}
           </div>

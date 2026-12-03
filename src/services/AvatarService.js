@@ -16,36 +16,58 @@ export class AvatarService {
   }
 
   static getUnlockedAvatars(childId) {
+    if (!childId) {
+      return AVATAR_DEFINITIONS.filter((avatar) => avatar.unlocked).map((avatar) => avatar.id);
+    }
+
     const state = GamificationService.getState(childId);
-    const stars = state?.stars || 0;
-    const purchased = Array.isArray(state?.unlockedAvatars) ? state.unlockedAvatars : [];
+    const purchased = new Set(
+      (Array.isArray(state?.unlockedAvatars) ? state.unlockedAvatars : []).map(resolveAvatarId),
+    );
 
     return AVATAR_DEFINITIONS
-      .filter(avatar => avatar.unlocked || avatar.starsRequired <= stars
-        || purchased.includes(avatar.id) || avatar.legacyIds?.some(id => purchased.includes(id)))
+      .filter((avatar) => avatar.unlocked || purchased.has(avatar.id)
+        || avatar.legacyIds?.some((id) => purchased.has(resolveAvatarId(id))))
       .map(avatar => avatar.id);
   }
 
   static getSelectedAvatar(childId) {
+    if (!childId) return AVATAR_DEFINITIONS[0].id;
     const allAvatars = StorageService.get(AVATAR_STORAGE_KEY, {});
-    return resolveAvatarId(allAvatars[childId]) || 'default';
+    const selected = resolveAvatarId(allAvatars?.[childId]);
+    return this.getUnlockedAvatars(childId).includes(selected)
+      ? selected
+      : AVATAR_DEFINITIONS[0].id;
   }
 
   static setSelectedAvatar(childId, avatarId) {
-    const allAvatars = StorageService.get(AVATAR_STORAGE_KEY, {});
-    allAvatars[childId] = resolveAvatarId(avatarId);
-    StorageService.set(AVATAR_STORAGE_KEY, allAvatars);
+    if (!childId || !avatarId) return false;
+    const resolvedId = resolveAvatarId(avatarId);
+    if (!this.getUnlockedAvatars(childId).includes(resolvedId)) return false;
+    const stored = StorageService.get(AVATAR_STORAGE_KEY, {});
+    const allAvatars = stored && typeof stored === 'object' && !Array.isArray(stored)
+      ? stored
+      : {};
+    allAvatars[childId] = resolvedId;
+    return StorageService.set(AVATAR_STORAGE_KEY, allAvatars);
   }
 
   static getAvailableAvatars(childId) {
+    if (!childId) {
+      return AVATAR_DEFINITIONS.map((avatar) => ({ ...avatar, unlocked: !!avatar.unlocked }));
+    }
     const state = GamificationService.getState(childId);
-    const stars = state?.stars || 0;
-    const purchased = Array.isArray(state?.unlockedAvatars) ? state.unlockedAvatars : [];
+    const purchased = new Set(
+      (Array.isArray(state?.unlockedAvatars) ? state.unlockedAvatars : []).map(resolveAvatarId),
+    );
 
     return AVATAR_DEFINITIONS.map(avatar => ({
       ...avatar,
-      unlocked: avatar.unlocked || avatar.starsRequired <= stars
-        || purchased.includes(avatar.id) || avatar.legacyIds?.some(id => purchased.includes(id)),
+      unlocked: !!(
+        avatar.unlocked
+        || purchased.has(avatar.id)
+        || avatar.legacyIds?.some((id) => purchased.has(resolveAvatarId(id)))
+      ),
     }));
   }
 
@@ -64,7 +86,9 @@ export class AvatarService {
 
     if (!unlocked.includes(resolvedId)) {
       state.unlockedAvatars = [...unlocked, resolvedId];
-      GamificationService.saveState(childId, state);
+      if (!GamificationService.saveState(childId, state)) {
+        return { success: false, reason: 'Could not save avatar unlock' };
+      }
     }
 
     return { success: true, id: resolvedId };

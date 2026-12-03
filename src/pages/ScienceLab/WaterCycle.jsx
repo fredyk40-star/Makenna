@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { FaArrowLeft, FaSun, FaCloud, FaCloudRain, FaWater } from 'react-icons/fa';
+import { useChildAccount } from '../../context/useChildAccount';
+import VoiceButton from '../../components/audio/VoiceButton';
+import { ScienceProgressService } from '../../services/ScienceProgressService';
 
 const waterCycleParts = {
   evaporation: {
@@ -27,7 +30,28 @@ const waterCycleParts = {
 };
 
 const WaterCycle = () => {
+  const { childId } = useChildAccount();
   const [activePart, setActivePart] = useState(null);
+  const [visitedParts, setVisitedParts] = useState(() => new Set());
+  const [completionMessage, setCompletionMessage] = useState('');
+  const [quizPassed, setQuizPassed] = useState(false);
+  const [quizMessage, setQuizMessage] = useState('');
+  const completed = ScienceProgressService.getProgress(childId).completedActivities.includes('water-cycle');
+
+  const selectPart = (partId) => {
+    setActivePart(partId);
+    setVisitedParts((current) => new Set([...current, partId]));
+  };
+
+  const completeActivity = () => {
+    const saved = ScienceProgressService.completeActivity(childId, 'water-cycle', {
+      id: 'water-cycle-complete',
+      text: 'Water moves through evaporation, condensation, precipitation, and collection.',
+    });
+    setCompletionMessage(saved
+      ? 'Wonderful exploring! You learned all four parts of the water cycle.'
+      : 'Your progress could not be saved. Please try again.');
+  };
 
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -56,8 +80,11 @@ const WaterCycle = () => {
       </motion.div>
 
       <motion.p variants={itemVariants} className="text-center text-gray-600 dark:text-gray-300">
-        Tap on the labels to learn about each part of the cycle!
+        Tap every label to learn about each part of the cycle.
       </motion.p>
+      <p className="text-center text-sm font-semibold text-blue-700 dark:text-blue-300" role="status">
+        {visitedParts.size} of {Object.keys(waterCycleParts).length} stages explored
+      </p>
       
       <motion.div variants={itemVariants} className="relative w-full max-w-2xl mx-auto">
         <svg viewBox="0 0 400 300" className="w-full h-auto">
@@ -92,16 +119,16 @@ const WaterCycle = () => {
           {/* Clickable Labels */}
           <g>
             <foreignObject x="30" y="80" width="100" height="40">
-                <button onClick={() => setActivePart('evaporation')} className="font-baloo text-sm font-bold p-1 rounded bg-white/50 dark:bg-black/50">Evaporation</button>
+                <button onClick={() => selectPart('evaporation')} className="font-baloo text-sm font-bold p-1 rounded bg-white/50 dark:bg-black/50">Evaporation</button>
             </foreignObject>
              <foreignObject x="180" y="50" width="100" height="40">
-                <button onClick={() => setActivePart('condensation')} className="font-baloo text-sm font-bold p-1 rounded bg-white/50 dark:bg-black/50">Condensation</button>
+                <button onClick={() => selectPart('condensation')} className="font-baloo text-sm font-bold p-1 rounded bg-white/50 dark:bg-black/50">Condensation</button>
             </foreignObject>
              <foreignObject x="250" y="150" width="100" height="40">
-                <button onClick={() => setActivePart('precipitation')} className="font-baloo text-sm font-bold p-1 rounded bg-white/50 dark:bg-black/50">Precipitation</button>
+                <button onClick={() => selectPart('precipitation')} className="font-baloo text-sm font-bold p-1 rounded bg-white/50 dark:bg-black/50">Precipitation</button>
             </foreignObject>
              <foreignObject x="150" y="260" width="100" height="40">
-                <button onClick={() => setActivePart('collection')} className="font-baloo text-sm font-bold p-1 rounded bg-white/50 dark:bg-black/50">Collection</button>
+                <button onClick={() => selectPart('collection')} className="font-baloo text-sm font-bold p-1 rounded bg-white/50 dark:bg-black/50">Collection</button>
             </foreignObject>
           </g>
         </svg>
@@ -113,7 +140,7 @@ const WaterCycle = () => {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 10 }}
-            className="p-4 bg-white dark:bg-gray-800 rounded-2xl shadow-soft"
+            className="relative p-4 bg-white dark:bg-gray-800 rounded-2xl shadow-soft"
           >
             <div className="flex items-center gap-4">
               <div className="text-4xl">{waterCycleParts[activePart].icon}</div>
@@ -122,12 +149,64 @@ const WaterCycle = () => {
                   {waterCycleParts[activePart].title}
                 </h3>
                 <p className="text-gray-600 dark:text-gray-300">{waterCycleParts[activePart].explanation}</p>
+                <VoiceButton
+                  text={`${waterCycleParts[activePart].title}. ${waterCycleParts[activePart].explanation}`}
+                  label={`Listen to ${waterCycleParts[activePart].title.toLowerCase()}`}
+                  size="small"
+                  className="mt-3"
+                />
               </div>
             </div>
              <button onClick={() => setActivePart(null)} className="absolute top-2 right-2 text-gray-500 dark:text-gray-400">&times;</button>
           </motion.div>
         )}
       </AnimatePresence>
+      <section className="rounded-2xl bg-white dark:bg-gray-800 p-5 shadow-soft">
+        <h2 className="font-baloo text-xl font-bold text-gray-800 dark:text-white">
+          Quick check: What happens when the sun warms water?
+        </h2>
+        <VoiceButton
+          text="Quick check. What happens when the sun warms water in a lake or ocean?"
+          label="Listen to the water cycle question"
+          size="small"
+          className="mt-3"
+        />
+        <div className="mt-3 flex flex-wrap gap-2">
+          {['Evaporation', 'Collection', 'Precipitation'].map((answer) => (
+            <button
+              key={answer}
+              type="button"
+              onClick={() => {
+                if (answer !== 'Evaporation') {
+                  setQuizMessage('Not quite. Listen to the evaporation stage and try again.');
+                  return;
+                }
+                setQuizPassed(true);
+                setQuizMessage('Correct! The sun helps water evaporate.');
+              }}
+              className="rounded-xl bg-blue-100 px-4 py-2 font-semibold text-blue-800 hover:bg-blue-200 dark:bg-blue-900/40 dark:text-blue-200"
+            >
+              {answer}
+            </button>
+          ))}
+        </div>
+        {quizMessage && <p className="mt-3 text-sm text-gray-600 dark:text-gray-300" role="status">{quizMessage}</p>}
+      </section>
+      <section className="rounded-2xl bg-white dark:bg-gray-800 p-5 text-center shadow-soft">
+        {completed ? (
+          <p className="font-semibold text-green-700 dark:text-green-300">You have completed this activity!</p>
+        ) : (
+          <button
+            type="button"
+            onClick={completeActivity}
+            disabled={visitedParts.size < Object.keys(waterCycleParts).length || !quizPassed}
+            className="rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            I explored all four stages and answered the question
+          </button>
+        )}
+        {completionMessage && <p className="mt-3 text-sm text-gray-600 dark:text-gray-300" role="status">{completionMessage}</p>}
+      </section>
     </motion.div>
   );
 };

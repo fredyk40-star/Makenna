@@ -16,6 +16,7 @@ const PortfolioPage = () => {
   const { childId } = useChildAccount();
   const [entries, setEntries] = useState([]);
   const [filter, setFilter] = useState('all');
+  const [message, setMessage] = useState('');
 
   useEffect(() => {
     const refresh = () => setEntries(PortfolioService.list(childId));
@@ -25,11 +26,14 @@ const PortfolioPage = () => {
 
   const handleDelete = useCallback((entryId) => {
     if (window.confirm('Delete this piece from your portfolio?')) {
-      PortfolioService.remove(childId, entryId);
+      setMessage(PortfolioService.remove(childId, entryId)
+        ? 'Piece deleted from your portfolio.'
+        : 'This piece could not be deleted. Please try again.');
     }
   }, [childId]);
 
   const visibleEntries = filter === 'all' ? entries : entries.filter((entry) => entry.kind === filter);
+  const capacity = PortfolioService.getCapacity(childId);
 
   return (
     <motion.div
@@ -56,6 +60,12 @@ const PortfolioPage = () => {
           <FaPaintBrush /> Draw something
         </Link>
       </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-500 dark:text-gray-400">
+        <p>{capacity.count} of {capacity.limit} saved pieces</p>
+        {capacity.full && <p>Saving new work replaces the oldest piece.</p>}
+      </div>
+      {message && <p className="text-sm text-blue-700 dark:text-blue-300" role="status">{message}</p>}
 
       <div className="flex gap-2" role="group" aria-label="Filter portfolio">
         {FILTERS.map((option) => (
@@ -84,9 +94,13 @@ const PortfolioPage = () => {
       ) : (
         <div className="text-center py-16 bg-white dark:bg-gray-800 rounded-2xl shadow-soft">
           <div className="text-5xl mb-4">🖼️</div>
-          <h2 className="font-baloo text-xl font-bold text-gray-800 dark:text-white">Your portfolio is empty</h2>
+          <h2 className="font-baloo text-xl font-bold text-gray-800 dark:text-white">
+            {entries.length === 0 ? 'Your portfolio is empty' : 'No pieces in this filter yet'}
+          </h2>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">
-            Save a drawing or finish a tracing activity and it will appear here.
+            {entries.length === 0
+              ? 'Save a drawing or finish a tracing activity and it will appear here.'
+              : 'Choose another filter to see your saved work.'}
           </p>
         </div>
       )}

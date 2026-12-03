@@ -28,7 +28,7 @@ const AvatarSelector = ({ childId, onSelect, showSelector = true }) => {
 
   const handleSelect = (avatarId) => {
     if (childId) {
-      AvatarService.setSelectedAvatar(childId, avatarId);
+      if (!AvatarService.setSelectedAvatar(childId, avatarId)) return;
       setSelectedAvatar(avatarId);
     }
     if (onSelect) {
@@ -83,9 +83,12 @@ const AvatarSelector = ({ childId, onSelect, showSelector = true }) => {
             initial={{ y: 50 }}
             animate={{ y: 0 }}
             className="bg-gray-800 rounded-xl p-6 max-w-md w-full max-h-[80vh] overflow-y-auto"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="avatar-selector-title"
             onClick={e => e.stopPropagation()}
           >
-            <h3 className="text-xl font-bold mb-4 text-center">Choose Your Avatar</h3>
+            <h3 id="avatar-selector-title" className="text-xl font-bold mb-4 text-center">Choose Your Avatar</h3>
             
             <div className="grid grid-cols-3 gap-3">
               {availableAvatars.map(avatar => {

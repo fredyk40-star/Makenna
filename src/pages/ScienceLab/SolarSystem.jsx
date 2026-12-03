@@ -1,18 +1,43 @@
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { FaArrowLeft, FaGlobeEurope } from 'react-icons/fa';
+import { useChildAccount } from '../../context/useChildAccount';
+import VoiceButton from '../../components/audio/VoiceButton';
+import { ScienceProgressService } from '../../services/ScienceProgressService';
 
 const SolarSystem = () => {
+  const { childId } = useChildAccount();
+  const [selectedPlanet, setSelectedPlanet] = useState(null);
+  const [visitedPlanets, setVisitedPlanets] = useState(() => new Set());
+  const [completionMessage, setCompletionMessage] = useState('');
+  const [quizPassed, setQuizPassed] = useState(false);
+  const [quizMessage, setQuizMessage] = useState('');
+  const completed = ScienceProgressService.getProgress(childId).completedActivities.includes('solar-system');
   const planets = [
-    { name: 'Mercury', color: 'bg-gray-400' },
-    { name: 'Venus', color: 'bg-yellow-200' },
-    { name: 'Earth', color: 'bg-blue-500' },
-    { name: 'Mars', color: 'bg-red-500' },
-    { name: 'Jupiter', color: 'bg-yellow-600' },
-    { name: 'Saturn', color: 'bg-yellow-400' },
-    { name: 'Uranus', color: 'bg-blue-200' },
-    { name: 'Neptune', color: 'bg-blue-800' },
+    { name: 'Mercury', color: 'bg-gray-400', fact: 'Mercury is the closest planet to the Sun.' },
+    { name: 'Venus', color: 'bg-yellow-200', fact: 'Venus is the hottest planet in our solar system.' },
+    { name: 'Earth', color: 'bg-blue-500', fact: 'Earth is our home and has liquid water on its surface.' },
+    { name: 'Mars', color: 'bg-red-500', fact: 'Mars is called the Red Planet.' },
+    { name: 'Jupiter', color: 'bg-yellow-600', fact: 'Jupiter is the largest planet in our solar system.' },
+    { name: 'Saturn', color: 'bg-yellow-400', fact: 'Saturn is famous for its bright rings.' },
+    { name: 'Uranus', color: 'bg-blue-200', fact: 'Uranus spins tilted on its side.' },
+    { name: 'Neptune', color: 'bg-blue-800', fact: 'Neptune is far away from the Sun and looks blue.' },
   ];
+
+  const selectPlanet = (planet) => {
+    setSelectedPlanet(planet);
+    setVisitedPlanets((current) => new Set([...current, planet.name]));
+  };
+  const completeActivity = () => {
+    const saved = ScienceProgressService.completeActivity(childId, 'solar-system', {
+      id: 'solar-system-planets',
+      text: 'Our solar system has eight planets that orbit the Sun.',
+    });
+    setCompletionMessage(saved
+      ? 'Amazing exploring! You visited all eight planets.'
+      : 'Your progress could not be saved. Please try again.');
+  };
 
   return (
     <motion.div
@@ -68,12 +93,82 @@ const SolarSystem = () => {
       </div>
        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-10">
         {planets.map((planet) => (
-          <div key={planet.name} className="flex items-center gap-3 bg-white dark:bg-gray-800 p-3 rounded-lg shadow-soft">
-            <div className={`w-6 h-6 rounded-full ${planet.color}`} />
-            <span className="font-semibold text-gray-700 dark:text-gray-200">{planet.name}</span>
-          </div>
+        <button
+          key={planet.name}
+          type="button"
+          onClick={() => selectPlanet(planet)}
+          aria-pressed={selectedPlanet?.name === planet.name}
+          className={`flex items-center gap-3 rounded-lg p-3 text-left shadow-soft ${
+            selectedPlanet?.name === planet.name
+              ? 'bg-indigo-100 dark:bg-indigo-900/50'
+              : 'bg-white dark:bg-gray-800'
+          }`}
+        >
+          <div className={`h-6 w-6 rounded-full ${planet.color}`} aria-hidden="true" />
+          <span className="font-semibold text-gray-700 dark:text-gray-200">{planet.name}</span>
+          {visitedPlanets.has(planet.name) && <span className="ml-auto text-green-600" aria-label="Explored">✓</span>}
+        </button>
         ))}
       </div>
+      <p className="text-center text-sm font-semibold text-indigo-700 dark:text-indigo-300" role="status">
+        {visitedPlanets.size} of {planets.length} planets explored
+      </p>
+      {selectedPlanet && (
+        <section className="flex flex-col items-center gap-3 rounded-2xl bg-white p-5 text-center shadow-soft dark:bg-gray-800">
+        <h2 className="font-baloo text-2xl font-bold text-gray-800 dark:text-white">{selectedPlanet.name}</h2>
+        <p className="text-gray-600 dark:text-gray-300">{selectedPlanet.fact}</p>
+        <VoiceButton
+          text={`${selectedPlanet.name}. ${selectedPlanet.fact}`}
+          label={`Listen to the ${selectedPlanet.name} fact`}
+        />
+        </section>
+      )}
+      <section className="rounded-2xl bg-white dark:bg-gray-800 p-5 shadow-soft">
+        <h2 className="font-baloo text-xl font-bold text-gray-800 dark:text-white">
+          Quick check: Which planet is our home?
+        </h2>
+        <VoiceButton
+          text="Quick check. Which planet is our home?"
+          label="Listen to the planet question"
+          size="small"
+          className="mt-3"
+        />
+        <div className="mt-3 flex flex-wrap gap-2">
+          {['Earth', 'Mars', 'Saturn'].map((answer) => (
+            <button
+              key={answer}
+              type="button"
+              onClick={() => {
+                if (answer !== 'Earth') {
+                  setQuizMessage('Not quite. Explore the planet facts and try again.');
+                  return;
+                }
+                setQuizPassed(true);
+                setQuizMessage('Correct! Earth is our home.');
+              }}
+              className="rounded-xl bg-indigo-100 px-4 py-2 font-semibold text-indigo-800 hover:bg-indigo-200 dark:bg-indigo-900/40 dark:text-indigo-200"
+            >
+              {answer}
+            </button>
+          ))}
+        </div>
+        {quizMessage && <p className="mt-3 text-sm text-gray-600 dark:text-gray-300" role="status">{quizMessage}</p>}
+      </section>
+      <section className="rounded-2xl bg-white dark:bg-gray-800 p-5 text-center shadow-soft">
+        {completed ? (
+        <p className="font-semibold text-green-700 dark:text-green-300">You have completed this activity!</p>
+        ) : (
+        <button
+          type="button"
+          onClick={completeActivity}
+          disabled={visitedPlanets.size < planets.length || !quizPassed}
+          className="rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          I explored all eight planets and answered the question
+        </button>
+        )}
+        {completionMessage && <p className="mt-3 text-sm text-gray-600 dark:text-gray-300" role="status">{completionMessage}</p>}
+      </section>
     </motion.div>
   );
 };

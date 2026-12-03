@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { RewardsStore } from './RewardsStore';
 import { AvatarService } from './AvatarService';
 import { GamificationService } from './GamificationService';
@@ -20,6 +20,27 @@ describe('RewardsStore', () => {
     expect(RewardsStore.getPurchasedItems('child-1')).toContain('lion');
     expect(AvatarService.getUnlockedAvatars('child-1')).toContain('lion');
     expect(AvatarService.getAvailableAvatars('child-1').find(item => item.id === 'lion').unlocked).toBe(true);
+  });
+
+  it('does not unlock or select a premium avatar just because the child can afford it', () => {
+    giveStars('child-5', 1000);
+
+    expect(AvatarService.getAvailableAvatars('child-5').find(item => item.id === 'lion').unlocked).toBe(false);
+    expect(AvatarService.setSelectedAvatar('child-5', 'lion')).toBe(false);
+    expect(AvatarService.getSelectedAvatar('child-5')).toBe('default');
+    expect(RewardsStore.isOwned('child-5', 'lion')).toBe(false);
+  });
+
+  it('reports an avatar unlock that could not be saved', () => {
+    const saveState = vi.spyOn(GamificationService, 'saveState').mockReturnValue(false);
+    try {
+      expect(AvatarService.unlockAvatar('child-storage-failure', 'lion')).toEqual({
+        success: false,
+        reason: 'Could not save avatar unlock',
+      });
+    } finally {
+      saveState.mockRestore();
+    }
   });
 
   it('refuses duplicate purchases without charging again', () => {
@@ -48,5 +69,21 @@ describe('RewardsStore', () => {
     expect(RewardsStore.purchaseItem('child-4', 'ghanaian').success).toBe(true);
     expect(RewardsStore.getPurchasedItems('child-4')).toContain('ghanaian-child');
     expect(AvatarService.getSelectedAvatar('child-4')).toBe('default');
+  });
+
+  it('does not allow purchases without an active child', () => {
+    expect(RewardsStore.purchaseItem(null, 'lion')).toEqual({
+      success: false,
+      message: 'Choose a learner before shopping.',
+    });
+  });
+
+  it('allows only owned themes to be applied', () => {
+    giveStars('child-theme', 300);
+    expect(RewardsStore.activateTheme('child-theme', 'ocean')).toBe(false);
+    expect(RewardsStore.purchaseItem('child-theme', 'ocean').success).toBe(true);
+    expect(RewardsStore.activateTheme('child-theme', 'ocean')).toBe(true);
+    expect(RewardsStore.getActiveTheme('child-theme')).toBe('ocean');
+    expect(RewardsStore.getActiveTheme('another-child')).toBeNull();
   });
 });

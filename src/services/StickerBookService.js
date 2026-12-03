@@ -7,8 +7,8 @@
 import { StorageService } from './StorageService';
 
 const STICKER_BOOK_KEY = 'makenna_sticker_book_v1';
-const MAX_PLACEMENTS_PER_PAGE = 60;
-const MAX_PAGES_PER_CHILD = 12;
+export const MAX_STICKER_PLACEMENTS_PER_PAGE = 60;
+export const MAX_STICKER_PAGES_PER_CHILD = 12;
 
 const listeners = new Set();
 
@@ -43,7 +43,25 @@ const createPage = () => ({
 
 const ensureBook = (all, childId) => {
   const existing = all[childId];
-  const pages = Array.isArray(existing?.pages) ? existing.pages : [];
+  const pages = Array.isArray(existing?.pages)
+    ? existing.pages
+      .filter((page) => page && typeof page === 'object' && page.id)
+      .map((page) => ({
+        ...page,
+        placements: Array.isArray(page.placements)
+          ? page.placements
+            .filter((placement) => (
+              placement && typeof placement === 'object' && placement.id && placement.packId
+            ))
+            .map((placement) => ({
+              ...placement,
+              stickerIndex: Math.max(0, Number(placement.stickerIndex) || 0),
+              x: clamp(placement.x),
+              y: clamp(placement.y),
+            }))
+          : [],
+      }))
+    : [];
   if (pages.length === 0) pages.push(createPage());
 
   const activePageId = pages.some((page) => page.id === existing?.activePageId)
@@ -86,7 +104,7 @@ export class StickerBookService {
     if (!childId) return null;
     const all = readAll();
     const book = ensureBook(all, childId);
-    if (book.pages.length >= MAX_PAGES_PER_CHILD) return null;
+    if (book.pages.length >= MAX_STICKER_PAGES_PER_CHILD) return null;
 
     const page = createPage();
     book.pages.push(page);
@@ -108,7 +126,7 @@ export class StickerBookService {
     const all = readAll();
     const book = ensureBook(all, childId);
     const page = book.pages.find((item) => item.id === pageId) || book.pages[0];
-    if (!page || page.placements.length >= MAX_PLACEMENTS_PER_PAGE) return null;
+    if (!page || page.placements.length >= MAX_STICKER_PLACEMENTS_PER_PAGE) return null;
 
     const placement = {
       id: randomId('sticker'),

@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { StickerBookService } from './StickerBookService';
+import { StorageService } from './StorageService';
+import {
+  MAX_STICKER_PAGES_PER_CHILD,
+  StickerBookService,
+} from './StickerBookService';
 
 describe('StickerBookService', () => {
   it('creates a default page with placements that clamp into the page', () => {
@@ -49,5 +53,46 @@ describe('StickerBookService', () => {
     const callsAfterUnsubscribe = listener.mock.calls.length;
     StickerBookService.placeSticker('child-1', book.activePageId, { packId: 'stars', x: 60, y: 60 });
     expect(listener).toHaveBeenCalledTimes(callsAfterUnsubscribe);
+  });
+
+  it('repairs malformed saved placements and enforces the page limit', () => {
+    const savedBooks = StorageService.get('makenna_sticker_book_v1', {});
+    StorageService.set('makenna_sticker_book_v1', {
+      ...savedBooks,
+      'child-repair': {
+        activePageId: 'page-1',
+        pages: [{
+          id: 'page-1',
+          placements: [
+            null,
+            { id: 'broken' },
+            { id: 'valid', packId: 'stars', x: 150, y: -10, stickerIndex: -1 },
+          ],
+        }],
+      },
+    });
+
+    const repaired = StickerBookService.getBook('child-repair');
+    expect(repaired.pages[0].placements).toEqual([{
+      id: 'valid',
+      packId: 'stars',
+      x: 98,
+      y: 2,
+      stickerIndex: 0,
+    }]);
+    expect(StickerBookService.placeSticker('child-repair', 'page-1', {
+      packId: 'stars',
+      stickerIndex: 0,
+      x: 50,
+      y: 50,
+    })).not.toBeNull();
+
+    let book = StickerBookService.getBook('child-limits');
+    for (let index = 1; index < MAX_STICKER_PAGES_PER_CHILD; index += 1) {
+      expect(StickerBookService.addPage('child-limits')).not.toBeNull();
+    }
+    book = StickerBookService.getBook('child-limits');
+    expect(book.pages).toHaveLength(MAX_STICKER_PAGES_PER_CHILD);
+    expect(StickerBookService.addPage('child-limits')).toBeNull();
   });
 });

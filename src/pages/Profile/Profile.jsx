@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { FaShieldAlt, FaStar, FaBook, FaSignOutAlt, FaLock, FaChild, FaFolderOpen, FaPuzzlePiece, FaGift } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
@@ -6,17 +7,25 @@ import { useAlphabetProgress } from '../../hooks/useAlphabetProgress';
 import { useNumbersProgress } from '../../hooks/useNumbersProgress';
 import { ALPHABET_DATA } from '../../data/alphabetData';
 import { NUMBERS_DATA } from '../../data/numbersData';
-
 import AvatarSelector from '../../components/AvatarSelector/AvatarSelector';
+import { AvatarService } from '../../services/AvatarService';
+import { GamificationService } from '../../services/GamificationService';
 
 const Profile = () => {
   const { activeChild, childId, logout } = useChildAccount();
+  const [selectedAvatar, setSelectedAvatar] = useState(() => (
+    AvatarService.getAvatarById(AvatarService.getSelectedAvatar(childId))
+  ));
   const { progress: alphabetState, getSkillCompletionPercentage } = useAlphabetProgress();
   const {
     getCompletionCount: getNumbersCompleted,
     getCompletionPercentage: getNumbersPercentage,
     getFavoriteNumbers,
   } = useNumbersProgress();
+
+  useEffect(() => {
+    setSelectedAvatar(AvatarService.getAvatarById(AvatarService.getSelectedAvatar(childId)));
+  }, [childId]);
 
   // Get progress from child account directly
   const getProgress = () => {
@@ -35,6 +44,12 @@ const Profile = () => {
     ]),
   ];
   const favoriteNumbers = getFavoriteNumbers();
+  const gamification = childId
+    ? GamificationService.getSummary(childId)
+    : { stars: 0, level: 1, currentStreak: 0 };
+  const SelectedAvatarIcon = typeof selectedAvatar?.icon === 'string'
+    ? null
+    : selectedAvatar?.icon || FaChild;
 
   const handleLogout = () => {
     if (window.confirm('Are you sure you want to log out?')) {
@@ -75,26 +90,41 @@ const Profile = () => {
     >
       {/* User Header */}
       <div className="flex items-center gap-4 p-4 bg-white dark:bg-gray-800 rounded-2xl shadow-soft">
-        <div className="bg-gradient-to-br from-blue-400 to-purple-500 p-3 rounded-full text-white">
-          <FaChild className="text-4xl" />
+        <div
+          className="w-16 h-16 shrink-0 rounded-full flex items-center justify-center text-4xl"
+          style={{ backgroundColor: selectedAvatar?.color || '#6366f1' }}
+          role="img"
+          aria-label={`${selectedAvatar?.name || 'Learner'} avatar`}
+        >
+          {typeof selectedAvatar?.icon === 'string'
+            ? selectedAvatar.icon
+            : <SelectedAvatarIcon className="text-white" />}
         </div>
         <div>
           <h1 className="font-baloo text-2xl font-bold text-gray-800 dark:text-white">
             {activeChild.fullName || 'Little Learner'}
           </h1>
-          <p className="text-gray-500 dark:text-gray-400">Child ID: {activeChild.childId}</p>
+          <p className="text-gray-500 dark:text-gray-400">{selectedAvatar?.name || 'Learner'} · Level {gamification.level}</p>
         </div>
       </div>
 
       {/* Avatar Selector */}
       <div className="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft">
         <h2 className="font-baloo text-xl font-bold text-gray-800 dark:text-white mb-4">My Avatar</h2>
-        <AvatarSelector childId={childId} />
+        <AvatarSelector
+          childId={childId}
+          onSelect={(avatarId) => setSelectedAvatar(AvatarService.getAvatarById(avatarId))}
+        />
       </div>
 
       {/* Progress Section */}
       <div className="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft">
         <h2 className="font-baloo text-xl font-bold text-gray-800 dark:text-white mb-4">My Progress</h2>
+        <div className="grid grid-cols-3 gap-3 mb-5">
+          <ProfileStat icon="⭐" label="Stars" value={gamification.stars} />
+          <ProfileStat icon="🏅" label="Level" value={gamification.level} />
+          <ProfileStat icon="🔥" label="Day streak" value={gamification.currentStreak} />
+        </div>
         <div className="space-y-4">
           {/* Alphabet Progress */}
           <div>
@@ -201,5 +231,13 @@ const Profile = () => {
     </motion.div>
   );
 };
+
+const ProfileStat = ({ icon, label, value }) => (
+  <div className="rounded-xl bg-gray-50 dark:bg-gray-900/50 p-3 text-center">
+    <span className="text-xl" aria-hidden="true">{icon}</span>
+    <p className="font-baloo text-lg font-bold text-gray-800 dark:text-white">{value}</p>
+    <p className="text-xs text-gray-500 dark:text-gray-400">{label}</p>
+  </div>
+);
 
 export default Profile;

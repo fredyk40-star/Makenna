@@ -18,6 +18,7 @@ const TracingPage = () => {
   const [selectedCase, setSelectedCase] = useState('uppercase');
   const [selectedMode, setSelectedMode] = useState(mode);
   const [traceProgress, setTraceProgress] = useState(0);
+  const [portfolioMessage, setPortfolioMessage] = useState('');
   const displayLetter = letter
     ? selectedCase === 'uppercase'
       ? letter.letter
@@ -66,16 +67,30 @@ const TracingPage = () => {
 
   const handleSave = useCallback(async ({ image, guide, letter: tracedLetter, caseType, accuracy }) => {
     if (!childId || !image) return;
-    const thumbnail = await createThumbnail(image);
-    PortfolioService.save(childId, {
-      kind: 'trace',
-      title: `Letter ${tracedLetter || letter?.letter || ''} (${caseType || selectedCase})`.trim(),
-      image: thumbnail,
-      guide,
-      letter: tracedLetter || letter?.letter || null,
-      caseType: caseType || selectedCase,
-      accuracy,
-    });
+    if (PortfolioService.getCapacity(childId).full
+      && !window.confirm('Your portfolio is full. Saving this trace will replace the oldest piece. Continue?')) {
+      setPortfolioMessage('This trace was not saved. Your portfolio is unchanged.');
+      return;
+    }
+
+    try {
+      const thumbnail = await createThumbnail(image);
+      const saved = PortfolioService.save(childId, {
+        kind: 'trace',
+        title: `Letter ${tracedLetter || letter?.letter || ''} (${caseType || selectedCase})`.trim(),
+        image: thumbnail,
+        guide,
+        letter: tracedLetter || letter?.letter || null,
+        caseType: caseType || selectedCase,
+        accuracy,
+      });
+      setPortfolioMessage(saved
+        ? 'Your trace is saved in My Portfolio!'
+        : 'Your trace could not be saved. Check available device storage and try again.');
+    } catch (error) {
+      console.error('Could not prepare trace for the portfolio:', error);
+      setPortfolioMessage('Your trace could not be prepared for saving. Please try again.');
+    }
   }, [childId, letter, selectedCase]);
 
   if (!letter) {
@@ -228,6 +243,11 @@ const TracingPage = () => {
           onSave={handleSave}
         />
       </div>
+      {portfolioMessage && (
+        <p className="text-sm text-blue-700 dark:text-blue-300" role="status">
+          {portfolioMessage}
+        </p>
+      )}
 
       {/* Instructions */}
       <div className="text-center text-xs sm:text-sm text-gray-500 dark:text-gray-400">

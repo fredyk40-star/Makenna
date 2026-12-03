@@ -4,7 +4,11 @@ import { FaPlus, FaTrash } from 'react-icons/fa';
 import { useChildAccount } from '../../context/useChildAccount';
 import { REWARD_CATALOG } from '../../data/rewardCatalog';
 import { RewardsStore } from '../../services/RewardsStore';
-import { StickerBookService } from '../../services/StickerBookService';
+import {
+  MAX_STICKER_PAGES_PER_CHILD,
+  MAX_STICKER_PLACEMENTS_PER_PAGE,
+  StickerBookService,
+} from '../../services/StickerBookService';
 
 const STICKER_EMOJIS = ['⭐', '🌟', '💖', '🌈', '🦋', '🍓', '🚀', '🐻', '🎈', '🏅', '🌻', '🐣', '🍀', '🎵', '☀️'];
 
@@ -16,6 +20,7 @@ const StickerBook = () => {
   const [selectedPackId, setSelectedPackId] = useState(null);
   const [selectedSticker, setSelectedSticker] = useState(null);
   const [book, setBook] = useState({ pages: [], activePageId: null });
+  const [message, setMessage] = useState('');
 
   useEffect(() => {
     const refresh = () => {
@@ -46,12 +51,26 @@ const StickerBook = () => {
     const rect = event.currentTarget.getBoundingClientRect();
     const x = event.detail === 0 ? 50 : ((event.clientX - rect.left) / rect.width) * 100;
     const y = event.detail === 0 ? 50 : ((event.clientY - rect.top) / rect.height) * 100;
-    StickerBookService.placeSticker(childId, activePage.id, {
+    const placement = StickerBookService.placeSticker(childId, activePage.id, {
       packId: selectedPack.id,
       stickerIndex: selectedSticker,
       x,
       y,
     });
+    setMessage(placement
+      ? 'Sticker placed! Tap a sticker to remove it.'
+      : activePage.placements.length >= MAX_STICKER_PLACEMENTS_PER_PAGE
+        ? 'This page is full. Start a new page to add more stickers.'
+        : 'Your sticker could not be saved. Please try again.');
+  };
+
+  const handleAddPage = () => {
+    const page = StickerBookService.addPage(childId);
+    setMessage(page
+      ? 'A new page is ready!'
+      : book.pages.length >= MAX_STICKER_PAGES_PER_CHILD
+        ? `Your sticker book has reached its ${MAX_STICKER_PAGES_PER_CHILD}-page limit.`
+        : 'Your new page could not be saved. Please try again.');
   };
 
   if (ownedPacks.length === 0) {
@@ -78,7 +97,7 @@ const StickerBook = () => {
             <button
               key={pack.id}
               type="button"
-              onClick={() => { setSelectedPackId(pack.id); setSelectedSticker(null); }}
+              onClick={() => { setSelectedPackId(pack.id); setSelectedSticker(null); setMessage(''); }}
               aria-pressed={selectedPackId === pack.id}
               className={`flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-semibold ${
                 selectedPackId === pack.id
@@ -140,26 +159,34 @@ const StickerBook = () => {
             ))}
             <button
               type="button"
-              onClick={() => StickerBookService.addPage(childId)}
-              className="px-3 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-1 bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300"
+              onClick={handleAddPage}
+              disabled={book.pages.length >= MAX_STICKER_PAGES_PER_CHILD}
+              className="px-3 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-1 bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300 disabled:opacity-50 disabled:cursor-not-allowed"
               aria-label="Add a new sticker page"
+              title={`${book.pages.length} of ${MAX_STICKER_PAGES_PER_CHILD} pages`}
             >
               <FaPlus /> New page
             </button>
           </div>
-          {activePage && activePage.placements.length > 0 && (
+          {activePage && (
             <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => StickerBookService.clearPage(childId, activePage.id)}
-                className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200"
-              >
-                Clear page
-              </button>
+              {activePage.placements.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setMessage(StickerBookService.clearPage(childId, activePage.id)
+                    ? 'Page cleared.'
+                    : 'This page could not be cleared. Please try again.')}
+                  className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200"
+                >
+                  Clear page
+                </button>
+              )}
               {book.pages.length > 1 && (
                 <button
                   type="button"
-                  onClick={() => StickerBookService.removePage(childId, activePage.id)}
+                  onClick={() => setMessage(StickerBookService.removePage(childId, activePage.id)
+                    ? 'Page removed.'
+                    : 'This page could not be removed. Please try again.')}
                   className="p-2 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30"
                   aria-label="Delete this page"
                 >
@@ -202,6 +229,7 @@ const StickerBook = () => {
             )}
           </div>
         )}
+        {message && <p className="mt-3 text-sm text-blue-700 dark:text-blue-300" role="status">{message}</p>}
       </section>
     </div>
   );

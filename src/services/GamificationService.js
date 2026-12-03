@@ -141,7 +141,7 @@ export class GamificationService {
     const id = this.normalizeChildId(childId);
     const allStates = StorageService.get(GAMIFICATION_KEY, {});
     allStates[id] = state;
-    StorageService.set(GAMIFICATION_KEY, allStates);
+    return StorageService.set(GAMIFICATION_KEY, allStates);
   }
 
   static getLevel(xp) {

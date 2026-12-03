@@ -12,6 +12,7 @@ const CameraHuntPage = () => {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
+  const cameraRequestRef = useRef(0);
   const [huntId, setHuntId] = useState('colours');
   const [progress, setProgress] = useState(() => CameraHuntService.getProgress(childId, 'colours'));
   const [cameraOn, setCameraOn] = useState(false);
@@ -33,13 +34,22 @@ const CameraHuntPage = () => {
   }, []);
 
   const stopCamera = useCallback(() => {
+    cameraRequestRef.current += 1;
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
     setCameraOn(false);
   }, []);
 
+  useEffect(() => {
+    stopCamera();
+    setError('');
+    setSample(null);
+    setDetected(null);
+  }, [huntId, stopCamera]);
+
   const startCamera = async () => {
+    const requestId = ++cameraRequestRef.current;
     setError('');
     if (!navigator.mediaDevices?.getUserMedia) {
       setError('This browser cannot open the camera here. Try HTTPS or the installed app.');
@@ -51,16 +61,28 @@ const CameraHuntPage = () => {
         video: { facingMode: { ideal: 'environment' } },
         audio: false,
       });
+      if (requestId !== cameraRequestRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
+      } else {
+        stream.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
+        return;
       }
       setCameraOn(true);
-    } catch {
+    } catch (cameraError) {
+      if (requestId !== cameraRequestRef.current) return;
       streamRef.current?.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
-      setError('Camera access was blocked. Allow it in your browser, then try again.');
+      setCameraOn(false);
+      setError(cameraError?.name === 'NotAllowedError'
+        ? 'Camera access was blocked. Allow it in your browser, then try again.'
+        : 'The camera could not start. Check that it is available, then try again.');
     }
   };
 
@@ -201,9 +223,18 @@ const CameraHuntPage = () => {
               />
               <p className="text-sm text-gray-700 dark:text-gray-200">
                 {detected
-                  ? `This looks like ${detected.label.replace('Something ', '').toLowerCase()}! You can tick it off.`
+                  ? `This looks like ${detected.label.replace('Something ', '').toLowerCase()}!`
                   : 'No hunt colour detected. Try pointing at something brighter.'}
               </p>
+              {detected && !progress.found.includes(detected.id) && (
+                <button
+                  type="button"
+                  onClick={() => confirmTarget(detected.id)}
+                  className="ml-auto shrink-0 rounded-xl bg-green-600 px-3 py-2 text-sm font-semibold text-white"
+                >
+                  I found it!
+                </button>
+              )}
             </div>
           )}
 

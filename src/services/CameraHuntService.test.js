@@ -28,12 +28,44 @@ describe('CameraHuntService', () => {
     expect(GamificationService.getState(childId).stars).toBe(10);
   });
 
+  it('does not award the same hunt reward again after a restart', () => {
+    const childId = 'child-restart';
+    const hunt = CameraHuntService.getHunt('shapes');
+    hunt.targets.forEach(({ id }) => CameraHuntService.markFound(childId, hunt.id, id));
+    expect(CameraHuntService.reset(childId, hunt.id)).toBe(true);
+
+    let result;
+    hunt.targets.forEach(({ id }) => {
+      result = CameraHuntService.markFound(childId, hunt.id, id);
+    });
+
+    expect(result.completed).toBe(true);
+    expect(result.starsAwarded).toBe(false);
+    expect(GamificationService.getState(childId).stars).toBe(10);
+  });
+
   it('ignores unknown hunts and targets and can reset progress', () => {
     expect(CameraHuntService.markFound('child-1', 'missing', 'x')).toBeNull();
     expect(CameraHuntService.markFound('child-1', 'shapes', 'not-a-shape')).toBeNull();
     CameraHuntService.markFound('child-1', 'shapes', 'circle');
     expect(CameraHuntService.reset('child-1', 'shapes')).toBe(true);
     expect(CameraHuntService.getProgress('child-1', 'shapes').found).toEqual([]);
+    expect(CameraHuntService.reset('child-1', 'missing')).toBe(false);
+  });
+
+  it('normalizes malformed and duplicate saved target progress', () => {
+    localStorage.setItem('makenna_camera_hunt_v1', JSON.stringify({
+      'child-1': {
+        shapes: { found: ['circle', 'not-a-shape', 'circle'], completed: true, starsAwarded: true },
+      },
+    }));
+
+    expect(CameraHuntService.getProgress('child-1', 'shapes')).toEqual({
+      found: ['circle'],
+      completed: false,
+      starsAwarded: false,
+      rewardClaimed: false,
+    });
   });
 
   it('notifies subscribers on progress changes', () => {

@@ -37,6 +37,25 @@ describe('PortfolioService', () => {
     expect(entries[0].title).toBe('Updated');
   });
 
+  it('reports the per-child capacity and keeps the most recent 24 pieces', () => {
+    for (let index = 0; index < 25; index += 1) {
+      PortfolioService.save('capacity-child', {
+        id: `piece-${index}`,
+        kind: 'drawing',
+        title: `Piece ${index}`,
+        image: 'data:image/png;base64,AAA',
+      });
+    }
+
+    expect(PortfolioService.getCapacity('capacity-child')).toEqual({
+      count: 24,
+      limit: 24,
+      full: true,
+    });
+    expect(PortfolioService.list('capacity-child')).toHaveLength(24);
+    expect(PortfolioService.get('capacity-child', 'piece-0')).toBeNull();
+  });
+
   it('notifies subscribers and removes entries', () => {
     const listener = vi.fn();
     const unsubscribe = PortfolioService.subscribe(listener);

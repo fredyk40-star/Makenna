@@ -7,7 +7,7 @@
 import { StorageService } from './StorageService';
 
 const PORTFOLIO_KEY = 'makenna_portfolio_v1';
-const MAX_ENTRIES_PER_CHILD = 24;
+export const MAX_PORTFOLIO_ENTRIES_PER_CHILD = 24;
 
 const listeners = new Set();
 
@@ -56,6 +56,15 @@ export class PortfolioService {
     return this.list(childId).filter((entry) => entry.kind === kind);
   }
 
+  static getCapacity(childId) {
+    const count = this.list(childId).length;
+    return {
+      count,
+      limit: MAX_PORTFOLIO_ENTRIES_PER_CHILD,
+      full: count >= MAX_PORTFOLIO_ENTRIES_PER_CHILD,
+    };
+  }
+
   static get(childId, entryId) {
     return this.list(childId).find((entry) => entry.id === entryId) || null;
   }
@@ -82,7 +91,7 @@ export class PortfolioService {
     const all = readAll();
     const entries = Array.isArray(all[childId]) ? all[childId] : [];
     const next = [record, ...entries.filter((item) => item?.id !== record.id)]
-      .slice(0, MAX_ENTRIES_PER_CHILD);
+      .slice(0, MAX_PORTFOLIO_ENTRIES_PER_CHILD);
 
     return writeAll({ ...all, [childId]: next }) ? record : null;
   }
