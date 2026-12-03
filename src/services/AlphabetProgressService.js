@@ -111,6 +111,9 @@ export const normalizeAlphabetProgress = (raw = {}) => {
   return {
     opened: arrayOrEmpty(source.opened),
     completed: arrayOrEmpty(source.completed),
+    lastOpenedId: /^[a-z]$/i.test(String(source.lastOpenedId || ''))
+      ? String(source.lastOpenedId).toLowerCase()
+      : null,
     favorites: {
       letters: arrayOrEmpty(favorites.letters),
       words: arrayOrEmpty(favorites.words),

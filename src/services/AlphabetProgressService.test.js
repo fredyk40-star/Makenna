@@ -19,12 +19,14 @@ describe('AlphabetProgressService', () => {
   it('normalizes legacy boolean skills without losing opened or favorite data', () => {
     const progress = normalizeAlphabetProgress({
       opened: ['a'],
+      lastOpenedId: 'b',
       completed: [],
       favorites: { letters: ['a'], words: ['a:Apple'] },
       skills: { a: { letter: true, sound: true } },
     });
 
     expect(progress.opened).toEqual(['a']);
+    expect(progress.lastOpenedId).toBe('b');
     expect(progress.favorites.letters).toEqual(['a']);
     expect(progress.favorites.words).toEqual(['a:Apple']);
     expect(isSkillComplete(progress, 'a', 'letter')).toBe(true);

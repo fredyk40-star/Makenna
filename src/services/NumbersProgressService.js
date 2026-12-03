@@ -115,6 +115,7 @@ export const normalizeNumbersProgress = (raw = {}) => {
   return {
     opened: validNumberIds(source.opened),
     completed: validNumberIds(source.completed),
+    lastOpenedId: validNumberIds([source.lastOpenedId])[0] || null,
     favorites,
     mastered: validNumberIds(source.mastered),
     timeSpent: normalizedTime,

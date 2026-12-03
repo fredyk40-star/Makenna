@@ -89,10 +89,11 @@ export const useNumbersProgress = () => {
   }, [applyProgress]);
 
   const markOpened = useCallback((id) => {
-    if (progressRef.current.opened.includes(String(id))) return;
+    const numberId = String(id);
     update(prev => ({
       ...prev,
-      opened: [...prev.opened, String(id)],
+      opened: prev.opened.includes(numberId) ? prev.opened : [...prev.opened, numberId],
+      lastOpenedId: numberId,
       lastVisited: new Date().toISOString(),
     }));
   }, [update]);

@@ -81,10 +81,11 @@ export const useAlphabetProgress = () => {
   }, [applyProgress]);
 
   const markOpened = useCallback((id) => {
-    if (progressRef.current.opened.includes(id)) return;
+    const letterId = String(id).toLowerCase();
     update(prev => ({
       ...prev,
-      opened: [...prev.opened, id],
+      opened: prev.opened.includes(letterId) ? prev.opened : [...prev.opened, letterId],
+      lastOpenedId: letterId,
       lastVisited: new Date().toISOString(),
     }));
   }, [update]);

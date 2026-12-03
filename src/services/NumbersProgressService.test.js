@@ -22,6 +22,7 @@ describe('NumbersProgressService', () => {
   it('normalizes legacy arrays, favorites and boolean skills without losing data', () => {
     const progress = normalizeNumbersProgress({
       opened: ['1', '2', 'not-a-number'],
+      lastOpenedId: '2',
       completed: ['1', 'count-mangoes'],
       mastered: [],
       favorites: ['1'],
@@ -31,6 +32,7 @@ describe('NumbersProgressService', () => {
     });
 
     expect(progress.opened).toEqual(['1', '2']);
+    expect(progress.lastOpenedId).toBe('2');
     expect(progress.completed).toEqual(['1']);
     expect(progress.favorites).toEqual(['1', '2']);
     expect(progress.timeSpent).toEqual({ 1: 12 });

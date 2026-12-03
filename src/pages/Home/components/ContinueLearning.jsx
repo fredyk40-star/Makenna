@@ -5,6 +5,7 @@ import { FaArrowRight, FaStar } from 'react-icons/fa';
 import { useChildAccount } from '../../../context/useChildAccount';
 import { RecommendationService } from '../../../services/RecommendationService';
 import { ChildAccountService } from '../../../services/ChildAccountService';
+import { LEARNING_PROGRESS_UPDATED_EVENT } from '../../../services/LearningProgressEvents';
 
 const ContinueLearning = () => {
   const navigate = useNavigate();
@@ -12,13 +13,25 @@ const ContinueLearning = () => {
   const [recommendation, setRecommendation] = useState(null);
 
   useEffect(() => {
-    if (activeChild?.childId) {
-      const childData = ChildAccountService.getActiveChild();
-      setRecommendation(RecommendationService.getNextRecommendation(activeChild.childId, childData));
-    } else {
-      setRecommendation(null);
-    }
-  }, [activeChild]);
+    const refreshRecommendation = (event) => {
+      if (event.detail?.childId && event.detail.childId !== activeChild?.childId) return;
+      if (activeChild?.childId) {
+        const childData = ChildAccountService.getActiveChild();
+        setRecommendation(
+          RecommendationService.getNextRecommendation(activeChild.childId, childData),
+        );
+      } else {
+        setRecommendation(null);
+      }
+    };
+
+    refreshRecommendation({ detail: {} });
+    window.addEventListener(LEARNING_PROGRESS_UPDATED_EVENT, refreshRecommendation);
+    return () => window.removeEventListener(
+      LEARNING_PROGRESS_UPDATED_EVENT,
+      refreshRecommendation,
+    );
+  }, [activeChild?.childId]);
 
   const getSubjectIcon = (subject) => {
     switch (subject?.toLowerCase()) {
@@ -107,7 +120,7 @@ const ContinueLearning = () => {
             <p className="text-white/70 text-sm mb-3">{recommendation.description}</p>
             <div className="flex items-center gap-2 text-white/90 text-xs">
               <FaStar className="text-yellow-300" />
-              <span>Continue where you left off</span>
+              <span>{recommendation.type === 'resume' ? 'Resume where you left off' : 'Recommended next'}</span>
             </div>
           </motion.div>
         ) : (

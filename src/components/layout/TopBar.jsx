@@ -2,20 +2,28 @@ import { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FaStar, FaMoon, FaSun } from 'react-icons/fa';
-import { useApp } from '../../context/useApp';
 import { useTheme } from '../../context/useTheme';
 import { useChildAccount } from '../../context/useChildAccount';
 import NotificationBell from './NotificationBell';
+import { LEARNING_PROGRESS_UPDATED_EVENT } from '../../services/LearningProgressEvents';
+import { LearningProgressService } from '../../services/LearningProgressService';
 
 const TopBar = () => {
-  const { dailyStars } = useApp();
   const { theme, toggleTheme } = useTheme();
-  const { childName } = useChildAccount();
+  const { activeChild, childName } = useChildAccount();
+  const [stars, setStars] = useState(0);
   const [showNotifications, setShowNotifications] = useState(false);
   const notificationRef = useRef(null);
 
-
-
+  useEffect(() => {
+    const refreshStars = (event) => {
+      if (event.detail?.childId && event.detail.childId !== activeChild?.childId) return;
+      setStars(LearningProgressService.getSummary(activeChild?.childId).stars);
+    };
+    refreshStars({ detail: {} });
+    window.addEventListener(LEARNING_PROGRESS_UPDATED_EVENT, refreshStars);
+    return () => window.removeEventListener(LEARNING_PROGRESS_UPDATED_EVENT, refreshStars);
+  }, [activeChild?.childId]);
 
   // Close notifications when clicking outside
   useEffect(() => {
@@ -63,11 +71,11 @@ const TopBar = () => {
           <motion.div
             whileHover={{ scale: 1.1 }}
             className="flex items-center gap-1 bg-yellow-100 dark:bg-yellow-900/30 px-3 py-1.5 rounded-full"
-            title="Daily stars earned"
+            title="Total stars earned"
           >
             <FaStar className="text-yellow-500 text-sm md:text-base" />
             <span className="font-bold text-sm md:text-base text-gray-700 dark:text-gray-200">
-              {dailyStars ?? 0}
+              {stars}
             </span>
           </motion.div>
 

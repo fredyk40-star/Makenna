@@ -4,6 +4,7 @@
  */
 import { StorageService } from './StorageService';
 import DailyMissionService from './DailyMissionService';
+import { notifyLearningProgressUpdated } from './LearningProgressEvents';
 
 const ANALYTICS_KEY = 'makenna_analytics_events';
 const ANALYTICS_CONFIG_KEY = 'makenna_analytics_config';
@@ -68,12 +69,18 @@ export class AnalyticsService {
       }
 
       const saved = StorageService.set(ANALYTICS_KEY, events);
-      if (saved && childId && data.subject
-        && (eventType === 'lesson_complete' || eventType === 'game_complete')) {
-        DailyMissionService.recordActivity(childId, {
-          subject: data.subject,
-          type: eventType === 'game_complete' ? 'game' : 'lesson',
-        });
+      if (saved) {
+        if (eventType === 'lesson_complete' || eventType === 'game_complete'
+          || eventType === 'badge_earned') {
+          notifyLearningProgressUpdated(childId);
+        }
+        if (childId && data.subject
+          && (eventType === 'lesson_complete' || eventType === 'game_complete')) {
+          DailyMissionService.recordActivity(childId, {
+            subject: data.subject,
+            type: eventType === 'game_complete' ? 'game' : 'lesson',
+          });
+        }
       }
       return event;
     } catch (error) {

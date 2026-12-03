@@ -25,6 +25,7 @@ import { ROUTES } from './routes';
 import UpdatePreviewBanner from './components/UpdatePreview/UpdatePreviewBanner';
 import CaptionDisplay from './components/accessibility/CaptionDisplay';
 import SessionTimeoutOverlay from './components/session/SessionTimeoutOverlay';
+import LearningTimeTracker from './components/common/LearningTimeTracker';
 import { DeveloperService } from './services/DeveloperService';
 import {
   ALPHABET_ARCADE_GAMES,
@@ -209,6 +210,7 @@ const AppContent = () => {
       v7_relativeSplatPath: true
     }}>
       <OfflineDetector />
+      <LearningTimeTracker />
       <CaptionDisplay />
       <SessionTimeoutOverlay />
       <InstallPrompt />

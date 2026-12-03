@@ -13,6 +13,7 @@ import { SafeModeService } from '../../services/SafeModeService';
 import ParentReportService from '../../services/ParentReportService';
 import ParentGate from '../../components/parent/ParentGate';
 import ParentGateService from '../../services/ParentGateService';
+import LearningProgressService from '../../services/LearningProgressService';
 
 
 
@@ -222,7 +223,7 @@ const ParentZone = () => {
             <StatCard
               icon={<FaHourglassHalf />}
               label="Total Play Time"
-              value={`${Math.round(((alphabetProgress.totalTime || 0) + (numbersProgress.totalTime || 0)) / 60)} min`}
+              value={`${LearningProgressService.getSummary(currentChild?.childId).minutes} min`}
               color="bg-yellow-500"
             />
           </div>

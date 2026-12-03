@@ -3,6 +3,7 @@
  */
 import { StorageService } from './StorageService';
 import { findReward, resolveAvatarId } from '../data/rewardCatalog';
+import { notifyLearningProgressUpdated } from './LearningProgressEvents';
 
 const GAMIFICATION_KEY = 'makenna_gamification_state';
 
@@ -141,7 +142,9 @@ export class GamificationService {
     const id = this.normalizeChildId(childId);
     const allStates = StorageService.get(GAMIFICATION_KEY, {});
     allStates[id] = state;
-    return StorageService.set(GAMIFICATION_KEY, allStates);
+    const saved = StorageService.set(GAMIFICATION_KEY, allStates);
+    if (saved) notifyLearningProgressUpdated(id);
+    return saved;
   }
 
   static getLevel(xp) {

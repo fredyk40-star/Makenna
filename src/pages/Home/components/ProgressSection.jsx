@@ -1,21 +1,38 @@
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { FaStar, FaTrophy, FaBook, FaClock } from 'react-icons/fa';
-import { useApp } from '../../../context/useApp';
+import { useChildAccount } from '../../../context/useChildAccount';
+import { LEARNING_PROGRESS_UPDATED_EVENT } from '../../../services/LearningProgressEvents';
+import { LearningProgressService } from '../../../services/LearningProgressService';
 
 const ProgressSection = () => {
-  const { dailyStars, badges, progress } = useApp();
+  const { activeChild } = useChildAccount();
+  const [summary, setSummary] = useState(() => (
+    LearningProgressService.getSummary(activeChild?.childId)
+  ));
+
+  useEffect(() => {
+    const refresh = (event) => {
+      if (event.detail?.childId && event.detail.childId !== activeChild?.childId) return;
+      setSummary(LearningProgressService.getSummary(activeChild?.childId));
+    };
+
+    refresh({ detail: {} });
+    window.addEventListener(LEARNING_PROGRESS_UPDATED_EVENT, refresh);
+    return () => window.removeEventListener(LEARNING_PROGRESS_UPDATED_EVENT, refresh);
+  }, [activeChild?.childId]);
 
   const stats = [
-    { icon: FaStar, label: 'Stars', value: dailyStars, color: 'text-yellow-500', bg: 'bg-yellow-100 dark:bg-yellow-900/30' },
-    { icon: FaTrophy, label: 'Badges', value: badges.length, color: 'text-purple-500', bg: 'bg-purple-100 dark:bg-purple-900/30' },
-    { icon: FaBook, label: 'Lessons', value: progress.lessons || 0, color: 'text-blue-500', bg: 'bg-blue-100 dark:bg-blue-900/30' },
-    { icon: FaClock, label: 'Minutes', value: progress.minutes || 0, color: 'text-green-500', bg: 'bg-green-100 dark:bg-green-900/30' },
+    { icon: FaStar, label: 'Total Stars', value: summary.stars, color: 'text-yellow-500', bg: 'bg-yellow-100 dark:bg-yellow-900/30' },
+    { icon: FaTrophy, label: 'Badges', value: summary.badges, color: 'text-purple-500', bg: 'bg-purple-100 dark:bg-purple-900/30' },
+    { icon: FaBook, label: 'Lessons', value: summary.lessons, color: 'text-blue-500', bg: 'bg-blue-100 dark:bg-blue-900/30' },
+    { icon: FaClock, label: 'Minutes', value: summary.minutes, color: 'text-green-500', bg: 'bg-green-100 dark:bg-green-900/30' },
   ];
 
   return (
     <section>
       <h2 className="text-xl md:text-2xl font-baloo font-bold text-gray-800 dark:text-white mb-4">
-        Today's Learning
+        Your Learning Progress
       </h2>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
         {stats.map((stat, index) => (

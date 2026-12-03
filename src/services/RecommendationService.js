@@ -4,6 +4,8 @@
  */
 import { StorageService } from './StorageService';
 import { LearningAnalytics } from './LearningAnalytics';
+import { ALPHABET_PROGRESS_KEY } from './AlphabetProgressService';
+import { NUMBERS_PROGRESS_KEY } from './NumbersProgressService';
  // Assuming this exists for story data
 
 
@@ -90,6 +92,34 @@ export class RecommendationService {
    * Prefers weaker subjects, then falls back to the child's progress.
    */
   static getNextRecommendation(childId, childData = null) {
+    const alphabetProgress = childData?.progress?.[ALPHABET_PROGRESS_KEY];
+    const lastLetter = alphabetProgress?.lastOpenedId;
+    if (lastLetter && !alphabetProgress.completed?.includes(lastLetter)) {
+      return {
+        type: 'resume',
+        subject: 'alphabet',
+        icon: NEXT_ACTIVITY.Alphabet.icon,
+        title: `Letter ${lastLetter.toUpperCase()}`,
+        description: 'Pick up the letter lesson you opened.',
+        path: `/alphabet/lesson/${lastLetter}`,
+        reason: 'Resume your last letter lesson',
+      };
+    }
+
+    const numbersProgress = childData?.progress?.[NUMBERS_PROGRESS_KEY];
+    const lastNumber = numbersProgress?.lastOpenedId;
+    if (lastNumber && !numbersProgress.completed?.includes(lastNumber)) {
+      return {
+        type: 'resume',
+        subject: 'numbers',
+        icon: NEXT_ACTIVITY.Numbers.icon,
+        title: `Number ${lastNumber}`,
+        description: 'Pick up the number lesson you opened.',
+        path: `/numbers/lesson/${lastNumber}`,
+        reason: 'Resume your last number lesson',
+      };
+    }
+
     const stats = LearningAnalytics.getStats(childId);
     const disliked = this.getRecommendationFeedback(childId)
       .filter(item => item.feedback === 'dislike')
