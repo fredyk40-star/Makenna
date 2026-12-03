@@ -15,6 +15,80 @@
   <meta name="apple-mobile-web-app-title" content="Makenna Lab" />
   <!-- Android specific -->
   <meta name="application-name" content="Makenna Learning Lab">
+
+  <style>
+    #pwa-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(145deg, #eff6ff, #ffffff 55%, #f5f3ff);
+      opacity: 1;
+      transition: opacity 300ms ease, visibility 300ms ease;
+    }
+
+    #pwa-splash.pwa-splash--exit {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .pwa-splash__content {
+      display: flex;
+      width: min(82vw, 320px);
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      color: #1e3a8a;
+      font: 700 16px/1.4 system-ui, sans-serif;
+      text-align: center;
+    }
+
+    .pwa-splash__logo {
+      display: block;
+      width: min(48vw, 192px);
+      height: auto;
+      clip-path: circle(0% at 50% 50%);
+      animation: pwa-logo-reveal 10s cubic-bezier(.2, .75, .25, 1) forwards;
+    }
+
+    .pwa-splash__progress {
+      width: 100%;
+      height: 10px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: #dbeafe;
+      box-shadow: inset 0 1px 2px rgb(30 58 138 / 12%);
+    }
+
+    .pwa-splash__progress-fill {
+      width: 0;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #2563eb, #a855f7, #ec4899);
+      animation: pwa-progress-fill 10s cubic-bezier(.2, .75, .25, 1) forwards;
+    }
+
+    @keyframes pwa-logo-reveal {
+      0% { clip-path: circle(0% at 50% 50%); transform: scale(.88); }
+      100% { clip-path: circle(75% at 50% 50%); transform: scale(1); }
+    }
+
+    @keyframes pwa-progress-fill {
+      to { width: 100%; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #pwa-splash { transition-duration: 1ms; }
+      .pwa-splash__logo,
+      .pwa-splash__progress-fill {
+        animation-duration: 1ms;
+        animation-iteration-count: 1;
+        animation-fill-mode: forwards;
+      }
+    }
+  </style>
   
   <title>Makenna Learning Lab</title>
   
@@ -94,6 +168,22 @@
 </head>
 <body>
   <div id="root"></div>
+  <div id="pwa-splash" role="status" aria-label="Loading Makenna Learning Lab">
+    <div class="pwa-splash__content">
+      <img
+        class="pwa-splash__logo"
+        src="/brand-logo.png"
+        width="512"
+        height="512"
+        fetchpriority="high"
+        alt=""
+      />
+      <span>Getting ready to learn!</span>
+      <div class="pwa-splash__progress" aria-hidden="true">
+        <div class="pwa-splash__progress-fill"></div>
+      </div>
+    </div>
+  </div>
   <script type="module" src="/src/main.jsx"></script>
 </body>
 </html>

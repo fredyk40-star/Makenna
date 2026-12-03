@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AnimatePresence, MotionConfig } from 'framer-motion';
 
@@ -149,6 +149,17 @@ const AssistantGate = () => {
 
 const AppContent = () => {
   const { isAuthenticated, loading } = useChildAccount();
+
+  useEffect(() => {
+    if (loading) return undefined;
+
+    const splash = document.getElementById('pwa-splash');
+    if (!splash) return undefined;
+
+    splash.classList.add('pwa-splash--exit');
+    const timeoutId = window.setTimeout(() => splash.remove(), 350);
+    return () => window.clearTimeout(timeoutId);
+  }, [loading]);
 
   // Theme application lives in ThemeProvider. A second copy here ignored the
   // saved "auto" mode and could remove the dark class right after Settings

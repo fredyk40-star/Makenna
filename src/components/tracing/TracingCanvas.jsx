@@ -26,6 +26,7 @@ const TracingCanvas = ({
   const completedRef = useRef(false);
   const keyboardStrokeRef = useRef(0);
   const keyboardTimersRef = useRef([]);
+  const canvasConfigRef = useRef({ letter, caseType, mode });
   const { settings: accessibilitySettings } = useAccessibility();
 
 
@@ -185,6 +186,19 @@ const TracingCanvas = ({
   }, [letter, caseType, clearKeyboardTimers]);
 
   useEffect(() => clearKeyboardTimers, [clearKeyboardTimers]);
+
+  useEffect(() => {
+    const previous = canvasConfigRef.current;
+    if (previous.letter === letter && previous.caseType === caseType && previous.mode === mode) return;
+
+    canvasConfigRef.current = { letter, caseType, mode };
+    clearKeyboardTimers();
+    keyboardStrokeRef.current = 0;
+    completedRef.current = false;
+    setShowCelebration(false);
+    clearTrace();
+    clearCanvas();
+  }, [letter, caseType, mode, clearKeyboardTimers, clearTrace, clearCanvas]);
 
   /**
    * Keyboard/switch tracing: Enter or Space walks one guide stroke at a time.
@@ -354,50 +368,49 @@ const TracingCanvas = ({
 
       {/* Canvas */}
       <div className="relative flex-1 min-h-0 p-4 sm:p-6">
-        <canvas
-        ref={canvasRef}
-        tabIndex={0}
-        role="button"
-        aria-roledescription="Tracing canvas"
-        aria-label={`Trace ${letter}. Press Enter or Space to draw the next stroke, Backspace to undo, Escape to stop.`}
-        className={`w-full h-full rounded-2xl bg-white dark:bg-gray-900 touch-none cursor-crosshair focus:outline-none focus:ring-4 focus:ring-blue-400 ${
-          accessibilitySettings.switchControl ? 'adaptive-focus' : ''
-        }`}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-        onKeyDown={handleCanvasKeyDown}
-        style={{ touchAction: 'none' }}
-      />
+        <div className="relative h-full w-full">
+          <canvas
+            ref={canvasRef}
+            tabIndex={0}
+            role="button"
+            aria-roledescription="Tracing canvas"
+            aria-label={`Trace ${letter}. Press Enter or Space to draw the next stroke, Backspace to undo, Escape to stop.`}
+            className={`w-full h-full rounded-2xl bg-white dark:bg-gray-900 touch-none cursor-crosshair focus:outline-none focus:ring-4 focus:ring-blue-400 ${
+              accessibilitySettings.switchControl ? 'adaptive-focus' : ''
+            }`}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+            onKeyDown={handleCanvasKeyDown}
+            style={{ touchAction: 'none' }}
+          />
 
-      {mode === 'trace' && (
-        <p className="hidden md:block absolute top-20 left-4 right-4 text-center text-xs text-gray-600 dark:text-gray-300 pointer-events-none">
-          Keyboard: focus the canvas, then press Enter/Space for each stroke.
-        </p>
-      )}
+          {mode === 'trace' && (
+            <p className="hidden md:block absolute top-20 left-4 right-4 text-center text-xs text-gray-600 dark:text-gray-300 pointer-events-none">
+              Keyboard: focus the canvas, then press Enter/Space for each stroke.
+            </p>
+          )}
 
-      {/* Stroke Guide */}
-      {showGuide && guideData && mode === 'trace' && (
-        <StrokeGuide
-          guideData={guideData}
-          letter={letter}
-          caseType={caseType}
-          visible={showGuide}
-          className="absolute inset-0 pointer-events-none"
-        />
-      )}
+          {showGuide && guideData && mode === 'trace' && (
+            <StrokeGuide
+              guideData={guideData}
+              letter={letter}
+              caseType={caseType}
+              visible={showGuide}
+              className="absolute inset-0 pointer-events-none"
+            />
+          )}
 
-      {/* Stroke Animation */}
-      {animationData && mode === 'trace' && (
-        <StrokeAnimator
-          animationData={animationData}
-          letter={letter}
-          caseType={caseType}
-          className="absolute inset-0 pointer-events-none"
-        />
-      )}
-
+          {animationData && mode === 'trace' && (
+            <StrokeAnimator
+              animationData={animationData}
+              letter={letter}
+              caseType={caseType}
+              className="absolute inset-0 pointer-events-none"
+            />
+          )}
+        </div>
       </div>
 
       {/* Trace Validator */}
