@@ -1,6 +1,5 @@
 let reloadingForUpdate = false;
 let pendingUpdateWorker = null;
-let deferredInstallPrompt = null;
 
 const reloadOnce = (hadController) => {
   if (reloadingForUpdate || !hadController) return;
@@ -16,61 +15,10 @@ export const applyPendingUpdate = () => {
   window.location.reload();
 };
 
-const showInstallButton = () => {
-  if (document.getElementById('makenna-install-button')) return;
-
-  const button = document.createElement('button');
-  button.id = 'makenna-install-button';
-  button.type = 'button';
-  button.setAttribute('aria-label', 'Install Makenna Learning Lab');
-  button.textContent = 'Install App';
-  button.style.cssText = [
-    'position:fixed',
-    'right:1rem',
-    'bottom:1rem',
-    'z-index:60',
-    'padding:0.75rem 1rem',
-    'border-radius:9999px',
-    'border:1px solid rgba(255,255,255,0.35)',
-    'background:linear-gradient(135deg,#2563eb,#06b6d4)',
-    'color:#fff',
-    'font:600 0.875rem/1.25 system-ui,sans-serif',
-    'box-shadow:0 10px 30px rgba(37,99,235,0.35)',
-    'cursor:pointer',
-  ].join(';');
-
-  button.addEventListener('click', async () => {
-    if (!deferredInstallPrompt) return;
-    deferredInstallPrompt.prompt();
-    try {
-      const { outcome } = await deferredInstallPrompt.userChoice;
-      console.info('Install prompt outcome:', outcome);
-    } catch (error) {
-      console.warn('Install prompt failed:', error);
-    }
-    deferredInstallPrompt = null;
-    button.remove();
-  });
-
-  document.body.appendChild(button);
-};
-
 export const registerServiceWorker = () => {
   if (!('serviceWorker' in navigator)) return undefined;
 
   window.__makennaApplyUpdate = applyPendingUpdate;
-
-  window.addEventListener('beforeinstallprompt', (event) => {
-    event.preventDefault();
-    deferredInstallPrompt = event;
-    showInstallButton();
-  });
-
-  window.addEventListener('appinstalled', () => {
-    deferredInstallPrompt = null;
-    document.getElementById('makenna-install-button')?.remove();
-    console.info('Makenna was installed.');
-  });
 
   window.addEventListener('load', () => {
     // Only reload clients that were already running an older app. A first-time
