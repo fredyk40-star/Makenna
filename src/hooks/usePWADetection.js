@@ -7,61 +7,28 @@ export const usePWADetection = () => {
   const [showGuidance, setShowGuidance] = useState(false);
 
   useEffect(() => {
-    detectPlatform();
-    checkIfInstalled();
-    checkInstallCapability();
-  }, []);
-
-  const detectPlatform = () => {
     const userAgent = navigator.userAgent || navigator.vendor || window.opera;
-    
-    // iOS detection
-    if (/iPad|iPhone|iPod/.test(userAgent) && !window.MSStream) {
-      setPlatform('ios');
-    }
-    // Android detection
-    else if (/android/i.test(userAgent)) {
-      setPlatform('android');
-    }
-    // Desktop detection
-    else if (!/mobile/i.test(userAgent)) {
-      setPlatform('desktop');
-    }
-    else {
-      setPlatform('unknown');
-    }
-  };
-
-  const checkIfInstalled = () => {
-    // Check if running in standalone mode (installed)
-    if (window.navigator.standalone) {
-      setIsInstalled(true);
-      return;
-    }
-    
-    // Check if matchMedia indicates standalone
-    if (window.matchMedia('(display-mode: standalone)').matches) {
-      setIsInstalled(true);
-      return;
-    }
-    
-    // Check for PWA installed class
-    if (document.referrer.includes('webapk') || document.referrer.includes('android')) {
-      setIsInstalled(true);
-      return;
-    }
-    
-    setIsInstalled(false);
-  };
-
-  const checkInstallCapability = () => {
-    // Check if beforeinstallprompt event is supported
+    const detectedPlatform = /iPad|iPhone|iPod/.test(userAgent) && !window.MSStream
+      ? 'ios'
+      : /android/i.test(userAgent)
+        ? 'android'
+        : !/mobile/i.test(userAgent)
+          ? 'desktop'
+          : 'unknown';
+    const installed = Boolean(
+      window.navigator.standalone
+      || window.matchMedia('(display-mode: standalone)').matches
+      || document.referrer.includes('webapk')
+      || document.referrer.includes('android')
+    );
     const canPrompt = 'onbeforeinstallprompt' in window;
     const isSecure = window.location.protocol === 'https:' || window.location.hostname === 'localhost';
-    const isServiceWorker = 'serviceWorker' in navigator;
-    
-    setCanInstall(canPrompt && isSecure && isServiceWorker && !isInstalled);
-  };
+    const hasServiceWorker = 'serviceWorker' in navigator;
+
+    setPlatform(detectedPlatform);
+    setIsInstalled(installed);
+    setCanInstall(canPrompt && isSecure && hasServiceWorker && !installed);
+  }, []);
 
   const getPlatformName = () => {
     switch (platform) {

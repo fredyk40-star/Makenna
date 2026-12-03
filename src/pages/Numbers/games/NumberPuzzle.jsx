@@ -16,7 +16,7 @@ const NumberPuzzle = ({ game, onComplete, onScoreUpdate, onStarsUpdate }) => {
 
   useEffect(() => {
     generatePuzzle();
-  }, []);
+  }, [generatePuzzle]);
 
   const generatePuzzle = useCallback(() => {
     const max = game.maxNumber || 5;

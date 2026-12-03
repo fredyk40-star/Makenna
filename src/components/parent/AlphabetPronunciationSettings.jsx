@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { FaMicrophone, FaSave } from 'react-icons/fa';
-import { useChildAccount } from '../../context/ChildAccountContext';
+import { useChildAccount } from '../../context/useChildAccount';
 import { AlphabetCoachSettingsService } from '../../services/AlphabetCoachSettingsService';
 
 const AlphabetPronunciationSettings = () => {

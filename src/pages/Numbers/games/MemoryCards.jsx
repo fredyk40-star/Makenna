@@ -16,7 +16,7 @@ const MemoryCards = ({ game, onComplete, onScoreUpdate, onStarsUpdate }) => {
 
   useEffect(() => {
     generateCards();
-  }, []);
+  }, [generateCards]);
 
   const generateCards = useCallback(() => {
     const max = game.maxNumber || 8;

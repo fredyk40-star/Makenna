@@ -1,7 +1,6 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { STORAGE_KEYS } from '../constants';
-
-const AppContext = createContext();
+import { AppContext } from './useApp';
 
 export const AppProvider = ({ children }) => {
   const [userName, setUserName] = useState(() => {
@@ -71,12 +70,4 @@ export const AppProvider = ({ children }) => {
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
-};
-
-export const useApp = () => {
-  const context = useContext(AppContext);
-  if (!context) {
-    throw new Error('useApp must be used within AppProvider');
-  }
-  return context;
 };

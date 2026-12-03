@@ -17,7 +17,7 @@ const TreasureHunt = ({ game, onComplete, onScoreUpdate, onStarsUpdate }) => {
 
   useEffect(() => {
     generateHunt();
-  }, []);
+  }, [generateHunt]);
 
   const generateHunt = useCallback(() => {
     const max = game.maxNumber || 5;

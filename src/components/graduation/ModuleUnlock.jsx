@@ -24,7 +24,7 @@ const ModuleUnlock = ({
 
       <p className="text-gray-600 dark:text-gray-300 mt-2">
         {isUnlocked
-          ? 'Complete the Alphabet Adventure to unlock the next module!'
+          ? `${moduleName} is unlocked. Keep learning and exploring!`
           : 'Keep practicing to unlock this exciting adventure!'
         }
       </p>

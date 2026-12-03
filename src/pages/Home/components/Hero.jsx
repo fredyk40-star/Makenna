@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { useGreeting } from '../../../hooks/useGreeting';
-import { useApp } from '../../../context/AppContext';
-import { useChildAccount } from '../../../context/ChildAccountContext';
+import { useApp } from '../../../context/useApp';
+import { useChildAccount } from '../../../context/useChildAccount';
 import FloatingElements from './FloatingElements';
 
 const Hero = () => {

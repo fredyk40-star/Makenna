@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { FaRobot, FaSave } from 'react-icons/fa';
-import { useChildAccount } from '../../context/ChildAccountContext';
+import { useChildAccount } from '../../context/useChildAccount';
 import { CurriculumTutorService } from '../../services/CurriculumTutorService';
 import { GhanaCurriculumService } from '../../services/GhanaCurriculumService';
 

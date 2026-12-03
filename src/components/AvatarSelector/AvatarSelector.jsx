@@ -10,11 +10,6 @@ const AvatarSelector = ({ childId, onSelect, showSelector = true }) => {
   const [unlockedAvatars, setUnlockedAvatars] = useState([]);
 
   useEffect(() => {
-    loadAvatars();
-  }, [childId]);
-
-  const loadAvatars = () => {
-    // Use getAvailableAvatars if childId is available, otherwise use AVATAR_DEFINITIONS
     const avatars = childId 
       ? AvatarService.getAvailableAvatars(childId)
       : AVATAR_DEFINITIONS.filter(a => a.unlocked || a.starsRequired === 0);
@@ -29,7 +24,7 @@ const AvatarSelector = ({ childId, onSelect, showSelector = true }) => {
       const current = AvatarService.getSelectedAvatar(childId);
       setSelectedAvatar(current);
     }
-  };
+  }, [childId]);
 
   const handleSelect = (avatarId) => {
     if (childId) {

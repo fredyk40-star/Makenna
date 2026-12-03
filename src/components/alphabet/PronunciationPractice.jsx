@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FaMicrophone, FaMicrophoneSlash } from 'react-icons/fa';
-import { useChildAccount } from '../../context/ChildAccountContext';
+import { useChildAccount } from '../../context/useChildAccount';
 import { AlphabetCoachSettingsService } from '../../services/AlphabetCoachSettingsService';
 import { resolveSpeechLang } from '../../utils/speechLocale';
 

@@ -6,7 +6,7 @@ import { StorageService } from '../../services/StorageService';
 
 const mockChildId = vi.hoisted(() => 'kid00000001');
 
-vi.mock('../../context/ChildAccountContext', () => ({
+vi.mock('../../context/useChildAccount', () => ({
   useChildAccount: () => ({ childId: mockChildId }),
 }));
 

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { FaKey, FaCheckCircle, FaExclamationTriangle } from 'react-icons/fa';
-import { useChildAccount } from '../../context/ChildAccountContext';
+import { useChildAccount } from '../../context/useChildAccount';
 import { ChildAccountService } from '../../services/ChildAccountService';
 
 const CredentialChangeSettings = () => {

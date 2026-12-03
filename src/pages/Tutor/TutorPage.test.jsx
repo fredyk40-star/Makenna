@@ -44,7 +44,7 @@ const mockState = vi.hoisted(() => ({
   recordInteraction: vi.fn(),
 }));
 
-vi.mock('../../context/ChildAccountContext', () => ({
+vi.mock('../../context/useChildAccount', () => ({
   useChildAccount: () => ({ activeChild: mockState.child }),
 }));
 

@@ -24,4 +24,12 @@ describe('SentenceReader playback controls', () => {
 
     expect(stop).toHaveBeenCalled();
   });
+
+  it('uses the supplied sentences for practice', async () => {
+    render(<SentenceReader sentences={['I see a cat.']} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Start Reading' }));
+
+    expect(screen.getByRole('button', { name: 'Next sentence' })).toBeDisabled();
+  });
 });

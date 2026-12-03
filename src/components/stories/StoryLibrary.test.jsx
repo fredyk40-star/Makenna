@@ -40,13 +40,13 @@ describe('StoryLibrary discovery', () => {
   it('filters by category and reports the visible result count', () => {
     render(<StoryLibrary />);
 
-    expect(screen.getByText('500 original stories to explore')).toBeInTheDocument();
+    expect(screen.getByText('522 original stories to explore')).toBeInTheDocument();
     fireEvent.change(screen.getByRole('combobox', { name: 'Filter by category' }), {
       target: { value: 'animals' }
     });
 
     expect(screen.getByRole('status')).toHaveTextContent(
-      `Showing ${screen.getAllByTestId('story-card').length} of 500 stories`
+      `Showing ${screen.getAllByTestId('story-card').length} of 522 stories`
     );
     expect(screen.getAllByTestId('story-card').every((card) => card.dataset.category === 'animals'))
       .toBe(true);
@@ -64,6 +64,6 @@ describe('StoryLibrary discovery', () => {
     });
     expect(screen.getByText('No stories found')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-    expect(screen.getAllByTestId('story-card')).toHaveLength(500);
+    expect(screen.getAllByTestId('story-card')).toHaveLength(522);
   });
 });

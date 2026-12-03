@@ -1,5 +1,5 @@
 import { FaUniversalAccess, FaKeyboard } from 'react-icons/fa';
-import { useAccessibility } from '../../context/AccessibilityContext';
+import { useAccessibility } from '../../context/useAccessibility';
 
 const Toggle = ({ label, hint, checked, onChange }) => (
   <label className="flex items-center justify-between gap-4 py-2">

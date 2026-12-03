@@ -1,6 +1,5 @@
 /**
- * Early Maths Builder - Maths Data
- * Addition, Subtraction, Counting, and Comparison
+ * Early Maths Builder - generated, bounded practice for young learners.
  */
 
 export const MATHS_TOPICS = [
@@ -46,95 +45,176 @@ export const MATHS_TOPICS = [
   }
 ];
 
-export const ADDITION_PROBLEMS = [
-  { id: 1, a: 1, b: 1, answer: 2 },
-  { id: 2, a: 2, b: 1, answer: 3 },
-  { id: 3, a: 3, b: 2, answer: 5 },
-  { id: 4, a: 4, b: 3, answer: 7 },
-  { id: 5, a: 5, b: 4, answer: 9 },
-  { id: 6, a: 6, b: 5, answer: 11 },
-  { id: 7, a: 7, b: 6, answer: 13 },
-  { id: 8, a: 8, b: 7, answer: 15 },
-  { id: 9, a: 9, b: 8, answer: 17 },
-  { id: 10, a: 10, b: 9, answer: 19 },
-  { id: 11, a: 11, b: 9, answer: 20 },
-  { id: 12, a: 12, b: 8, answer: 20 },
-  { id: 13, a: 0, b: 5, answer: 5 },
-  { id: 14, a: 5, b: 0, answer: 5 },
-  { id: 15, a: 10, b: 10, answer: 20 }
+const ADDITION_CONTEXTS = [
+  { id: 'apples', singular: 'apple', plural: 'apples', emoji: '🍎' },
+  { id: 'mangoes', singular: 'mango', plural: 'mangoes', emoji: '🥭' },
+  { id: 'stars', singular: 'star', plural: 'stars', emoji: '⭐' },
+  { id: 'balls', singular: 'ball', plural: 'balls', emoji: '⚽' },
+  { id: 'shells', singular: 'shell', plural: 'shells', emoji: '🐚' },
 ];
 
-export const SUBTRACTION_PROBLEMS = [
-  { id: 1, a: 5, b: 1, answer: 4 },
-  { id: 2, a: 8, b: 3, answer: 5 },
-  { id: 3, a: 10, b: 4, answer: 6 },
-  { id: 4, a: 12, b: 5, answer: 7 },
-  { id: 5, a: 15, b: 6, answer: 9 },
-  { id: 6, a: 18, b: 8, answer: 10 },
-  { id: 7, a: 20, b: 10, answer: 10 },
-  { id: 8, a: 14, b: 7, answer: 7 },
-  { id: 9, a: 16, b: 9, answer: 7 },
-  { id: 10, a: 19, b: 11, answer: 8 },
-  { id: 11, a: 20, b: 15, answer: 5 },
-  { id: 12, a: 13, b: 13, answer: 0 },
-  { id: 13, a: 10, b: 2, answer: 8 },
-  { id: 14, a: 7, b: 7, answer: 0 },
-  { id: 15, a: 20, b: 0, answer: 20 }
+const SUBTRACTION_CONTEXTS = [
+  { id: 'plantains', singular: 'plantain', plural: 'plantains', emoji: '🍌' },
+  { id: 'birds', singular: 'bird', plural: 'birds', emoji: '🐦' },
+  { id: 'flowers', singular: 'flower', plural: 'flowers', emoji: '🌼' },
+];
+
+const COMPARISON_CONTEXTS = [
+  { id: 'oranges', singular: 'orange', plural: 'oranges', emoji: '🍊' },
+  { id: 'books', singular: 'book', plural: 'books', emoji: '📚' },
 ];
 
 export const COUNTING_ITEMS = [
-  { id: 'mango', emoji: '🥭', label: 'Mangoes' },
-  { id: 'goat', emoji: '🐐', label: 'Goats' },
-  { id: 'ball', emoji: '⚽', label: 'Balls' },
-  { id: 'plantain', emoji: '🍌', label: 'Plantains' },
-  { id: 'star', emoji: '⭐', label: 'Stars' },
-  { id: 'fish', emoji: '🐟', label: 'Fish' }
+  { id: 'mango', emoji: '🥭', singular: 'mango', label: 'mangoes' },
+  { id: 'goat', emoji: '🐐', singular: 'goat', label: 'goats' },
+  { id: 'ball', emoji: '⚽', singular: 'ball', label: 'balls' },
+  { id: 'plantain', emoji: '🍌', singular: 'plantain', label: 'plantains' },
+  { id: 'star', emoji: '⭐', singular: 'star', label: 'stars' },
+  { id: 'fish', emoji: '🐟', singular: 'fish', label: 'fish' },
+  { id: 'apple', emoji: '🍎', singular: 'apple', label: 'apples' },
+  { id: 'orange', emoji: '🍊', singular: 'orange', label: 'oranges' },
+  { id: 'cocoa-pod', emoji: '🌰', singular: 'cocoa pod', label: 'cocoa pods' },
+  { id: 'flower', emoji: '🌼', singular: 'flower', label: 'flowers' },
+  { id: 'bird', emoji: '🐦', singular: 'bird', label: 'birds' },
+  { id: 'butterfly', emoji: '🦋', singular: 'butterfly', label: 'butterflies' },
+  { id: 'leaf', emoji: '🍃', singular: 'leaf', label: 'leaves' },
+  { id: 'shell', emoji: '🐚', singular: 'shell', label: 'shells' },
+  { id: 'book', emoji: '📚', singular: 'book', label: 'books' },
+  { id: 'pencil', emoji: '✏️', singular: 'pencil', label: 'pencils' },
+  { id: 'drum', emoji: '🥁', singular: 'drum', label: 'drums' },
+  { id: 'kite', emoji: '🪁', singular: 'kite', label: 'kites' },
+  { id: 'shoe', emoji: '👟', singular: 'shoe', label: 'shoes' },
+  { id: 'egg', emoji: '🥚', singular: 'egg', label: 'eggs' },
+  { id: 'cloud', emoji: '☁️', singular: 'cloud', label: 'clouds' },
+  { id: 'boat', emoji: '⛵', singular: 'boat', label: 'boats' },
+  { id: 'car', emoji: '🚗', singular: 'car', label: 'cars' },
+  { id: 'house', emoji: '🏠', singular: 'house', label: 'houses' },
+  { id: 'clock', emoji: '🕒', singular: 'clock', label: 'clocks' },
+  { id: 'carrot', emoji: '🥕', singular: 'carrot', label: 'carrots' },
+  { id: 'cup', emoji: '🥤', singular: 'cup', label: 'cups' },
+  { id: 'dog', emoji: '🐶', singular: 'dog', label: 'dogs' },
+  { id: 'cat', emoji: '🐱', singular: 'cat', label: 'cats' },
+  { id: 'coconut', emoji: '🥥', singular: 'coconut', label: 'coconuts' },
 ];
 
-export const generateAdditionProblem = (max = 20) => {
-  const a = Math.floor(Math.random() * (max / 2 + 1));
-  const b = Math.floor(Math.random() * (max / 2 + 1));
-  const answer = a + b;
-  
-  // Generate wrong answers
-  const wrongAnswers = new Set();
-  while (wrongAnswers.size < 3) {
-    let wrong = answer + (Math.floor(Math.random() * 5) + 1) * (Math.random() > 0.5 ? 1 : -1);
-    if (wrong < 0) wrong = Math.abs(wrong);
-    if (wrong !== answer && wrong <= max + 5) {
-      wrongAnswers.add(wrong);
-    }
+const makeAdditionBank = () => ADDITION_CONTEXTS.flatMap((context) =>
+  Array.from({ length: 11 }, (_, a) =>
+    Array.from({ length: 11 }, (_, b) => ({
+      id: `add-${context.id}-${a}-${b}`,
+      a,
+      b,
+      answer: a + b,
+      contextId: context.id,
+      emoji: context.emoji,
+      prompt: `You have ${a} ${a === 1 ? context.singular : context.plural} and get ${b} more. How many ${context.plural} are there altogether?`,
+    })).filter((question) => question.answer <= 20)
+  ).flat()
+);
+
+const makeSubtractionBank = () => SUBTRACTION_CONTEXTS.flatMap((context) =>
+  Array.from({ length: 21 }, (_, a) =>
+    Array.from({ length: a + 1 }, (_, b) => ({
+      id: `subtract-${context.id}-${a}-${b}`,
+      a,
+      b,
+      answer: a - b,
+      contextId: context.id,
+      emoji: context.emoji,
+      prompt: `You have ${a} ${a === 1 ? context.singular : context.plural}. Take away ${b}. How many ${context.plural} are left?`,
+    }))
+  ).flat()
+);
+
+export const COUNTING_PROBLEMS = COUNTING_ITEMS.flatMap((item) =>
+  Array.from({ length: 10 }, (_, index) => {
+    const targetCount = index + 1;
+    return [
+      {
+        id: `count-${item.id}-${targetCount}-count`,
+        targetCount,
+        itemType: item,
+        prompt: `Count ${targetCount} ${item.label}.`,
+      },
+      {
+        id: `count-${item.id}-${targetCount}-find`,
+        targetCount,
+        itemType: item,
+        prompt: `Can you find ${targetCount} ${item.label}?`,
+      },
+    ];
+  }).flat()
+);
+
+export const COMPARISON_PROBLEMS = COMPARISON_CONTEXTS.flatMap((context) =>
+  Array.from({ length: 20 }, (_, aIndex) =>
+    Array.from({ length: 20 }, (_, bIndex) => {
+      const a = aIndex + 1;
+      const b = bIndex + 1;
+      return {
+        id: `compare-${context.id}-${a}-${b}`,
+        a,
+        b,
+        correct: a > b ? '>' : a < b ? '<' : '=',
+        contextId: context.id,
+        emoji: context.emoji,
+        prompt: `Compare ${a} ${context.plural} with ${b} ${context.plural}. Which sign belongs between them?`,
+        options: ['>', '<', '='],
+      };
+    })
+  ).flat()
+);
+
+export const ADDITION_PROBLEMS = makeAdditionBank();
+export const SUBTRACTION_PROBLEMS = makeSubtractionBank();
+
+const shuffle = (items) => {
+  const shuffled = [...items];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
   }
-  
-  const options = [answer, ...wrongAnswers].sort(() => Math.random() - 0.5);
-  
-  return { a, b, answer, options };
+  return shuffled;
+};
+
+const questionQueues = new Map();
+const nextQuestion = (key, questions) => {
+  let queue = questionQueues.get(key);
+  if (!queue?.length) {
+    queue = shuffle(questions);
+    questionQueues.set(key, queue);
+  }
+  return queue.pop();
+};
+
+const numericOptions = (answer, maximum) => {
+  const range = Math.max(0, Math.floor(maximum));
+  const distractors = shuffle(
+    Array.from({ length: range + 1 }, (_, number) => number)
+      .filter((number) => number !== answer)
+  ).slice(0, 3);
+  return shuffle([answer, ...distractors]);
+};
+
+export const generateAdditionProblem = (max = 20) => {
+  const maximum = Math.max(0, Math.floor(max));
+  const eligible = ADDITION_PROBLEMS.filter((question) => question.answer <= maximum);
+  const question = nextQuestion(`addition-${maximum}`, eligible);
+  return { ...question, options: numericOptions(question.answer, maximum) };
 };
 
 export const generateSubtractionProblem = (max = 20) => {
-  const a = Math.floor(Math.random() * max) + 1;
-  const b = Math.floor(Math.random() * a);
-  const answer = a - b;
-  
-  const wrongAnswers = new Set();
-  while (wrongAnswers.size < 3) {
-    let wrong = answer + (Math.floor(Math.random() * 5) + 1) * (Math.random() > 0.5 ? 1 : -1);
-    if (wrong < 0) wrong = Math.abs(wrong);
-    if (wrong !== answer && wrong <= max) {
-      wrongAnswers.add(wrong);
-    }
-  }
-  
-  const options = [answer, ...wrongAnswers].sort(() => Math.random() - 0.5);
-  
-  return { a, b, answer, options };
+  const maximum = Math.max(0, Math.floor(max));
+  const eligible = SUBTRACTION_PROBLEMS.filter((question) => question.a <= maximum);
+  const question = nextQuestion(`subtraction-${maximum}`, eligible);
+  return { ...question, options: numericOptions(question.answer, maximum) };
 };
 
-export const generateCompareProblem = (max = 10) => {
-  const a = Math.floor(Math.random() * max) + 1;
-  const b = Math.floor(Math.random() * max) + 1;
-  const correct = a > b ? '>' : a < b ? '<' : '=';
-  const options = ['>', '<', '='];
-  
-  return { a, b, correct, options };
+export const generateCountingProblem = () => nextQuestion('counting', COUNTING_PROBLEMS);
+
+export const generateCompareProblem = (max = 20) => {
+  const maximum = Math.max(1, Math.floor(max));
+  const eligible = COMPARISON_PROBLEMS.filter(
+    (question) => question.a <= maximum && question.b <= maximum
+  );
+  return nextQuestion(`compare-${maximum}`, eligible);
 };

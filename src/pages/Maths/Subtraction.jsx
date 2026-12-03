@@ -1,10 +1,10 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FaArrowLeft, FaVolumeUp } from 'react-icons/fa';
 import { generateSubtractionProblem } from '../../data/mathsData';
 import { useAudio } from '../../hooks/useAudio';
-import { useProfiles } from '../../context/ProfileContext';
+import { useProfiles } from '../../context/useProfiles';
 import adaptiveLearningService from '../../services/AdaptiveLearningService';
 import { announceToScreenReader } from '../../utils/accessibility';
 
@@ -19,19 +19,10 @@ const Subtraction = () => {
   const [totalQuestions, setTotalQuestions] = useState(0);
   const [showCelebration, setShowCelebration] = useState(false);
   const [progress, setProgress] = useState({});
+  const questionStartedAt = useRef(Date.now());
 
   const { speak } = useAudio();
   const { getProfileData, setProfileData } = useProfiles();
-
-  useEffect(() => {
-    loadProgress();
-    generateNewProblem();
-  }, []);
-
-  const loadProgress = () => {
-    const saved = getProfileData('maths_progress', {});
-    setProgress(saved);
-  };
 
   const saveProgress = (data) => {
     const updated = { ...progress, ...data };
@@ -41,15 +32,21 @@ const Subtraction = () => {
 
   const generateNewProblem = useCallback(() => {
     const newProblem = generateSubtractionProblem(20);
+    questionStartedAt.current = Date.now();
     setProblem(newProblem);
     setSelectedAnswer(null);
     setIsCorrect(null);
     setTotalQuestions(prev => prev + 1);
 
     setTimeout(() => {
-      speak(`What is ${newProblem.a} minus ${newProblem.b}?`, { rate: 0.7, pitch: 1.1 });
+      speak(newProblem.prompt, { rate: 0.7, pitch: 1.1 });
     }, 300);
   }, [speak]);
+
+  useEffect(() => {
+    setProgress(getProfileData('maths_progress', {}));
+    generateNewProblem();
+  }, [getProfileData, generateNewProblem]);
 
   const handleAnswer = (answer) => {
     if (selectedAnswer !== null) return;
@@ -66,7 +63,7 @@ const Subtraction = () => {
 
       const currentProgress = {
         [`subtraction`]: {
-          completed: true,
+          completed: Boolean(progress?.subtraction?.completed || totalQuestions >= 5),
           score: score + 10,
           correct: correctAnswers + 1,
           attempts: attempts + 1
@@ -77,27 +74,30 @@ const Subtraction = () => {
       adaptiveLearningService.recordPerformance('maths_subtraction', {
         correct: 1,
         incorrect: 0,
-        time: 2,
+        time: (Date.now() - questionStartedAt.current) / 1000,
         difficulty: 'easy'
       });
 
       if (totalQuestions >= 5) {
         setShowCelebration(true);
-        setTimeout(() => {
-          setShowCelebration(false);
-          navigate('/maths');
-        }, 3000);
       } else {
         setTimeout(generateNewProblem, 1000);
       }
     } else {
       setAttempts(prev => prev + 1);
+      adaptiveLearningService.recordPerformance('maths_subtraction', {
+        correct: 0,
+        incorrect: 1,
+        time: (Date.now() - questionStartedAt.current) / 1000,
+        difficulty: 'easy'
+      });
       speak('Try again!', { rate: 0.7, pitch: 1.0 });
       announceToScreenReader('Not quite, try again');
 
       setTimeout(() => {
         setSelectedAnswer(null);
         setIsCorrect(null);
+        questionStartedAt.current = Date.now();
       }, 800);
     }
   };
@@ -114,9 +114,7 @@ const Subtraction = () => {
   }
 
   // Visual subtraction - show objects being removed
-  const renderObjects = (count, removeCount) => {
-    const emojis = ['⭐', '🔵', '🟢', '🔴'];
-    const emoji = emojis[Math.floor(Math.random() * emojis.length)];
+  const renderObjects = (count, removeCount, emoji) => {
     const items = [];
     for (let i = 0; i < count; i++) {
       const isRemoved = i >= count - removeCount;
@@ -154,19 +152,20 @@ const Subtraction = () => {
         <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
           <span>Score: {score}</span>
           <span>•</span>
-          <span>{totalQuestions}/5</span>
+          <span>{correctAnswers}/5</span>
         </div>
       </div>
 
       {/* Problem Display */}
       <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-soft p-6 text-center">
+        <p className="mb-3 text-gray-600 dark:text-gray-300">{problem.prompt}</p>
         <div className="text-3xl font-bold text-gray-800 dark:text-white">
           {problem.a} - {problem.b} = ?
         </div>
 
         {/* Visual Counters with removal animation */}
         <div className="mt-4 flex flex-wrap justify-center gap-2 min-h-[60px]">
-          {renderObjects(problem.a, problem.b)}
+          {renderObjects(problem.a, problem.b, problem.emoji)}
         </div>
 
         <div className="mt-2 text-sm text-gray-500 dark:text-gray-400">
@@ -174,7 +173,7 @@ const Subtraction = () => {
         </div>
 
         <button
-          onClick={() => speak(`${problem.a} minus ${problem.b} equals?`)}
+          onClick={() => speak(problem.prompt)}
           className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-xl hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
         >
           <FaVolumeUp className="text-sm" />
@@ -210,7 +209,7 @@ const Subtraction = () => {
       <div className="h-2 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
         <motion.div
           initial={{ width: 0 }}
-          animate={{ width: `${(totalQuestions / 5) * 100}%` }}
+          animate={{ width: `${(correctAnswers / 5) * 100}%` }}
           className="h-full bg-gradient-to-r from-red-400 to-orange-400"
         />
       </div>

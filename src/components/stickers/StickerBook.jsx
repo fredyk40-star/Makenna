@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FaPlus, FaTrash } from 'react-icons/fa';
-import { useChildAccount } from '../../context/ChildAccountContext';
+import { useChildAccount } from '../../context/useChildAccount';
 import { REWARD_CATALOG } from '../../data/rewardCatalog';
 import { RewardsStore } from '../../services/RewardsStore';
 import { StickerBookService } from '../../services/StickerBookService';

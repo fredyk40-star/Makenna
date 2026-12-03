@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useVoiceGuide } from '../../context/VoiceGuideContext';
+import { useVoiceGuide } from '../../context/useVoiceGuide';
 import { pwaSteps, pwaTips } from '../../data/pwaGuidance';
 import { usePWADetection } from '../../hooks/usePWADetection';
 import { useInstallPrompt } from '../../hooks/useInstallPrompt';

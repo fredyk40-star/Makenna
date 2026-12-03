@@ -5,34 +5,40 @@ import { FaArrowLeft } from 'react-icons/fa';
 import SightWordCard from '../../components/reading/SightWordCard';
 import readingEngine from '../../services/ReadingEngine';
 import gameProgressService from '../../services/GameProgressService';
+import { useProfiles } from '../../context/useProfiles';
 
 const SightWordsPage = () => {
   const [sightWords, setSightWords] = useState([]);
-  const [completedWords, setCompletedWords] = useState([]);
+  const [completedByLevel, setCompletedByLevel] = useState({});
   const [level, setLevel] = useState(1);
+  const { getProfileData, setProfileData } = useProfiles();
+  const completedWords = completedByLevel[level] || [];
+  const progressPercent = sightWords.length > 0
+    ? (completedWords.length / sightWords.length) * 100
+    : 0;
 
   useEffect(() => {
     const words = readingEngine.getSightWords(level);
     setSightWords(words);
-  }, [level]);
+    setCompletedByLevel(getProfileData('sight_words_progress', {}));
+  }, [level, getProfileData]);
 
   const handleWordComplete = (word) => {
-    if (!completedWords.includes(word)) {
-      const newCompleted = [...completedWords, word];
-      setCompletedWords(newCompleted);
+    const wordsForLevel = completedByLevel[level] || [];
+    if (!wordsForLevel.includes(word)) {
+      const newCompleted = [...wordsForLevel, word];
+      const updatedProgress = { ...completedByLevel, [level]: newCompleted };
+      setCompletedByLevel(updatedProgress);
+      setProfileData('sight_words_progress', updatedProgress);
 
       // Check if all words are completed
       if (newCompleted.length === sightWords.length) {
-        // Advance to next level
-        const nextLevel = level + 1;
-        setLevel(nextLevel);
-        setCompletedWords([]);
-
         // Record achievement
         gameProgressService.recordProgress('sight_words', {
           score: 100,
           stars: 3,
           completed: true,
+          level,
           gameId: 'sight_words'
         });
       }
@@ -68,7 +74,7 @@ const SightWordsPage = () => {
         </div>
         <div className="flex items-center gap-2">
           <span className="text-sm text-gray-500 dark:text-gray-400">
-            Level {level}
+            Level {level} · {sightWords.length} {sightWords.length === 1 ? 'word' : 'words'}
           </span>
           <span className="text-sm text-gray-500 dark:text-gray-400">
             • {completedWords.length}/{sightWords.length}
@@ -83,7 +89,6 @@ const SightWordsPage = () => {
             key={l}
             onClick={() => {
               setLevel(l);
-              setCompletedWords([]);
             }}
             className={`px-4 py-2 rounded-xl font-medium transition-all duration-300 ${
               level === l
@@ -100,7 +105,7 @@ const SightWordsPage = () => {
       <div className="h-2 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
         <motion.div
           initial={{ width: 0 }}
-          animate={{ width: `${(completedWords.length / sightWords.length) * 100}%` }}
+          animate={{ width: `${progressPercent}%` }}
           transition={{ duration: 0.5 }}
           className="h-full bg-gradient-to-r from-blue-400 to-purple-400 rounded-full"
         />
@@ -108,12 +113,13 @@ const SightWordsPage = () => {
 
       {/* Sight Words Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {sightWords.map((word, index) => (
+        {sightWords.map((word) => (
           <SightWordCard
-            key={index}
+            key={word.word}
             word={word.word}
             category={word.category}
             frequency={word.frequency}
+            isComplete={completedWords.includes(word.word)}
             onComplete={handleWordComplete}
           />
         ))}
@@ -133,16 +139,19 @@ const SightWordsPage = () => {
           <p className="text-green-600 dark:text-green-400 mt-2">
             You've mastered all the sight words in Level {level}!
           </p>
-          {level < levels.length && (
+          {level < levels.length ? (
             <button
               onClick={() => {
                 setLevel(level + 1);
-                setCompletedWords([]);
               }}
               className="mt-4 btn-primary"
             >
               Next Level
             </button>
+          ) : (
+            <p className="mt-4 font-semibold text-green-700 dark:text-green-300">
+              You practiced all 120 sight words!
+            </p>
           )}
         </motion.div>
       )}

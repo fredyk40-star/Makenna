@@ -6,8 +6,40 @@ import {
   isLetterMastered,
   normalizeAlphabetProgress,
 } from '../services/AlphabetProgressService';
-import { useProfiles } from '../context/ProfileContext';
-import { useChildAccount } from '../context/ChildAccountContext';
+import { useProfiles } from '../context/useProfiles';
+import { useChildAccount } from '../context/useChildAccount';
+
+export const calculateLetterMastery = (progress = {}, tracing = {}, games = {}, reading = {}) => {
+  let score = 0;
+
+  if (progress.opened) score += 10;
+  if (progress.completed) score += 15;
+  if (tracing.completed) score += 15;
+  if (tracing.accuracy) score += (tracing.accuracy / 100) * 10;
+  if (games.completed) score += 15;
+  if (games.score) score += (games.score / 100) * 10;
+  if (reading.storyCompleted) score += 10;
+  if (reading.wordsLearned) score += Math.min(reading.wordsLearned * 2, 15);
+
+  return Math.min(100, Math.round(score));
+};
+
+export const summarizeMastery = (letterData) => {
+  const letters = Object.values(letterData);
+  const mastered = letters.filter((item) => item.mastery >= 80).length;
+  const inProgress = letters.filter((item) => item.mastery >= 40 && item.mastery < 80).length;
+  const needsWork = letters.filter((item) => item.mastery > 0 && item.mastery < 40).length;
+  const notStarted = letters.filter((item) => item.mastery === 0).length;
+
+  return {
+    mastered,
+    inProgress,
+    needsWork,
+    notStarted,
+    total: letters.length,
+    progress: letters.length > 0 ? Math.round((mastered / letters.length) * 100) : 0,
+  };
+};
 
 export const useMastery = () => {
   const { getProfileData } = useProfiles();
@@ -17,34 +49,14 @@ export const useMastery = () => {
   const [recommendations, setRecommendations] = useState([]);
   const [progressSummary, setProgressSummary] = useState({
     mastered: 0,
+    inProgress: 0,
+    needsWork: 0,
+    notStarted: 0,
     total: 0,
     progress: 0,
   });
 
   useEffect(() => {
-    const calculateMastery = (progress, tracing, games, reading) => {
-      let score = 0;
-      let total = 0;
-      
-      // Progress (opened/completed)
-      if (progress.opened) { score += 10; total += 10; }
-      if (progress.completed) { score += 15; total += 15; }
-      
-      // Tracing
-      if (tracing.completed) { score += 15; total += 15; }
-      if (tracing.accuracy) { score += (tracing.accuracy / 100) * 10; total += 10; }
-      
-      // Games
-      if (games.completed) { score += 15; total += 15; }
-      if (games.score) { score += (games.score / 100) * 10; total += 10; }
-      
-      // Reading
-      if (reading.storyCompleted) { score += 10; total += 10; }
-      if (reading.wordsLearned) { score += Math.min(reading.wordsLearned * 2, 15); total += 15; }
-      
-      return total > 0 ? Math.round((score / total) * 100) : 0;
-    };
-
     // Load all letter data from localStorage
     const loadLetterData = () => {
       const data = {};
@@ -81,7 +93,7 @@ export const useMastery = () => {
           // Core alphabet skills are the source of truth for mastery.
           mastery: isLetterMastered(canonicalProgress, id)
             ? 100
-            : calculateMastery(progress, tracing, games, reading),
+            : calculateLetterMastery(progress, tracing, games, reading),
         };
       }
       return data;
@@ -102,13 +114,7 @@ export const useMastery = () => {
     }
 
     // Progress summary for letters (if needed, otherwise rely on LearningAnalytics)
-    const masteredCount = Object.values(data).filter(item => item.mastery >= 80).length;
-    const totalLetters = Object.values(data).length;
-    setProgressSummary({
-      mastered: masteredCount,
-      total: totalLetters,
-      progress: totalLetters > 0 ? Math.round((masteredCount / totalLetters) * 100) : 0,
-    });
+    setProgressSummary(summarizeMastery(data));
   }, [childId, activeChild?.progress?.alphabet_progress, getProfileData]);
 
   const getLetterMastery = useCallback((letterId) => {
@@ -156,8 +162,10 @@ export const useMastery = () => {
         if (level === 'mastered') letters.push(id);
       } else if (data.mastery >= 40) {
         if (level === 'in-progress') letters.push(id);
-      } else {
+      } else if (data.mastery > 0) {
         if (level === 'needs-work') letters.push(id);
+      } else {
+        if (level === 'not-started') letters.push(id);
       }
     }
     return letters;

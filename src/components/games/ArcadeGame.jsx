@@ -24,7 +24,13 @@ const AnswerButton = ({ option, onClick, selected, isCorrect, variant = '' }) =>
       aria-label={option.label}
       className={`flex flex-col items-center justify-center gap-2 p-4 min-h-[96px] border-2 rounded-2xl shadow-soft transition-all duration-200 hover:scale-105 ${stateClass} ${variant}`}
     >
-      <span className="text-4xl leading-none">{option.visual || option.label}</span>
+      <span
+        className="text-4xl leading-none"
+        style={option.colorHex ? { color: option.colorHex } : undefined}
+        aria-hidden="true"
+      >
+        {option.colorHex ? '●' : option.visual || option.label}
+      </span>
       <span className="text-sm font-medium text-gray-700 dark:text-gray-200">{option.label}</span>
     </button>
   );
@@ -33,11 +39,15 @@ const AnswerButton = ({ option, onClick, selected, isCorrect, variant = '' }) =>
 const ChoiceGame = ({ data, onFinish }) => {
   const { speak } = useAudio();
   const timerRef = useRef(null);
+  const rounds = useMemo(() => shuffle(data.rounds).map((round) => ({
+    ...round,
+    options: shuffle(round.options),
+  })), [data.rounds]);
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState(null);
   const [correctCount, setCorrectCount] = useState(0);
   const [incorrectCount, setIncorrectCount] = useState(0);
-  const round = data.rounds[index];
+  const round = rounds[index];
 
   useEffect(() => {
     if (round?.speak) speak(round.speak);
@@ -55,8 +65,8 @@ const ChoiceGame = ({ data, onFinish }) => {
       speak('Correct! Great job!');
       announceToScreenReader('Correct!');
       timerRef.current = setTimeout(() => {
-        if (index + 1 >= data.rounds.length) {
-          onFinish(resultFor(nextCorrect, data.rounds.length, incorrectCount));
+        if (index + 1 >= rounds.length) {
+          onFinish(resultFor(nextCorrect, rounds.length, incorrectCount));
         } else {
           setIndex(index + 1);
           setSelected(null);
@@ -81,7 +91,7 @@ const ChoiceGame = ({ data, onFinish }) => {
       <div className="text-center">
         <p className="text-lg font-semibold text-gray-800 dark:text-white">{round.prompt}</p>
         <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-          Round {index + 1} of {data.rounds.length}
+          Round {index + 1} of {rounds.length}
         </p>
       </div>
       <div className="flex justify-center gap-1 text-primary" aria-hidden="true">

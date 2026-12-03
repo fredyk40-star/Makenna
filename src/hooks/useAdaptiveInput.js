@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { getFocusableElements } from '../utils/accessibility';
-import { useAccessibility } from '../context/AccessibilityContext';
+import { useAccessibility } from '../context/useAccessibility';
 
 /**
  * Adds arrow-key navigation and optional switch scanning to a group of

@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   validatePassword: vi.fn(password => password.length >= 8),
 }));
 
-vi.mock('../../context/ChildAccountContext', () => ({
+vi.mock('../../context/useChildAccount', () => ({
   useChildAccount: () => ({
     register: mocks.register,
     error: null,
@@ -18,7 +18,7 @@ vi.mock('../../context/ChildAccountContext', () => ({
   }),
 }));
 
-vi.mock('../../context/VoiceGuideContext', () => ({
+vi.mock('../../context/useVoiceGuide', () => ({
   useVoiceGuide: () => ({ playError: mocks.playError }),
 }));
 

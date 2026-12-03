@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { FaArrowLeft, FaCheck } from 'react-icons/fa';
 import { MATHS_TOPICS } from '../../data/mathsData';
-import { useProfiles } from '../../context/ProfileContext';
+import { useProfiles } from '../../context/useProfiles';
 import { staggerContainer } from '../../utils/constants';
 
 const MathsHome = () => {

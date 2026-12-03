@@ -23,7 +23,7 @@ const ShapesHome = () => {
             Shapes
           </h1>
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            Learn about shapes and play fun games!
+            Explore {SHAPES_DATA.length} flat and solid shapes, then play fun games!
           </p>
         </div>
       </div>

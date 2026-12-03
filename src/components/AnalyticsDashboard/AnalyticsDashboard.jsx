@@ -12,15 +12,10 @@ const AnalyticsDashboardComponent = () => {
   const childId = ChildAccountService.getActiveChildId();
 
   useEffect(() => {
-    if (childId) {
-      loadAnalytics();
-    }
-  }, [childId]);
-
-  const loadAnalytics = () => {
+    if (!childId) return;
     setOverallStats(LearningAnalytics.getStats(childId));
     setTrends(LearningAnalytics.getProgressTrends(childId));
-  };
+  }, [childId]);
 
   if (!overallStats || !trends) {
     return (

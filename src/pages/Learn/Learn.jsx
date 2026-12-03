@@ -68,7 +68,7 @@ const modules = [
     id: 'numbers',
     category: 'numbers',
     title: 'Numbers Kingdom',
-    description: 'Learn numbers 0 to 20 with fun activities!',
+    description: 'Learn numbers 0 to 100 with fun activities!',
     icon: '👑',
     path: '/numbers',
     color: 'from-green-500 to-teal-400',

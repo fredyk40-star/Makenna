@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { useChildAccount } from '../../context/ChildAccountContext';
+import { useChildAccount } from '../../context/useChildAccount';
 import { ChildAccountService } from '../../services/ChildAccountService';
-import { useVoiceGuide } from '../../context/VoiceGuideContext';
+import { useVoiceGuide } from '../../context/useVoiceGuide';
 
 const ResetCredentialPage = () => {
   const navigate = useNavigate();

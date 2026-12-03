@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import readingEngine from '../services/ReadingEngine';
 import { useAudio } from './useAudio';
 
-export const useReading = () => {
+export const useReading = (sentenceSource = null) => {
   const [currentSentence, setCurrentSentence] = useState(null);
   const [currentWord, ] = useState('');
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -14,10 +14,18 @@ export const useReading = () => {
   const readingRunRef = useRef(0);
 
   useEffect(() => {
-    // Generate practice sentences
-    const sentences = readingEngine.generateReadingPractice(1);
+    const sentences = Array.isArray(sentenceSource) && sentenceSource.length > 0
+      ? sentenceSource
+        .map(sentence => (
+          typeof sentence === 'string' ? { sentence } : sentence
+        ))
+        .filter(sentence => typeof sentence?.sentence === 'string')
+      : readingEngine.generateReadingPractice(1);
+
     setPracticeSentences(sentences);
-  }, []);
+    setCurrentIndex(0);
+    setCurrentSentence(null);
+  }, [sentenceSource]);
 
   const cancelReading = useCallback(() => {
     readingRunRef.current += 1;

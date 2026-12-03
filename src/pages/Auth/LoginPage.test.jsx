@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 
-vi.mock('../../context/ChildAccountContext', () => ({
+vi.mock('../../context/useChildAccount', () => ({
   useChildAccount: () => ({
     login: vi.fn(),
     error: null,
@@ -11,7 +11,7 @@ vi.mock('../../context/ChildAccountContext', () => ({
   }),
 }));
 
-vi.mock('../../context/VoiceGuideContext', () => ({
+vi.mock('../../context/useVoiceGuide', () => ({
   useVoiceGuide: () => ({
     playError: vi.fn(),
     playSuccess: vi.fn(),

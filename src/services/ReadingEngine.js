@@ -83,28 +83,57 @@ export class ReadingEngine {
    * Initialize sight words
    */
   initializeSightWords() {
-    return [
-      { word: 'I', frequency: 1, category: 'pronoun' },
-      { word: 'am', frequency: 1, category: 'verb' },
-      { word: 'the', frequency: 1, category: 'article' },
-      { word: 'you', frequency: 1, category: 'pronoun' },
-      { word: 'we', frequency: 1, category: 'pronoun' },
-      { word: 'is', frequency: 1, category: 'verb' },
-      { word: 'it', frequency: 1, category: 'pronoun' },
-      { word: 'go', frequency: 1, category: 'verb' },
-      { word: 'to', frequency: 1, category: 'preposition' },
-      { word: 'my', frequency: 1, category: 'possessive' },
-      { word: 'like', frequency: 2, category: 'verb' },
-      { word: 'see', frequency: 2, category: 'verb' },
-      { word: 'can', frequency: 1, category: 'verb' },
-      { word: 'and', frequency: 1, category: 'conjunction' },
-      { word: 'me', frequency: 2, category: 'pronoun' },
-      { word: 'you', frequency: 1, category: 'pronoun' },
-      { word: 'for', frequency: 2, category: 'preposition' },
-      { word: 'are', frequency: 2, category: 'verb' },
-      { word: 'with', frequency: 2, category: 'preposition' },
-      { word: 'she', frequency: 2, category: 'pronoun' }
+    const levels = [
+      {
+        frequency: 1,
+        words: [
+          ['a', 'article'], ['and', 'conjunction'], ['away', 'adverb'], ['big', 'adjective'],
+          ['blue', 'adjective'], ['can', 'verb'], ['come', 'verb'], ['down', 'adverb'],
+          ['find', 'verb'], ['for', 'preposition'], ['funny', 'adjective'], ['go', 'verb'],
+          ['help', 'verb'], ['here', 'adverb'], ['I', 'pronoun'], ['in', 'preposition'],
+          ['is', 'verb'], ['it', 'pronoun'], ['jump', 'verb'], ['little', 'adjective'],
+          ['look', 'verb'], ['make', 'verb'], ['me', 'pronoun'], ['my', 'possessive'],
+          ['not', 'adverb'], ['one', 'number'], ['play', 'verb'], ['red', 'adjective'],
+          ['run', 'verb'], ['said', 'verb'], ['see', 'verb'], ['the', 'article'],
+          ['three', 'number'], ['to', 'preposition'], ['two', 'number'], ['up', 'adverb'],
+          ['we', 'pronoun'], ['where', 'question'], ['yellow', 'adjective'], ['you', 'pronoun'],
+        ],
+      },
+      {
+        frequency: 2,
+        words: [
+          ['all', 'determiner'], ['am', 'verb'], ['are', 'verb'], ['at', 'preposition'],
+          ['ate', 'verb'], ['be', 'verb'], ['black', 'adjective'], ['brown', 'adjective'],
+          ['but', 'conjunction'], ['came', 'verb'], ['did', 'verb'], ['eat', 'verb'],
+          ['four', 'number'], ['get', 'verb'], ['good', 'adjective'], ['have', 'verb'],
+          ['he', 'pronoun'], ['into', 'preposition'], ['like', 'verb'], ['must', 'verb'],
+          ['new', 'adjective'], ['no', 'adverb'], ['now', 'adverb'], ['on', 'preposition'],
+          ['our', 'possessive'], ['out', 'adverb'], ['please', 'adverb'], ['pretty', 'adjective'],
+          ['ran', 'verb'], ['ride', 'verb'], ['saw', 'verb'], ['say', 'verb'],
+          ['she', 'pronoun'], ['so', 'adverb'], ['soon', 'adverb'], ['that', 'pronoun'],
+          ['there', 'adverb'], ['they', 'pronoun'], ['this', 'pronoun'], ['too', 'adverb'],
+        ],
+      },
+      {
+        frequency: 3,
+        words: [
+          ['after', 'preposition'], ['again', 'adverb'], ['any', 'determiner'], ['ask', 'verb'],
+          ['could', 'verb'], ['every', 'determiner'], ['fly', 'verb'], ['from', 'preposition'],
+          ['give', 'verb'], ['going', 'verb'], ['had', 'verb'], ['has', 'verb'],
+          ['her', 'pronoun'], ['him', 'pronoun'], ['his', 'possessive'], ['how', 'question'],
+          ['just', 'adverb'], ['know', 'verb'], ['let', 'verb'], ['live', 'verb'],
+          ['may', 'verb'], ['of', 'preposition'], ['old', 'adjective'], ['once', 'adverb'],
+          ['open', 'verb'], ['over', 'preposition'], ['put', 'verb'], ['round', 'adjective'],
+          ['some', 'determiner'], ['stop', 'verb'], ['take', 'verb'], ['thank', 'verb'],
+          ['them', 'pronoun'], ['then', 'adverb'], ['think', 'verb'], ['walk', 'verb'],
+          ['when', 'question'], ['went', 'verb'], ['were', 'verb'], ['white', 'adjective'],
+        ],
+      },
     ];
+
+    return levels.flatMap(({ frequency, words }) =>
+      words.map(([word, category]) => ({ word, frequency, category }))
+    );
   }
 
   /**
@@ -176,7 +205,7 @@ export class ReadingEngine {
    * Get sight words by level
    */
   getSightWords(level = 1) {
-    return this.sightWords.filter(word => word.frequency <= level);
+    return this.sightWords.filter(word => word.frequency === Number(level));
   }
 
   /**

@@ -2,9 +2,9 @@ import { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FaStar, FaMoon, FaSun } from 'react-icons/fa';
-import { useApp } from '../../context/AppContext';
-import { useTheme } from '../../context/ThemeContext';
-import { useChildAccount } from '../../context/ChildAccountContext';
+import { useApp } from '../../context/useApp';
+import { useTheme } from '../../context/useTheme';
+import { useChildAccount } from '../../context/useChildAccount';
 import NotificationBell from './NotificationBell';
 
 const TopBar = () => {

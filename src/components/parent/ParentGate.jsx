@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { FaLock, FaExclamationTriangle } from 'react-icons/fa';
-import { useChildAccount } from '../../context/ChildAccountContext';
+import { useChildAccount } from '../../context/useChildAccount';
 import { ChildAccountService } from '../../services/ChildAccountService';
 import ParentGateService from '../../services/ParentGateService';
 import { trapFocus } from '../../utils/accessibility';

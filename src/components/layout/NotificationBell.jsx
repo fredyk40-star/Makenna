@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { FaBell, FaCheck, FaTrash } from 'react-icons/fa';
 import { NotificationBellService } from '../../services/NotificationBellService';
 import { NotificationService } from '../../services/NotificationService';
-import { useChildAccount } from '../../context/ChildAccountContext';
+import { useChildAccount } from '../../context/useChildAccount';
 import { StorageService } from '../../services/StorageService';
 
 const NotificationBell = () => {

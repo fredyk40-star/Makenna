@@ -10,7 +10,7 @@ import AchievementGallery from '../../components/graduation/AchievementGallery';
 import ModuleUnlock from '../../components/graduation/ModuleUnlock';
 import CelebrationScreen from '../../components/graduation/CelebrationScreen';
 import { useMastery } from '../../hooks/useMastery';
-import { useChildAccount } from '../../context/ChildAccountContext';
+import { useChildAccount } from '../../context/useChildAccount';
 import { CertificateService } from '../../services/CertificateService';
 
 const GraduationPage = () => {
@@ -78,7 +78,7 @@ const GraduationPage = () => {
       <AchievementGallery />
 
       {/* Certificate */}
-      {progressSummary?.mastered >= 13 && (
+      {isAllLettersMastered() && (
         <div className="mt-8">
           <h2 className="font-baloo text-2xl font-bold text-gray-800 dark:text-white mb-4">
             🎓 Your Certificate

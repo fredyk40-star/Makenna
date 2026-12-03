@@ -3,6 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAudio } from '../../../hooks/useAudio';
 import { announceToScreenReader } from '../../../utils/accessibility';
 
+const ANIMAL_EMOJIS = ['🐔', '🐟', '🐦', '🐐', '🐶', '🐱'];
+
 const CountAnimals = ({ game, onComplete, onScoreUpdate, onStarsUpdate }) => {
   const [targetNumber, setTargetNumber] = useState(0);
   const [animals, setAnimals] = useState([]);
@@ -16,11 +18,10 @@ const CountAnimals = ({ game, onComplete, onScoreUpdate, onStarsUpdate }) => {
   const [animalType, setAnimalType] = useState('🐔');
 
   const { speak } = useAudio();
-  const animalEmojis = ['🐔', '🐟', '🐦', '🐐', '🐶', '🐱'];
 
   useEffect(() => {
     generateQuestion();
-  }, []);
+  }, [generateQuestion]);
 
   const generateQuestion = useCallback(() => {
     const max = game.maxNumber || 5;
@@ -32,7 +33,7 @@ const CountAnimals = ({ game, onComplete, onScoreUpdate, onStarsUpdate }) => {
     setShowResult(false);
     setTotalQuestions(prev => prev + 1);
 
-    const type = animalEmojis[Math.floor(Math.random() * animalEmojis.length)];
+    const type = ANIMAL_EMOJIS[Math.floor(Math.random() * ANIMAL_EMOJIS.length)];
     setAnimalType(type);
 
     const total = target + Math.floor(Math.random() * 3) + 2;

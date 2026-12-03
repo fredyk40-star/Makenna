@@ -1,8 +1,15 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FaCalendarAlt, FaChevronLeft, FaChevronRight, FaPlus, FaCheckCircle, FaTrash } from 'react-icons/fa';
 import { LessonScheduler } from '../../services/LessonScheduler';
 import { ChildAccountService } from '../../services/ChildAccountService';
+
+const getStartOfWeek = (date) => {
+  const day = new Date(date);
+  const dayOfWeek = day.getDay();
+  const diff = day.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1);
+  return new Date(day.setDate(diff));
+};
 
 const LessonSchedulerComponent = () => {
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -11,13 +18,7 @@ const LessonSchedulerComponent = () => {
   const [newLesson, setNewLesson] = useState({ date: '', subject: '', type: 'lesson', duration: 30 });
   const childId = ChildAccountService.getActiveChildId();
 
-  useEffect(() => {
-    if (childId) {
-      loadWeekSchedule(currentDate);
-    }
-  }, [childId, currentDate]);
-
-  const loadWeekSchedule = (date) => {
+  const loadWeekSchedule = useCallback((date) => {
     const startOfWeek = getStartOfWeek(date);
     const schedule = [];
     for (let i = 0; i < 7; i++) {
@@ -31,14 +32,13 @@ const LessonSchedulerComponent = () => {
       });
     }
     setWeekSchedule(schedule);
-  };
+  }, [childId]);
 
-  const getStartOfWeek = (date) => {
-    const day = new Date(date);
-    const dayOfWeek = day.getDay(); // Sunday - Saturday : 0 - 6
-    const diff = day.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1); // Adjust to Monday
-    return new Date(day.setDate(diff));
-  };
+  useEffect(() => {
+    if (childId) {
+      loadWeekSchedule(currentDate);
+    }
+  }, [childId, currentDate, loadWeekSchedule]);
 
   const handlePrevWeek = () => {
     setCurrentDate(prev => {

@@ -3,6 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAudio } from '../../../hooks/useAudio';
 import { announceToScreenReader } from '../../../utils/accessibility';
 
+const FRUIT_EMOJIS = ['🥭', '🍌', '🍎', '🍊', '🍇', '🍉', '🍓', '🍑'];
+
 const MarketBasket = ({ game, onComplete, onScoreUpdate, onStarsUpdate }) => {
   const [targetNumber, setTargetNumber] = useState(0);
   const [fruits, setFruits] = useState([]);
@@ -15,11 +17,10 @@ const MarketBasket = ({ game, onComplete, onScoreUpdate, onStarsUpdate }) => {
   const [showResult, setShowResult] = useState(false);
 
   const { speak } = useAudio();
-  const fruitEmojis = ['🥭', '🍌', '🍎', '🍊', '🍇', '🍉', '🍓', '🍑'];
 
   useEffect(() => {
     generateQuestion();
-  }, []);
+  }, [generateQuestion]);
 
   const generateQuestion = useCallback(() => {
     const max = game.maxNumber || 5;
@@ -36,7 +37,7 @@ const MarketBasket = ({ game, onComplete, onScoreUpdate, onStarsUpdate }) => {
     for (let i = 0; i < totalFruits; i++) {
       newFruits.push({
         id: i,
-        emoji: fruitEmojis[i % fruitTypes.length],
+        emoji: FRUIT_EMOJIS[i % fruitTypes.length],
         type: i % fruitTypes.length,
         inBasket: false,
         x: 5 + Math.random() * 90,

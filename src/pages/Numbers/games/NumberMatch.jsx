@@ -16,7 +16,7 @@ const NumberMatch = ({ game, onComplete, onScoreUpdate, onStarsUpdate }) => {
 
   useEffect(() => {
     generatePairs();
-  }, []);
+  }, [generatePairs]);
 
   const generatePairs = useCallback(() => {
     const max = game.maxNumber || 5;

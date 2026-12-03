@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { useAccessibility } from '../../context/AccessibilityContext';
+import { useAccessibility } from '../../context/useAccessibility';
 import AccessibilityService from '../../services/AccessibilityService';
 import { ROUTES } from '../../routes';
 

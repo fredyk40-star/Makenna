@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { useChildAccount } from '../../context/ChildAccountContext';
-import { useVoiceGuide } from '../../context/VoiceGuideContext';
+import { useChildAccount } from '../../context/useChildAccount';
+import { useVoiceGuide } from '../../context/useVoiceGuide';
 import CelebrationPopup from '../../components/common/CelebrationPopup';
 import LoginGuidance from '../../components/LoginGuidance/LoginGuidance';
 import { ChildAccountService } from '../../services/ChildAccountService';

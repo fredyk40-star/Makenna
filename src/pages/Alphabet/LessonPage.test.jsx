@@ -61,7 +61,7 @@ vi.mock('../../components/phonics/ListeningActivity', () => ({
   default: () => null,
 }));
 
-vi.mock('../../context/ChildAccountContext', () => ({
+vi.mock('../../context/useChildAccount', () => ({
   useChildAccount: () => ({ childId: 'kid00000001' }),
 }));
 

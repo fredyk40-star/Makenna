@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { FaArrowLeft, FaBookOpen, FaClock, FaCog, FaSyncAlt, FaTrophy } from 'react-icons/fa';
-import { useChildAccount } from '../../context/ChildAccountContext';
+import { useChildAccount } from '../../context/useChildAccount';
 import { RevisionPlannerService } from '../../services/RevisionPlannerService';
 import { buildRevisionCards } from '../../data/revisionCards';
 

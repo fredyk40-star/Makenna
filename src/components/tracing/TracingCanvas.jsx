@@ -2,7 +2,7 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { useTracing } from '../../hooks/useTracing';
 import { useDrawing } from '../../hooks/useDrawing';
-import { useAccessibility } from '../../context/AccessibilityContext';
+import { useAccessibility } from '../../context/useAccessibility';
 import { announceToScreenReader } from '../../utils/accessibility';
 import StrokeGuide from './StrokeGuide';
 import StrokeAnimator from './StrokeAnimator';

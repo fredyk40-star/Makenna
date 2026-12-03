@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { FaArrowLeft, FaFolderOpen, FaPaintBrush } from 'react-icons/fa';
-import { useChildAccount } from '../../context/ChildAccountContext';
+import { useChildAccount } from '../../context/useChildAccount';
 import { PortfolioService } from '../../services/PortfolioService';
 import PortfolioCard from '../../components/portfolio/PortfolioCard';
 

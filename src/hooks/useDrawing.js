@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { CanvasEngine } from '../services/CanvasEngine';
 
 export const useDrawing = (canvasRef, options = {}) => {
@@ -19,13 +19,16 @@ export const useDrawing = (canvasRef, options = {}) => {
     '#2563EB', '#FF6B6B', '#4ECDC4', '#FFE66D',
     '#A78BFA', '#F472B6', '#34D399', '#FB923C'
   ]);
+  const drawingOptionsRef = useRef({ color, lineWidth, mode });
+  drawingOptionsRef.current = { color, lineWidth, mode };
 
   useEffect(() => {
     if (canvasRef?.current) {
       const engine = new CanvasEngine(canvasRef.current);
-      engine.setColor(color);
-      engine.setLineWidth(lineWidth);
-      engine.changeMode(mode);
+      const { color: initialColor, lineWidth: initialLineWidth, mode: initialMode } = drawingOptionsRef.current;
+      engine.setColor(initialColor);
+      engine.setLineWidth(initialLineWidth);
+      engine.changeMode(initialMode);
       setCanvasEngine(engine);
 
       // Check if there are strokes

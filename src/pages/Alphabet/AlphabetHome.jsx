@@ -5,7 +5,7 @@ import { FaChevronRight, FaFire, FaMedal, FaChartLine, FaPlay } from 'react-icon
 import { ALPHABET_DATA } from '../../data/alphabetData';
 import { useAlphabetProgress } from '../../hooks/useAlphabetProgress';
 import { useAlphabetSearch } from '../../hooks/useAlphabetSearch';
-import { useChildAccount } from '../../context/ChildAccountContext';
+import { useChildAccount } from '../../context/useChildAccount';
 import { GamificationService } from '../../services/GamificationService';
 
 import AlphabetGrid from '../../components/alphabet/AlphabetGrid';

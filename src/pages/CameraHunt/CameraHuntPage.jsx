@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import {
   FaArrowLeft, FaCamera, FaCheck, FaRedo, FaShieldAlt, FaStop, FaTrophy,
 } from 'react-icons/fa';
-import { useChildAccount } from '../../context/ChildAccountContext';
+import { useChildAccount } from '../../context/useChildAccount';
 import { CameraHuntService, detectColor } from '../../services/CameraHuntService';
 
 const CameraHuntPage = () => {

@@ -57,6 +57,39 @@ const ShapesGames = () => {
       estimatedTime: 8,
       path: '/games/shapes/shape-memory',
       locked: false
+    },
+    {
+      id: 'shape-sides',
+      title: 'Shape Sides Challenge',
+      description: 'Count the straight sides on each shape!',
+      icon: '🔢',
+      difficulty: 'medium',
+      category: 'shapes',
+      estimatedTime: 6,
+      path: '/games/shapes/shape-sides',
+      locked: false
+    },
+    {
+      id: 'solid-shape-match',
+      title: '3D Shape Explorer',
+      description: 'Meet cubes, spheres, cones and more!',
+      icon: '🧊',
+      difficulty: 'medium',
+      category: 'shapes',
+      estimatedTime: 5,
+      path: '/games/shapes/solid-shape-match',
+      locked: false
+    },
+    {
+      id: 'colour-shade-match',
+      title: 'Colour Shade Match',
+      description: 'Listen and choose a colour shade!',
+      icon: '🖌️',
+      difficulty: 'medium',
+      category: 'colours',
+      estimatedTime: 5,
+      path: '/games/shapes/colour-shade-match',
+      locked: false
     }
   ];
 

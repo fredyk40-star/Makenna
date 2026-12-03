@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 
 import { FaChartBar, FaChartLine, FaCalendar, FaStar } from 'react-icons/fa';
 import { LearningAnalytics } from '../../services/LearningAnalytics';
@@ -10,16 +10,15 @@ const ProgressAnalyticsComponent = () => {
 
   const childId = ChildAccountService.getActiveChildId();
 
-  useEffect(() => {
-    if (childId) {
-      loadAnalytics();
-    }
-  }, [childId]);
-
-  const loadAnalytics = () => {
+  const loadAnalytics = useCallback(() => {
+    if (!childId) return;
     const data = LearningAnalytics.getProgressTrends(childId);
     setAnalytics(data);
-  };
+  }, [childId]);
+
+  useEffect(() => {
+    loadAnalytics();
+  }, [loadAnalytics]);
 
   if (!analytics) {
     return (

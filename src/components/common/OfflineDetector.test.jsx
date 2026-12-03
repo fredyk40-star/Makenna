@@ -10,7 +10,7 @@ vi.mock('../../hooks/useOfflineStatus', () => ({
   useOfflineStatus: () => state.isOffline,
 }));
 
-vi.mock('../../context/ChildAccountContext', () => ({
+vi.mock('../../context/useChildAccount', () => ({
   useChildAccount: () => ({ cloudSyncStatus: state.cloudSyncStatus }),
 }));
 

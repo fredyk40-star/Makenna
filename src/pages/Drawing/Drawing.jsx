@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { FaArrowLeft, FaFolder, FaPaintBrush, FaStar, FaTrash } from 'react-icons/fa';
 import DrawingPad from './DrawingPad';
-import { useChildAccount } from '../../context/ChildAccountContext';
+import { useChildAccount } from '../../context/useChildAccount';
 import { PortfolioService } from '../../services/PortfolioService';
 import { createThumbnail } from '../../utils/imageStorage';
 

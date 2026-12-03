@@ -11,13 +11,9 @@ const GhanaLanguages = () => {
   const [activeFact, setActiveFact] = useState(null);
 
   useEffect(() => {
-    loadContent();
-  }, [activeSubject]);
-
-  const loadContent = () => {
     setContent(GhanaCurriculumService.getSubjectContent(activeSubject));
     setCulturalFacts(GhanaCurriculumService.getCulturalFacts());
-  };
+  }, [activeSubject]);
 
   const handleSpeak = (text) => {
     voiceGuide.speak(text);

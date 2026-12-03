@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { DeveloperService } from '../../services/DeveloperService';
 import { UpdateService } from '../../services/UpdateService';
@@ -43,6 +43,7 @@ const DeveloperDashboard = () => {
 
   // Cloud sync state
   const [syncing, setSyncing] = useState(false);
+  const syncingRef = useRef(false);
   const [syncMessage, setSyncMessage] = useState('');
   const [lastSync, setLastSync] = useState(DeveloperService.getLastSyncTime());
   const [cloudHealth, setCloudHealth] = useState({ status: 'checking', checkedAt: null });
@@ -57,6 +58,36 @@ const DeveloperDashboard = () => {
   const [tempPasswordResult, setTempPasswordResult] = useState('');
   const [tempSending, setTempSending] = useState(false);
 
+  const handleCloudSync = useCallback(async (silent = false) => {
+    if (syncingRef.current) return;
+    syncingRef.current = true;
+    setSyncing(true);
+    setCloudHealth({ status: 'checking', checkedAt: null });
+    if (!silent) setSyncMessage('Syncing from cloud...');
+    try {
+      const result = await DeveloperService.syncChildrenFromCloud();
+      if (result.success) {
+        const checkedAt = new Date().toISOString();
+        setCloudHealth({ status: 'healthy', checkedAt });
+        setSyncMessage(`Synced ${result.count} accounts`);
+        DeveloperService.setLastSyncTime(checkedAt);
+        setLastSync(checkedAt);
+        setChildren(DeveloperService.getAllChildren());
+        setSelectedChildren([]);
+      } else {
+        setCloudHealth({ status: 'error', checkedAt: new Date().toISOString() });
+        setSyncMessage(result.error || 'Sync failed');
+      }
+    } catch (err) {
+      setCloudHealth({ status: 'error', checkedAt: new Date().toISOString() });
+      setSyncMessage('Sync error: ' + err.message);
+    } finally {
+      syncingRef.current = false;
+      setSyncing(false);
+      if (!silent) setTimeout(() => setSyncMessage(''), 5000);
+    }
+  }, []);
+
   useEffect(() => {
     loadChildren();
     loadBackups();
@@ -66,7 +97,7 @@ const DeveloperDashboard = () => {
     handleCloudSync(true);
     syncFeatures();
     syncUpdates();
-  }, []);
+  }, [handleCloudSync]);
 
   useEffect(() => {
     const updateOnlineStatus = () => setIsOnline(navigator.onLine);
@@ -94,33 +125,6 @@ const DeveloperDashboard = () => {
     if (result.success) setUpdates(result.updates);
   };
 
-  const handleCloudSync = async (silent = false) => {
-    if (syncing) return;
-    setSyncing(true);
-    setCloudHealth({ status: 'checking', checkedAt: null });
-    if (!silent) setSyncMessage('Syncing from cloud...');
-    try {
-      const result = await DeveloperService.syncChildrenFromCloud();
-      if (result.success) {
-        const checkedAt = new Date().toISOString();
-        setCloudHealth({ status: 'healthy', checkedAt });
-        setSyncMessage(`Synced ${result.count} accounts`);
-        DeveloperService.setLastSyncTime(checkedAt);
-        setLastSync(checkedAt);
-        loadChildren();
-      } else {
-        setCloudHealth({ status: 'error', checkedAt: new Date().toISOString() });
-        setSyncMessage(result.error || 'Sync failed');
-      }
-    } catch (err) {
-      setCloudHealth({ status: 'error', checkedAt: new Date().toISOString() });
-      setSyncMessage('Sync error: ' + err.message);
-    } finally {
-      setSyncing(false);
-      if (!silent) setTimeout(() => setSyncMessage(''), 5000);
-    }
-  };
-
   useEffect(() => {
     const results = searchQuery ? DeveloperService.searchChildren(searchQuery) : DeveloperService.getAllChildren();
     setChildren(results);
@@ -134,9 +138,9 @@ const DeveloperDashboard = () => {
 
   useEffect(() => {
     if (activeTab === 'logs') {
-      loadLogs();
+      setLogs(DeveloperService.getLogs(logFilters));
     }
-  }, [activeTab]);
+  }, [activeTab, logFilters]);
 
   useEffect(() => {
     if (activeTab === 'ai') {
@@ -193,10 +197,6 @@ const DeveloperDashboard = () => {
 
   const loadTrashBin = () => {
     setTrashBin(DeveloperService.getTrashBin());
-  };
-
-  const loadLogs = () => {
-    setLogs(DeveloperService.getLogs(logFilters));
   };
 
   const loadSupportRequests = async () => {

@@ -2,14 +2,13 @@
  * I18n Context - Multi-language support
  * Supports English, Twi, Ga, Ewe, Fante with offline caching
  */
-import { createContext, useContext, useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
+import { I18nContext } from './useI18n';
 import en from '../locales/en.json';
 import twi from '../locales/twi.json';
 import ga from '../locales/ga.json';
 import ewe from '../locales/ewe.json';
 import fante from '../locales/fante.json';
-
-const I18nContext = createContext();
 
 const translations = {
   en,
@@ -17,14 +16,6 @@ const translations = {
   ga,
   ewe,
   fante,
-};
-
-export const LANGUAGE_NAMES = {
-  en: 'English',
-  twi: 'Twi (Akan)',
-  ga: 'Ga',
-  ewe: 'Ewe',
-  fante: 'Fante',
 };
 
 export const I18nProvider = ({ children }) => {
@@ -97,13 +88,3 @@ export const I18nProvider = ({ children }) => {
     </I18nContext.Provider>
   );
 };
-
-export const useI18n = () => {
-  const context = useContext(I18nContext);
-  if (!context) {
-    throw new Error('useI18n must be used within I18nProvider');
-  }
-  return context;
-};
-
-export default I18nContext;

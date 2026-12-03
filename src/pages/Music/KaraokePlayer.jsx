@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { FaArrowLeft, FaPlay, FaPause, FaRedo, FaStar, FaMicrophone } from 'react-icons/fa';
 import { getSongById } from '../../data/musicData';
 import { useMusicProgress } from '../../hooks/useMusicProgress';
-import { useChildAccount } from '../../context/ChildAccountContext';
+import { useChildAccount } from '../../context/useChildAccount';
 import { voiceGuide } from '../../services/VoiceGuideService';
 import { GamificationService } from '../../services/GamificationService';
 

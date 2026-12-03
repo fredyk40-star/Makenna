@@ -1,20 +1,11 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { ChildAccountService } from '../services/ChildAccountService';
 import { StorageService } from '../services/StorageService';
 import { AnalyticsService } from '../services/AnalyticsService';
 import { GamificationService } from '../services/GamificationService';
 import { CloudSyncService } from '../services/CloudSyncService';
 import { NotificationBellService } from '../services/NotificationBellService';
-
-const ChildAccountContext = createContext();
-
-export const useChildAccount = () => {
-  const context = useContext(ChildAccountContext);
-  if (!context) {
-    throw new Error('useChildAccount must be used within ChildAccountProvider');
-  }
-  return context;
-};
+import { ChildAccountContext } from './useChildAccount';
 
 export const ChildAccountProvider = ({ children }) => {
   const [activeChild, setActiveChild] = useState(null);
@@ -244,5 +235,3 @@ export const ChildAccountProvider = ({ children }) => {
     </ChildAccountContext.Provider>
   );
 };
-
-export default ChildAccountContext;

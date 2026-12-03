@@ -56,7 +56,7 @@ vi.mock('../../hooks/useDrawing', () => ({
   }),
 }));
 
-vi.mock('../../context/AccessibilityContext', () => ({
+vi.mock('../../context/useAccessibility', () => ({
   useAccessibility: () => ({ settings: { switchControl: false } }),
 }));
 

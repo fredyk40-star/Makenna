@@ -1,10 +1,10 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FaArrowLeft } from 'react-icons/fa';
-import { COUNTING_ITEMS } from '../../data/mathsData';
+import { generateCountingProblem } from '../../data/mathsData';
 import { useAudio } from '../../hooks/useAudio';
-import { useProfiles } from '../../context/ProfileContext';
+import { useProfiles } from '../../context/useProfiles';
 import adaptiveLearningService from '../../services/AdaptiveLearningService';
 import { announceToScreenReader } from '../../utils/accessibility';
 
@@ -12,6 +12,7 @@ const Counting = () => {
   const navigate = useNavigate();
   const [items, setItems] = useState([]);
   const [targetCount, setTargetCount] = useState(0);
+  const [questionPrompt, setQuestionPrompt] = useState('');
   const [counted, setCounted] = useState(0);
   const [, setSelectedItems] = useState([]);
   const [isCorrect, setIsCorrect] = useState(null);
@@ -21,19 +22,10 @@ const Counting = () => {
   const [totalQuestions, setTotalQuestions] = useState(0);
   const [showCelebration, setShowCelebration] = useState(false);
   const [progress, setProgress] = useState({});
+  const questionStartedAt = useRef(Date.now());
 
   const { speak } = useAudio();
   const { getProfileData, setProfileData } = useProfiles();
-
-  useEffect(() => {
-    loadProgress();
-    generateQuestion();
-  }, []);
-
-  const loadProgress = () => {
-    const saved = getProfileData('maths_progress', {});
-    setProgress(saved);
-  };
 
   const saveProgress = (data) => {
     const updated = { ...progress, ...data };
@@ -42,32 +34,39 @@ const Counting = () => {
   };
 
   const generateQuestion = useCallback(() => {
-    const maxItems = 10;
-    const count = Math.floor(Math.random() * maxItems) + 1;
+    const question = generateCountingProblem();
+    const count = question.targetCount;
+    const itemType = question.itemType;
+    questionStartedAt.current = Date.now();
     setTargetCount(count);
+    setQuestionPrompt(question.prompt);
     setCounted(0);
     setSelectedItems([]);
     setIsCorrect(null);
 
-    const itemType = COUNTING_ITEMS[Math.floor(Math.random() * COUNTING_ITEMS.length)];
     const total = count + Math.floor(Math.random() * 3) + 2;
     const newItems = Array.from({ length: total }, (_, i) => ({
       id: i,
       emoji: itemType.emoji,
       label: itemType.label,
       selected: false,
-      x: 5 + Math.random() * 90,
-      y: 5 + Math.random() * 70,
+      x: 10 + (i % 5) * 20,
+      y: 15 + Math.floor(i / 5) * 34,
       delay: Math.random() * 0.2
     }));
     setItems(newItems);
     setTotalQuestions(prev => prev + 1);
 
     setTimeout(() => {
-      speak(`Count the ${itemType.label}`, { rate: 0.7, pitch: 1.1 });
-      announceToScreenReader(`Count the ${itemType.label}`);
+      speak(question.prompt, { rate: 0.7, pitch: 1.1 });
+      announceToScreenReader(question.prompt);
     }, 300);
   }, [speak]);
+
+  useEffect(() => {
+    setProgress(getProfileData('maths_progress', {}));
+    generateQuestion();
+  }, [getProfileData, generateQuestion]);
 
   const handleItemClick = (itemId) => {
     if (isCorrect !== null) return;
@@ -97,7 +96,7 @@ const Counting = () => {
 
       const currentProgress = {
         [`counting`]: {
-          completed: true,
+          completed: Boolean(progress?.counting?.completed || totalQuestions >= 5),
           score: score + 10,
           correct: correctAnswers + 1,
           attempts: attempts + 1
@@ -108,26 +107,29 @@ const Counting = () => {
       adaptiveLearningService.recordPerformance('maths_counting', {
         correct: 1,
         incorrect: 0,
-        time: 2,
+        time: (Date.now() - questionStartedAt.current) / 1000,
         difficulty: 'easy'
       });
 
       if (totalQuestions >= 5) {
         setShowCelebration(true);
-        setTimeout(() => {
-          setShowCelebration(false);
-          navigate('/maths');
-        }, 3000);
       } else {
         setTimeout(generateQuestion, 1500);
       }
     } else {
       setIsCorrect(false);
       setAttempts(prev => prev + 1);
+      adaptiveLearningService.recordPerformance('maths_counting', {
+        correct: 0,
+        incorrect: 1,
+        time: (Date.now() - questionStartedAt.current) / 1000,
+        difficulty: 'easy'
+      });
       speak(`You counted ${counted}. Need ${targetCount}!`, { rate: 0.7, pitch: 1.0 });
       announceToScreenReader('Not quite, try again');
       setTimeout(() => {
         setIsCorrect(null);
+        questionStartedAt.current = Date.now();
       }, 1000);
     }
   };
@@ -154,12 +156,13 @@ const Counting = () => {
         <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
           <span>Score: {score}</span>
           <span>•</span>
-          <span>{totalQuestions}/5</span>
+          <span>{correctAnswers}/5</span>
         </div>
       </div>
 
       {/* Counting Display */}
       <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-soft p-6 text-center">
+        <p className="mb-2 text-gray-600 dark:text-gray-300">{questionPrompt}</p>
         <div className="text-2xl font-bold text-primary">
           Count {targetCount} items
         </div>
@@ -249,7 +252,7 @@ const Counting = () => {
       <div className="h-2 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
         <motion.div
           initial={{ width: 0 }}
-          animate={{ width: `${(totalQuestions / 5) * 100}%` }}
+          animate={{ width: `${(correctAnswers / 5) * 100}%` }}
           className="h-full bg-gradient-to-r from-yellow-400 to-orange-400"
         />
       </div>

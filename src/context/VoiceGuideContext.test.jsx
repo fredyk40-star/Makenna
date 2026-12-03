@@ -18,7 +18,8 @@ const voiceGuide = vi.hoisted(() => ({
 
 vi.mock('../services/VoiceGuideService', () => ({ voiceGuide }));
 
-import { VoiceGuideProvider, useVoiceGuide } from './VoiceGuideContext';
+import { VoiceGuideProvider } from './VoiceGuideContext';
+import { useVoiceGuide } from './useVoiceGuide';
 
 describe('VoiceGuideProvider speech state', () => {
   afterEach(() => {

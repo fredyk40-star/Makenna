@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useOfflineStatus } from '../../hooks/useOfflineStatus';
-import { useChildAccount } from '../../context/ChildAccountContext';
+import { useChildAccount } from '../../context/useChildAccount';
 import { FaExclamationTriangle } from 'react-icons/fa';
 
 const OfflineDetector = () => {

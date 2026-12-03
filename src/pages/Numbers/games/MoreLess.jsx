@@ -3,6 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAudio } from '../../../hooks/useAudio';
 import { announceToScreenReader } from '../../../utils/accessibility';
 
+const EMOJIS = ['⭐', '🔵', '🟢', '🔴', '🟡', '🟣', '🟠', '💎'];
+
 const MoreLess = ({ game, onComplete, onScoreUpdate, onStarsUpdate }) => {
   const [group1, setGroup1] = useState([]);
   const [group2, setGroup2] = useState([]);
@@ -14,11 +16,10 @@ const MoreLess = ({ game, onComplete, onScoreUpdate, onStarsUpdate }) => {
   const [totalQuestions, setTotalQuestions] = useState(0);
 
   const { speak } = useAudio();
-  const emojis = ['⭐', '🔵', '🟢', '🔴', '🟡', '🟣', '🟠', '💎'];
 
   useEffect(() => {
     generateQuestion();
-  }, []);
+  }, [generateQuestion]);
 
   const generateQuestion = useCallback(() => {
     const max = game.maxNumber || 5;
@@ -40,8 +41,8 @@ const MoreLess = ({ game, onComplete, onScoreUpdate, onStarsUpdate }) => {
       count2 = base;
     }
 
-    const emoji1 = emojis[Math.floor(Math.random() * emojis.length)];
-    const emoji2 = emojis[Math.floor(Math.random() * emojis.length)];
+    const emoji1 = EMOJIS[Math.floor(Math.random() * EMOJIS.length)];
+    const emoji2 = EMOJIS[Math.floor(Math.random() * EMOJIS.length)];
     
     setGroup1(Array(count1).fill(emoji1));
     setGroup2(Array(count2).fill(emoji2));

@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { getStoryById, searchStories, STORY_INDEX } from './stories';
 
 describe('Story Library catalog', () => {
-  it('contains 500 unique stories with complete, child-ready lesson data', async () => {
-    expect(STORY_INDEX).toHaveLength(500);
-    expect(new Set(STORY_INDEX.map((story) => story.id)).size).toBe(500);
-    expect(new Set(STORY_INDEX.map((story) => story.title)).size).toBe(500);
+  it('contains 522 unique stories with complete, child-ready lesson data', async () => {
+    expect(STORY_INDEX).toHaveLength(522);
+    expect(new Set(STORY_INDEX.map((story) => story.id)).size).toBe(522);
+    expect(new Set(STORY_INDEX.map((story) => story.title)).size).toBe(522);
 
     const stories = await Promise.all(STORY_INDEX.map(({ id }) => getStoryById(id)));
-    expect(stories).toHaveLength(500);
+    expect(stories).toHaveLength(522);
 
     stories.forEach((story) => {
       const wordCount = story.pages
@@ -33,11 +33,11 @@ describe('Story Library catalog', () => {
     });
 
     expect(new Set(stories.map((story) => story.pages.map((page) => page.text).join(' '))).size)
-      .toBe(500);
+      .toBe(522);
   });
 
   it('searches normalized text and returns no story for an unknown identifier', async () => {
-    expect(searchStories('   ')).toHaveLength(500);
+    expect(searchStories('   ')).toHaveLength(522);
     expect(searchStories('  ADVENTURE ').length).toBeGreaterThan(0);
     await expect(getStoryById('missing-story')).resolves.toBeNull();
   });

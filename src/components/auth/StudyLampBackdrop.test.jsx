@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   toggleTheme: vi.fn(),
 }));
 
-vi.mock('../../context/ThemeContext', () => ({
+vi.mock('../../context/useTheme', () => ({
   useTheme: () => ({ theme: 'light', toggleTheme: mocks.toggleTheme }),
 }));
 

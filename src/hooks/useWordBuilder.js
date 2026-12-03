@@ -37,6 +37,7 @@ export const useWordBuilder = (word = null) => {
         setStats(stats);
         setMessage('🌟 Word completed! Amazing work!');
       }
+      if (result.correct) setHint(null);
       
       return result;
     }
@@ -69,7 +70,10 @@ export const useWordBuilder = (word = null) => {
 
   const getAvailableLetters = useCallback(() => {
     if (!build) return [];
-    return build.shuffled.filter(l => l !== null);
+    return build.shuffled.reduce((available, letter, index) => {
+      if (letter !== null) available.push({ letter, index });
+      return available;
+    }, []);
   }, [build]);
 
   const getWordLetters = useCallback(() => {
@@ -79,22 +83,12 @@ export const useWordBuilder = (word = null) => {
 
   const getPlacementStatus = useCallback((position) => {
     if (!build) return { empty: true, letter: null };
-    
-    const placed = build.shuffled.every((l, index) => {
-      if (l === null) return true;
-      return build.letters[index] === l;
-    });
-    
-    // Check if position is filled
-    const letter = build.letters[position];
-    const isFilled = build.shuffled.every((l, index) => {
-      return l === null || index !== position;
-    });
+    const letter = build.placedLetters[position] ?? null;
     
     return {
-      empty: !isFilled,
+      empty: letter === null,
       letter: letter,
-      isCorrect: placed
+      isCorrect: letter !== null
     };
   }, [build]);
 

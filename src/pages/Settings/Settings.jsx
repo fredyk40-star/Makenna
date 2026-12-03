@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { FaCog, FaMoon, FaSun, FaMobileAlt, FaLanguage, FaInfoCircle } from 'react-icons/fa';
-import { useTheme } from '../../context/ThemeContext';
-import { useI18n, LANGUAGE_NAMES } from '../../context/I18nContext';
+import { useTheme } from '../../context/useTheme';
+import { useI18n } from '../../context/useI18n';
+import { LANGUAGE_NAMES } from '../../constants/i18n';
 import AudioSettings from '../../components/audio/AudioSettings';
 import PWAGuidance from '../../components/PWAGuidance/PWAGuidance';
 import AccessibilitySettings from '../../components/accessibility/AccessibilitySettings';

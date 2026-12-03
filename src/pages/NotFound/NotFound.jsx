@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 import { FaHome, FaExclamationTriangle } from 'react-icons/fa';
-import { useVoiceGuide } from '../../context/VoiceGuideContext';
+import { useVoiceGuide } from '../../context/useVoiceGuide';
 
 const NotFound = () => {
   const { playError } = useVoiceGuide();

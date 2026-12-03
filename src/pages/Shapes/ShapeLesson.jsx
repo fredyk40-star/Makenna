@@ -5,9 +5,9 @@ import {
   FaArrowLeft, FaVolumeUp, FaStar,
   FaRegStar
 } from 'react-icons/fa';
-import { getShapeById, SHAPES_DATA } from '../../data/shapesData';
+import { getShapeById, getShapeQuizOptions } from '../../data/shapesData';
 import { useAudio } from '../../hooks/useAudio';
-import { useChildAccount } from '../../context/ChildAccountContext';
+import { useChildAccount } from '../../context/useChildAccount';
 import { ChildAccountService } from '../../services/ChildAccountService';
 import { announceToScreenReader } from '../../utils/accessibility';
 
@@ -17,9 +17,9 @@ const ShapeLesson = () => {
   const [shape, setShape] = useState(null);
   const [isFavorite, setIsFavorite] = useState(false);
   const [, setIsCompleted] = useState(false);
-  const [, ] = useState(false);
   const [quizSelected, setQuizSelected] = useState(null);
   const [quizCorrect, setQuizCorrect] = useState(null);
+  const [allOptions, setAllOptions] = useState([]);
   const [showCelebration, setShowCelebration] = useState(false);
 
   const { speak } = useAudio();
@@ -29,6 +29,9 @@ const ShapeLesson = () => {
     const found = getShapeById(shapeId);
     if (found) {
       setShape(found);
+      setQuizSelected(null);
+      setQuizCorrect(null);
+      setAllOptions(getShapeQuizOptions(found));
 
       // Load progress from child account or localStorage
       if (childId) {
@@ -130,13 +133,6 @@ const ShapeLesson = () => {
       </div>
     );
   }
-
-  const quizOptions = SHAPES_DATA
-    .filter(s => s.id !== shape.id)
-    .sort(() => Math.random() - 0.5)
-    .slice(0, 2);
-  const allOptions = [shape.name, ...quizOptions.map(s => s.name)]
-    .sort(() => Math.random() - 0.5);
 
   return (
     <motion.div

@@ -45,16 +45,16 @@ export class WordBuilderService {
    */
   createWordBuild(word, letters) {
     const id = Date.now().toString(36) + Math.random().toString(36).substr(2);
-    
-    // Shuffle letters for the activity
-    const shuffled = this.shuffleArray([...letters]);
+    const targetLetters = [...letters];
     
     const build = {
       id,
       word,
-      letters,
-      shuffled,
+      letters: targetLetters,
+      shuffled: this.shuffleArray(targetLetters),
+      placedLetters: Array(targetLetters.length).fill(null),
       completed: false,
+      completionRecorded: false,
       attempts: 0,
       time: 0,
       hints: 0,
@@ -71,7 +71,18 @@ export class WordBuilderService {
    */
   submitPlacement(buildId, letterIndex, position) {
     const build = this.activeBuilds.get(buildId);
-    if (!build) return null;
+    if (
+      !build
+      || build.completed
+      || !Number.isInteger(letterIndex)
+      || !Number.isInteger(position)
+      || letterIndex < 0
+      || letterIndex >= build.shuffled.length
+      || position < 0
+      || position >= build.letters.length
+      || build.shuffled[letterIndex] === null
+      || build.placedLetters[position] !== null
+    ) return null;
     
     const result = {
       correct: false,
@@ -82,22 +93,21 @@ export class WordBuilderService {
     // Check if the letter is in the correct position
     if (build.letters[position] === build.shuffled[letterIndex]) {
       result.correct = true;
-      // Remove the placed letter
+      build.placedLetters[position] = build.shuffled[letterIndex];
       build.shuffled[letterIndex] = null;
       
-      // Check if all letters are placed
-      if (build.shuffled.every(l => l === null)) {
+      const placedCount = build.placedLetters.filter(letter => letter !== null).length;
+      if (placedCount === build.letters.length) {
         build.completed = true;
         result.message = 'Word completed! 🌟';
         result.progress = 100;
       } else {
-        result.progress = ((build.letters.length - build.shuffled.filter(l => l !== null).length) / build.letters.length) * 100;
+        result.progress = (placedCount / build.letters.length) * 100;
         result.message = 'Great placement! Keep going!';
       }
     } else {
       result.message = 'Try another spot! 🤔';
-      // Keep current progress when placement is incorrect
-      result.progress = ((build.letters.length - build.shuffled.filter(l => l !== null).length) / build.letters.length) * 100;
+      result.progress = (build.placedLetters.filter(letter => letter !== null).length / build.letters.length) * 100;
     }
     
     build.attempts++;
@@ -117,21 +127,21 @@ export class WordBuilderService {
    */
   getHint(buildId) {
     const build = this.activeBuilds.get(buildId);
-    if (!build) return null;
-    
-    build.hints++;
-    
-    // Find the first empty position
-    const emptyPos = build.shuffled.findIndex(l => l === null);
+    if (!build || build.completed) return null;
+
+    const emptyPos = build.placedLetters.findIndex(letter => letter === null);
     if (emptyPos === -1) return null;
-    
-    // Find the correct letter for this position
+
     const correctLetter = build.letters[emptyPos];
-    const availableLetters = build.shuffled.filter(l => l !== null);
+    const letterIndex = build.shuffled.findIndex(letter => letter === correctLetter);
+    if (letterIndex === -1) return null;
+    build.hints++;
+    const availableLetters = build.shuffled.filter(letter => letter !== null);
     
     return {
       position: emptyPos,
       letter: correctLetter,
+      letterIndex,
       availableLetters: availableLetters,
       message: `Try putting '${correctLetter}' in position ${emptyPos + 1}!`
     };
@@ -145,8 +155,11 @@ export class WordBuilderService {
     if (!build) return null;
     
     build.shuffled = this.shuffleArray([...build.letters]);
+    build.placedLetters = Array(build.letters.length).fill(null);
     build.completed = false;
+    build.completionRecorded = false;
     build.attempts = 0;
+    build.hints = 0;
     build.history = [];
     build.startTime = Date.now();
     
@@ -161,7 +174,7 @@ export class WordBuilderService {
     const build = this.activeBuilds.get(buildId);
     if (!build) return 0;
     
-    const placed = build.letters.length - build.shuffled.filter(l => l !== null).length;
+    const placed = build.placedLetters.filter(letter => letter !== null).length;
     return (placed / build.letters.length) * 100;
   }
 
@@ -203,9 +216,10 @@ export class WordBuilderService {
    */
   recordCompletion(buildId) {
     const build = this.activeBuilds.get(buildId);
-    if (!build) return null;
+    if (!build || !build.completed || build.completionRecorded) return null;
     
     const stats = this.getBuildStats(buildId);
+    build.completionRecorded = true;
     if (!this.history.has(build.word)) {
       this.history.set(build.word, {
         word: build.word,

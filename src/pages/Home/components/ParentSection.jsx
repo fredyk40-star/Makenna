@@ -4,7 +4,7 @@ import { FaLock, FaTimes, FaExclamationTriangle } from 'react-icons/fa';
 
 import ParentZonePage from '../../../pages/ParentZone/ParentZone';
 import ParentGateService from '../../../services/ParentGateService';
-import { useChildAccount } from '../../../context/ChildAccountContext';
+import { useChildAccount } from '../../../context/useChildAccount';
 
 const ParentSection = () => {
   const { activeChild } = useChildAccount();

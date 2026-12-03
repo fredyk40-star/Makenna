@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { FaUsers, FaCalendarCheck, FaClipboard, FaPlus } from 'react-icons/fa';
 import { TeacherModeService } from '../../services/TeacherModeService';
@@ -13,15 +13,15 @@ const TeacherModeComponent = () => {
 
   const teacherId = ChildAccountService.getActiveChildId();
 
+  const loadClasses = useCallback(() => {
+    setClasses(TeacherModeService.getClasses(teacherId));
+  }, [teacherId]);
+
   useEffect(() => {
     if (teacherId) {
       loadClasses();
     }
-  }, [teacherId]);
-
-  const loadClasses = () => {
-    setClasses(TeacherModeService.getClasses(teacherId));
-  };
+  }, [teacherId, loadClasses]);
 
   const handleCreateClass = () => {
     if (newClass.name && newClass.grade) {

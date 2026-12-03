@@ -4,10 +4,12 @@ import { AnimatePresence, MotionConfig } from 'framer-motion';
 
 // Context Providers
 import { ThemeProvider } from './context/ThemeContext';
-import { AccessibilityProvider, useAccessibility } from './context/AccessibilityContext';
+import { AccessibilityProvider } from './context/AccessibilityContext';
+import { useAccessibility } from './context/useAccessibility';
 import { AppProvider } from './context/AppContext';
 import { VoiceGuideProvider } from './context/VoiceGuideContext';
-import { ChildAccountProvider, useChildAccount } from './context/ChildAccountContext';
+import { ChildAccountProvider } from './context/ChildAccountContext';
+import { useChildAccount } from './context/useChildAccount';
 import { ProfileProvider } from './context/ProfileContext';
 import { I18nProvider } from './context/I18nContext';
 

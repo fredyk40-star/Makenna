@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { FaStar, FaRocket, FaArrowRight } from 'react-icons/fa';
-import { useChildAccount } from '../../../context/ChildAccountContext';
+import { useChildAccount } from '../../../context/useChildAccount';
 import DailyMissionService from '../../../services/DailyMissionService';
 
 const DailyChallenge = () => {

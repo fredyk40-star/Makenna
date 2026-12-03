@@ -17,16 +17,12 @@ const ParentalControlsComponent = () => {
   const parentId = ChildAccountService.getActiveChildId() || 'default';
 
   useEffect(() => {
-    loadSettings();
-    setLoading(false);
-  }, []);
-
-  const loadSettings = () => {
     const saved = localStorage.getItem(`makenna_parental_settings_${parentId}`);
     if (saved) {
       setSettings(JSON.parse(saved));
     }
-  };
+    setLoading(false);
+  }, [parentId]);
 
   const handleSettingChange = (key, value) => {
     setSettings(prev => ({ ...prev, [key]: value }));

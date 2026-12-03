@@ -1,26 +1,25 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useReducer, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { FaCheck, FaArrowRight, FaStar, FaFire, FaGift } from 'react-icons/fa';
-import { useChildAccount } from '../../context/ChildAccountContext';
+import { useChildAccount } from '../../context/useChildAccount';
 import DailyMissionService from '../../services/DailyMissionService';
 
 const STEPS_LABEL = ['Review', 'Lesson', 'Game'];
 
 const MissionPage = () => {
   const { activeChild } = useChildAccount();
-  const [version, setVersion] = useState(0);
+  const [, forceRefresh] = useReducer(version => version + 1, 0);
   const [message, setMessage] = useState('');
 
-  const { summary, completedIds } = useMemo(() => {
-    if (!activeChild?.childId) return { summary: null, completedIds: [] };
-    return {
+  const { summary, completedIds } = activeChild?.childId
+    ? {
       summary: DailyMissionService.getSummary(activeChild.childId),
       completedIds: DailyMissionService.getMission(activeChild.childId).completed,
-    };
-  }, [activeChild?.childId, version]);
+    }
+    : { summary: null, completedIds: [] };
 
-  const refresh = useCallback(() => setVersion(value => value + 1), []);
+  const refresh = useCallback(() => forceRefresh(), []);
 
   const handleComplete = useCallback((stepId) => {
     if (!activeChild?.childId) return;

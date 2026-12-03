@@ -1,16 +1,16 @@
-import { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { FaPlay, FaStop, FaArrowLeft, FaArrowRight } from 'react-icons/fa';
 import { useReading } from '../../hooks/useReading';
 
 const SentenceReader = ({
-  sentences = [],
+  sentences = null,
   onComplete = null,
   className = ''
 }) => {
   const {
     currentSentence,
     currentIndex,
+    practiceSentences,
     highlightedWord,
     isReading,
     startReading,
@@ -22,14 +22,7 @@ const SentenceReader = ({
     getSentenceProgress,
     isLastSentence,
     isFirstSentence
-  } = useReading();
-
-  useEffect(() => {
-    if (sentences.length > 0) {
-      // Set the practice sentences
-      // This would be integrated with the useReading hook
-    }
-  }, [sentences]);
+  } = useReading(sentences);
 
   const handleReadSentence = async () => {
     if (isReading) {
@@ -58,7 +51,9 @@ const SentenceReader = ({
       <div className={`text-center p-8 ${className}`}>
         <div className="text-4xl mb-4">📖</div>
         <p className="text-gray-600 dark:text-gray-300">
-          No sentences available. Click start to begin reading!
+          {practiceSentences.length > 0
+            ? 'Your reading practice is ready. Click start to begin!'
+            : 'No sentences available yet.'}
         </p>
         <button
           onClick={() => startReading(0)}
@@ -79,7 +74,7 @@ const SentenceReader = ({
         </h3>
         <div className="flex items-center gap-2">
           <span className="text-sm text-gray-500 dark:text-gray-400">
-            {currentIndex + 1} / {sentences.length || 10}
+            {currentIndex + 1} / {practiceSentences.length}
           </span>
         </div>
       </div>

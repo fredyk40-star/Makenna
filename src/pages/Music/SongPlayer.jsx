@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { FaArrowLeft, FaPlay, FaPause, FaRedo, FaStop, FaVolumeUp, FaVolumeMute, FaStar, FaRegStar, FaMicrophone, FaExpand, FaCompress, FaTachometerAlt, FaHeart, FaMusic } from 'react-icons/fa';
 import { getSongById } from '../../data/musicData';
 import { useMusicProgress } from '../../hooks/useMusicProgress';
-import { useChildAccount } from '../../context/ChildAccountContext';
+import { useChildAccount } from '../../context/useChildAccount';
 import { voiceGuide } from '../../services/VoiceGuideService';
 import { GamificationService } from '../../services/GamificationService';
 import { announceToScreenReader } from '../../utils/accessibility';
@@ -134,7 +134,7 @@ const SongPlayer = () => {
       audio.removeEventListener('loadedmetadata', onLoadedMetadata);
       audio.removeEventListener('ended', onEnded);
     };
-  }, [song?.audioUrl, song?.duration, handleComplete]);
+  }, [song?.audioUrl, song?.duration, handleComplete, setPlaying]);
 
   const handlePlayPause = useCallback(() => {
     if (song?.audioUrl && audioRef.current) {
@@ -204,7 +204,7 @@ const SongPlayer = () => {
     setPlaying(false);
     setCurrentTime(0);
     setActiveLyricIndex(-1);
-  }, [song?.audioUrl]);
+  }, [song?.audioUrl, setPlaying]);
 
   const handleVolumeChange = (e) => {
     const newVolume = Math.max(0, Math.min(0.7, parseFloat(e.target.value))); // Max 0.7 for child safety

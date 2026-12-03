@@ -14,7 +14,7 @@ import { AlphabetTutorService } from '../../services/AlphabetTutorService';
 import { getLetterById } from '../../data/alphabetData';
 import { CurriculumTutorService } from '../../services/CurriculumTutorService';
 import { GeminiTutorService } from '../../services/GeminiTutorService';
-import { useChildAccount } from '../../context/ChildAccountContext';
+import { useChildAccount } from '../../context/useChildAccount';
 
 const LANGUAGES = [
   { value: 'english', label: 'English' },

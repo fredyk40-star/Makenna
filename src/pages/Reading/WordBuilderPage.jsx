@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { FaArrowLeft } from 'react-icons/fa';
@@ -8,51 +8,47 @@ import SentenceReader from '../../components/reading/SentenceReader';
 import wordBuilderService from '../../services/WordBuilderService';
 
 const WordBuilderPage = () => {
-  const [currentWord, setCurrentWord] = useState(null);
-  const [wordList, setWordList] = useState([]);
-  const [completedWords, setCompletedWords] = useState([]);
+  const [wordList] = useState(() => wordBuilderService.getRecommendedWords('easy'));
+  const [completedWords, setCompletedWords] = useState(() => {
+    const history = wordBuilderService.getHistory();
+    return wordList.filter(word => history[word]?.completions > 0);
+  });
+  const [currentWord, setCurrentWord] = useState(() => {
+    const history = wordBuilderService.getHistory();
+    return wordList.find(word => !history[word]?.completions) ?? null;
+  });
   const [showBlending, setShowBlending] = useState(false);
 
-  useEffect(() => {
-    // Get recommended words for building
-    const words = wordBuilderService.getRecommendedWords('easy');
-    setWordList(words);
-    if (words.length > 0) {
-      setCurrentWord(words[0]);
-    }
+  const handleWordComplete = useCallback((word) => {
+    setCompletedWords(words => (
+      words.includes(word) ? words : [...words, word]
+    ));
   }, []);
 
-  const handleWordComplete = (word) => {
-    if (!completedWords.includes(word)) {
-      setCompletedWords([...completedWords, word]);
-    }
-    
-    // Move to next word
-    const currentIndex = wordList.indexOf(word);
+  const handleNextWord = () => {
+    const currentIndex = wordList.indexOf(currentWord);
     if (currentIndex < wordList.length - 1) {
       setCurrentWord(wordList[currentIndex + 1]);
-    } else {
+    } else if (completedWords.includes(currentWord)) {
       setCurrentWord(null);
     }
   };
 
-  const handleNextWord = () => {
-    if (currentWord) {
-      const currentIndex = wordList.indexOf(currentWord);
-      if (currentIndex < wordList.length - 1) {
-        setCurrentWord(wordList[currentIndex + 1]);
-      }
+  const handlePreviousWord = () => {
+    const currentIndex = wordList.indexOf(currentWord);
+    if (currentIndex > 0) {
+      setCurrentWord(wordList[currentIndex - 1]);
     }
   };
 
-  const handlePreviousWord = () => {
-    if (currentWord) {
-      const currentIndex = wordList.indexOf(currentWord);
-      if (currentIndex > 0) {
-        setCurrentWord(wordList[currentIndex - 1]);
-      }
-    }
-  };
+  const practiceSentences = useMemo(() => [
+    `I see a ${completedWords[0] || 'cat'}.`,
+    `The ${completedWords[Math.min(1, completedWords.length - 1)] || 'dog'} is here.`,
+    `We like the ${completedWords[Math.min(2, completedWords.length - 1)] || 'sun'}!`
+  ], [completedWords]);
+  const currentWordIndex = wordList.indexOf(currentWord);
+  const isLastWord = currentWordIndex === wordList.length - 1;
+  const canFinish = isLastWord && completedWords.includes(currentWord);
 
   return (
     <motion.div
@@ -75,7 +71,7 @@ const WordBuilderPage = () => {
               Word Builder 🔤
             </h1>
             <p className="text-sm text-gray-500 dark:text-gray-400">
-              Build words by putting letters in the right order
+              Listen to each word, then build it one letter at a time.
             </p>
           </div>
         </div>
@@ -138,14 +134,14 @@ const WordBuilderPage = () => {
             Previous
           </button>
           <div className="text-sm text-gray-500 dark:text-gray-400">
-            {wordList.indexOf(currentWord) + 1} of {wordList.length}
+            {currentWordIndex + 1} of {wordList.length}
           </div>
           <button
             onClick={handleNextWord}
             className="text-gray-600 dark:text-gray-300 hover:text-primary dark:hover:text-blue-400 transition-colors disabled:opacity-50"
-            disabled={wordList.indexOf(currentWord) === wordList.length - 1}
+            disabled={isLastWord && !canFinish}
           >
-            Next
+            {isLastWord ? 'Finish' : 'Next'}
           </button>
         </div>
       )}
@@ -172,11 +168,7 @@ const WordBuilderPage = () => {
             📖 Practice Reading Sentences
           </h3>
           <SentenceReader
-            sentences={[
-              `I see a ${completedWords[0] || 'cat'}.`,
-              `The ${completedWords[Math.min(1, completedWords.length - 1)] || 'dog'} is here.`,
-              `We like the ${completedWords[Math.min(2, completedWords.length - 1)] || 'sun'}!`
-            ]}
+            sentences={practiceSentences}
           />
         </div>
       )}

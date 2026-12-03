@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { FaArrowRight, FaStar } from 'react-icons/fa';
-import { useChildAccount } from '../../../context/ChildAccountContext';
+import { useChildAccount } from '../../../context/useChildAccount';
 import { RecommendationService } from '../../../services/RecommendationService';
 import { ChildAccountService } from '../../../services/ChildAccountService';
 

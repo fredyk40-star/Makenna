@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import CaptionDisplay from './CaptionDisplay';
 import AccessibilityService from '../../services/AccessibilityService';
 
-vi.mock('../../context/AccessibilityContext', () => ({
+vi.mock('../../context/useAccessibility', () => ({
   useAccessibility: () => ({ captions: true }),
 }));
 

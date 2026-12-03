@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { DeveloperService } from '../../services/DeveloperService';
-import { useVoiceGuide } from '../../context/VoiceGuideContext';
+import { useVoiceGuide } from '../../context/useVoiceGuide';
 import StudyLampBackdrop from '../../components/auth/StudyLampBackdrop';
 
 const DeveloperLogin = () => {

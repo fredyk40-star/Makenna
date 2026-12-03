@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 
-vi.mock('../context/ChildAccountContext', () => ({
+vi.mock('../context/useChildAccount', () => ({
   useChildAccount: vi.fn(),
 }));
 
-import { useChildAccount } from '../context/ChildAccountContext';
+import { useChildAccount } from '../context/useChildAccount';
 import { ChildAccountService } from '../services/ChildAccountService';
 import { useNumbersProgress } from './useNumbersProgress';
 

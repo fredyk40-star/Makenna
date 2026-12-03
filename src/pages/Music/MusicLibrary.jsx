@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { FaArrowLeft, FaSearch, FaStar, FaHeart, FaRegHeart, FaPlay, FaClock, FaFilter, FaMusic, FaGamepad } from 'react-icons/fa';
 import { MUSIC_CATEGORIES, MUSIC_LIBRARY, searchSongs } from '../../data/musicData';
 import { useMusicProgress } from '../../hooks/useMusicProgress';
-import { useChildAccount } from '../../context/ChildAccountContext';
+import { useChildAccount } from '../../context/useChildAccount';
 import { voiceGuide } from '../../services/VoiceGuideService';
 
 import { staggerContainer, fadeInUp } from '../../utils/constants';

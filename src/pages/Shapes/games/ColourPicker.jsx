@@ -19,7 +19,7 @@ const ColourPicker = ({ game: _game, onComplete, onScoreUpdate, onStarsUpdate })
 
   useEffect(() => {
     generateQuestion();
-  }, []);
+  }, [generateQuestion]);
 
   const generateQuestion = useCallback(() => {
     const randomIndex = Math.floor(Math.random() * COLOURS_DATA.length);

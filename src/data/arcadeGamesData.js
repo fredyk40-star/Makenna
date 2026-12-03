@@ -2,6 +2,8 @@
  * Data-driven configurations for the lightweight arcade games.
  * Every entry maps a game id to a mechanic and the data that mechanic needs.
  */
+import { SHAPES_DATA } from './shapesData';
+import { COLOURS_DATA } from './coloursData';
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 const VOWELS = ['A', 'E', 'I', 'O', 'U'];
@@ -16,25 +18,28 @@ const WORDS = {
   Y: ['Yoyo', '🪀'], Z: ['Zebra', '🦓'],
 };
 
-const SHAPES = [
-  { id: 'circle', label: 'Circle', visual: '🔵' },
-  { id: 'square', label: 'Square', visual: '🟦' },
-  { id: 'triangle', label: 'Triangle', visual: '🔺' },
-  { id: 'star', label: 'Star', visual: '⭐' },
-  { id: 'heart', label: 'Heart', visual: '❤️' },
-  { id: 'diamond', label: 'Diamond', visual: '💎' },
-];
+const SHAPES = SHAPES_DATA.map((shape) => ({
+  ...shape,
+  label: shape.name,
+  visual: shape.emoji,
+}));
 
-const COLOURS = [
-  { id: 'red', label: 'Red', visual: '🔴' },
-  { id: 'blue', label: 'Blue', visual: '🔵' },
-  { id: 'green', label: 'Green', visual: '🟢' },
-  { id: 'yellow', label: 'Yellow', visual: '🟡' },
-  { id: 'purple', label: 'Purple', visual: '🟣' },
-  { id: 'orange', label: 'Orange', visual: '🟠' },
-];
+const COLOURS = COLOURS_DATA.map((colour) => ({
+  ...colour,
+  label: colour.name,
+  visual: colour.emoji,
+}));
+const COLOUR_SHADE_SAMPLES = COLOURS.filter((colour) => colour.category === 'advanced')
+  .filter((_, index) => index % 9 === 3);
 
-const shuffle = (items) => [...items].sort(() => Math.random() - 0.5);
+const shuffle = (items) => {
+  const shuffled = [...items];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+  }
+  return shuffled;
+};
 const pick = (items, count) => shuffle(items).slice(0, count);
 
 const letterOptions = (answer, count = 4) =>
@@ -103,9 +108,28 @@ const colourChoiceRounds = (colours) =>
       id: option.id,
       label: option.label,
       visual: option.visual,
+      colorHex: option.hex,
     })),
     answerId: colour.id,
   }));
+
+const shapeSideRounds = (shapes) => {
+  const sideCounts = [0, 1, 3, 4, 5, 6, 8, 10].map((count) => ({
+    id: String(count),
+    label: `${count} ${count === 1 ? 'side' : 'sides'}`,
+    visual: String(count),
+  }));
+  return shapes.map((shape) => ({
+    prompt: `How many straight sides does a ${shape.label.toLowerCase()} have?`,
+    speak: `How many straight sides does a ${shape.label.toLowerCase()} have?`,
+    options: choiceOptions(sideCounts, String(shape.sides)).map((option) => ({
+      id: option.id,
+      label: option.label,
+      visual: option.visual,
+    })),
+    answerId: String(shape.sides),
+  }));
+};
 
 const pairsFrom = (items) =>
   items.map((item) => ({ id: item.id, label: item.label, visual: item.visual }));
@@ -196,12 +220,17 @@ export const SHAPES_ARCADE_GAMES = [
   game('find-the-shape', 'Find the Shape', '🔍', 'Find all the hidden shapes!', 'medium',
     '/games/shapes', 'hunt', {
       instruction: 'Tap every shape in the grid!',
-      targets: ['circle', 'star', 'heart'],
+      targets: ['circle', 'star', 'hexagon'],
       grid: SHAPES.map((shape) => ({ id: shape.id, label: shape.visual })),
-      speak: 'Find the circle, the star and the heart!',
+      speak: 'Find the circle, the star and the hexagon!',
     }),
   game('colour-picker', 'Colour Picker', '🎨', 'Pick the right colour!', 'easy',
-    '/games/shapes', 'choice', { rounds: colourChoiceRounds(COLOURS) }),
+    '/games/shapes', 'choice', {
+      rounds: colourChoiceRounds([
+        ...COLOURS.slice(0, 8),
+        ...COLOUR_SHADE_SAMPLES.slice(0, 4),
+      ]),
+    }),
   game('shape-sorting', 'Shape Sorting', '📥', 'Sort objects by shape!', 'easy',
     '/games/shapes', 'sort', {
       instruction: 'Tap an object, then tap the matching shape bin.',
@@ -218,6 +247,18 @@ export const SHAPES_ARCADE_GAMES = [
     '/games/shapes', 'memory', {
       instruction: 'Flip two cards at a time to find matching shapes.',
       pairs: pairsFrom(SHAPES.slice(0, 4)),
+    }),
+  game('shape-sides', 'Shape Sides Challenge', '🔢', 'Count the straight sides on each shape!', 'medium',
+    '/games/shapes', 'choice', {
+      rounds: shapeSideRounds(SHAPES.filter((shape) => shape.dimension === 2)),
+    }),
+  game('solid-shape-match', '3D Shape Explorer', '🧊', 'Meet familiar solid shapes!', 'medium',
+    '/games/shapes', 'choice', {
+      rounds: shapeChoiceRounds(SHAPES.filter((shape) => shape.dimension === 3)),
+    }),
+  game('colour-shade-match', 'Colour Shade Match', '🖌️', 'Listen and choose a shade!', 'medium',
+    '/games/shapes', 'choice', {
+      rounds: colourChoiceRounds(COLOUR_SHADE_SAMPLES.slice(0, 12)),
     }),
 ];
 

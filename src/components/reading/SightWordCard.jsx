@@ -7,6 +7,7 @@ const SightWordCard = ({
   word,
   category = '',
   frequency = 1,
+  isComplete = false,
   onComplete = null,
   className = '' 
 }) => {
@@ -34,7 +35,12 @@ const SightWordCard = ({
       'article': 'Article',
       'preposition': 'Preposition',
       'possessive': 'Possessive',
-      'conjunction': 'Conjunction'
+      'conjunction': 'Conjunction',
+      'adjective': 'Describing word',
+      'adverb': 'Action helper',
+      'determiner': 'Naming word helper',
+      'number': 'Number',
+      'question': 'Question word'
     };
     return labels[cat] || cat;
   };
@@ -49,6 +55,11 @@ const SightWordCard = ({
         <div className="text-5xl md:text-6xl font-baloo font-bold text-gray-800 dark:text-white mb-3">
           {word}
         </div>
+        {isComplete && (
+          <div className="mb-3 text-sm font-semibold text-green-700 dark:text-green-300">
+            Practiced ✓
+          </div>
+        )}
 
         {/* Category Badge */}
         {category && (

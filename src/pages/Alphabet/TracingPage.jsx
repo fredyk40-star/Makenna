@@ -6,8 +6,8 @@ import TracingCanvas from '../../components/tracing/TracingCanvas';
 import VoiceButton from '../../components/alphabet/VoiceButton';
 import { ALPHABET_DATA } from '../../data/alphabetData';
 import { useAlphabetProgress } from '../../hooks/useAlphabetProgress';
-import { useProfiles } from '../../context/ProfileContext';
-import { useChildAccount } from '../../context/ChildAccountContext';
+import { useProfiles } from '../../context/useProfiles';
+import { useChildAccount } from '../../context/useChildAccount';
 import { PortfolioService } from '../../services/PortfolioService';
 import { createThumbnail } from '../../utils/imageStorage';
 

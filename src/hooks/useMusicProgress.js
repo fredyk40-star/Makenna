@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useChildAccount } from '../context/ChildAccountContext';
+import { useChildAccount } from '../context/useChildAccount';
 import { MUSIC_LIBRARY } from '../data/musicData';
 import { GamificationService } from '../services/GamificationService';
 

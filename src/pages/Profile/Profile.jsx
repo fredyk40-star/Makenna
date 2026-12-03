@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { FaShieldAlt, FaStar, FaBook, FaSignOutAlt, FaLock, FaChild, FaFolderOpen, FaPuzzlePiece, FaGift } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
-import { useChildAccount } from '../../context/ChildAccountContext';
+import { useChildAccount } from '../../context/useChildAccount';
 import { useAlphabetProgress } from '../../hooks/useAlphabetProgress';
 import { useNumbersProgress } from '../../hooks/useNumbersProgress';
 import { ALPHABET_DATA } from '../../data/alphabetData';

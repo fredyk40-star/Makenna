@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { BiometricService } from '../../services/BiometricService';
-import { useChildAccount } from '../../context/ChildAccountContext';
-import { useVoiceGuide } from '../../context/VoiceGuideContext';
+import { useChildAccount } from '../../context/useChildAccount';
+import { useVoiceGuide } from '../../context/useVoiceGuide';
 
 const BiometricLoginButton = ({ onSuccess }) => {
   const { activeChild, childId, childName } = useChildAccount();

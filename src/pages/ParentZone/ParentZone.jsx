@@ -4,7 +4,7 @@ import { FaShieldAlt, FaBookOpen, FaPercentage, FaHourglassHalf, FaStar, FaUserG
 import { useAlphabetProgress } from '../../hooks/useAlphabetProgress';
 import { useNumbersProgress } from '../../hooks/useNumbersProgress';
 import { useMastery } from '../../hooks/useMastery';
-import { useChildAccount } from '../../context/ChildAccountContext';
+import { useChildAccount } from '../../context/useChildAccount';
 import { ALPHABET_DATA } from '../../data/alphabetData';
 import { ChildAccountService } from '../../services/ChildAccountService';
 import { LearningAnalytics } from '../../services/LearningAnalytics';

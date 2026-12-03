@@ -1,7 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import AccessibilityService, { DEFAULT_ACCESSIBILITY_SETTINGS } from '../services/AccessibilityService';
-
-const AccessibilityContext = createContext(DEFAULT_ACCESSIBILITY_SETTINGS);
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import AccessibilityService from '../services/AccessibilityService';
+import { AccessibilityContext } from './useAccessibility';
 
 export const AccessibilityProvider = ({ children }) => {
   const [settings, setSettings] = useState(() => AccessibilityService.init());
@@ -21,5 +20,3 @@ export const AccessibilityProvider = ({ children }) => {
 
   return <AccessibilityContext.Provider value={value}>{children}</AccessibilityContext.Provider>;
 };
-
-export const useAccessibility = () => useContext(AccessibilityContext);

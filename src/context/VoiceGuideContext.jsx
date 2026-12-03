@@ -1,15 +1,6 @@
-import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { voiceGuide } from '../services/VoiceGuideService';
-
-const VoiceGuideContext = createContext();
-
-export const useVoiceGuide = () => {
-  const context = useContext(VoiceGuideContext);
-  if (!context) {
-    throw new Error('useVoiceGuide must be used within VoiceGuideProvider');
-  }
-  return context;
-};
+import { VoiceGuideContext } from './useVoiceGuide';
 
 export const VoiceGuideProvider = ({ children }) => {
   const [isMuted, setIsMuted] = useState(false);
@@ -126,5 +117,3 @@ export const VoiceGuideProvider = ({ children }) => {
     </VoiceGuideContext.Provider>
   );
 };
-
-export default VoiceGuideContext;

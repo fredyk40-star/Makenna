@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { SupportService } from '../../services/SupportService';
-import { useVoiceGuide } from '../../context/VoiceGuideContext';
+import { useVoiceGuide } from '../../context/useVoiceGuide';
 import StudyLampBackdrop from '../../components/auth/StudyLampBackdrop';
 
 const SupportPage = () => {

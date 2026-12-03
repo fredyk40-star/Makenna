@@ -38,7 +38,8 @@ vi.mock('../services/NotificationBellService', () => ({
   NotificationBellService: { addNotification: vi.fn() },
 }));
 
-import { ChildAccountProvider, useChildAccount } from './ChildAccountContext';
+import { ChildAccountProvider } from './ChildAccountContext';
+import { useChildAccount } from './useChildAccount';
 
 describe('ChildAccountProvider startup sync', () => {
   afterEach(() => {
