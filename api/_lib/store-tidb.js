@@ -6,7 +6,8 @@ import { getTiDBPool, isTiDBConfigured } from './tidb-client.js';
  *
  * Every statement uses bound parameters and whitelisted identifiers. JSON is
  * stored as MySQL JSON, timestamps as UTC DATETIME(6), and no Supabase Auth or
- * RLS concept is involved. This adapter is only selected by DATA_STORE=tidb.
+ * RLS concept is involved. It backs the app when DATA_STORE=tidb and the
+ * TiDB-specific video API.
  */
 const COLUMNS = {
   child_accounts: new Set([
@@ -38,8 +39,10 @@ const COLUMNS = {
   ]),
   learning_videos: new Set([
     'id', 'title', 'description', 'category', 'source_type', 'video_url',
-    'storage_path', 'captions_url', 'published', 'created_at', 'updated_at',
+    'storage_path', 'captions_url', 'content_type', 'file_size', 'published', 'created_at', 'updated_at',
   ]),
+  learning_video_uploads: new Set(['id', 'content_type', 'file_size', 'total_chunks', 'created_at', 'expires_at']),
+  learning_video_chunks: new Set(['video_id', 'chunk_index', 'chunk_data', 'created_at']),
 };
 
 const ALL_COLUMNS = new Set(Object.values(COLUMNS).flatMap(columns => [...columns]));
@@ -123,6 +126,23 @@ export function createTiDBStore(poolOverride = null) {
     if (poolOverride) return poolOverride;
     if (!isTiDBConfigured()) return null;
     return getTiDBPool();
+  };
+
+  const withTransaction = async (work) => {
+    const activePool = pool();
+    if (!activePool) throw new Error('TiDB is not configured.');
+    const connection = await activePool.getConnection();
+    try {
+      await connection.beginTransaction();
+      const result = await work(connection);
+      await connection.commit();
+      return result;
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
   };
 
   async function selectRows(table, conditions = [], options = {}) {
@@ -342,6 +362,99 @@ export function createTiDBStore(poolOverride = null) {
     ], { limit: 1 }))[0] || null,
     listLearningVideos: async () => selectRows('learning_videos', [], { orderBy: 'created_at' }),
     upsertLearningVideo: async (row) => upsertRows('learning_videos', [row], ['id']),
+    createLearningVideoUpload: async (row) => insertRow('learning_video_uploads', row),
+    findLearningVideoUpload: async (id) => (await selectRows('learning_video_uploads', [
+      { column: 'id', value: id },
+    ], { limit: 1 }))[0] || null,
+    deleteExpiredLearningVideoUploads: async (now) => {
+      const expired = await selectRows('learning_video_uploads', [
+        { column: 'expires_at', op: '<', value: now },
+      ], { columns: ['id'], orderBy: 'expires_at', direction: 'asc', limit: 20 });
+      for (const upload of expired) {
+        await deleteRows('learning_video_chunks', [{ column: 'video_id', value: upload.id }]);
+        await deleteRows('learning_video_uploads', [{ column: 'id', value: upload.id }]);
+      }
+    },
+    saveLearningVideoChunk: async (id, chunkIndex, chunkData, createdAt) => withTransaction(async (connection) => {
+      const [uploads] = await connection.query(
+        'SELECT file_size, total_chunks, expires_at FROM learning_video_uploads WHERE id = ? FOR UPDATE',
+        [id],
+      );
+      const upload = uploads[0];
+      if (!upload || Date.parse(upload.expires_at) <= Date.now()) return false;
+      const expectedSize = Math.min(1024 * 1024, Number(upload.file_size) - chunkIndex * 1024 * 1024);
+      if (chunkIndex < 0 || chunkIndex >= Number(upload.total_chunks) || chunkData.length !== expectedSize) return false;
+      await connection.query(
+        'INSERT INTO learning_video_chunks (video_id, chunk_index, chunk_data, created_at) VALUES (?, ?, ?, ?) '
+          + 'ON DUPLICATE KEY UPDATE chunk_data = ?, created_at = ?',
+        [id, chunkIndex, chunkData, createdAt, chunkData, createdAt],
+      );
+      return true;
+    }),
+    getLearningVideoChunkSizes: async (id) => {
+      const activePool = pool();
+      if (!activePool) throw new Error('TiDB is not configured.');
+      const [rows] = await activePool.query(
+        'SELECT chunk_index, OCTET_LENGTH(chunk_data) AS byte_size FROM learning_video_chunks WHERE video_id = ? ORDER BY chunk_index',
+        [id],
+      );
+      return rows;
+    },
+    getLearningVideoChunks: async (id, firstChunk, lastChunk) => {
+      const activePool = pool();
+      if (!activePool) throw new Error('TiDB is not configured.');
+      const [rows] = await activePool.query(
+        'SELECT chunk_index, chunk_data FROM learning_video_chunks WHERE video_id = ? AND chunk_index BETWEEN ? AND ? ORDER BY chunk_index',
+        [id, firstChunk, lastChunk],
+      );
+      return rows;
+    },
+    completeLearningVideoUpload: async (id, row) => withTransaction(async (connection) => {
+      const [uploads] = await connection.query(
+        'SELECT content_type, file_size, total_chunks, expires_at FROM learning_video_uploads WHERE id = ? FOR UPDATE',
+        [id],
+      );
+      const upload = uploads[0];
+      if (!upload || Date.parse(upload.expires_at) <= Date.now()) return false;
+      const fileSize = Number(upload.file_size);
+      const totalChunks = Number(upload.total_chunks);
+      if (fileSize !== Number(row.file_size) || upload.content_type !== row.content_type
+        || totalChunks !== Math.ceil(fileSize / (1024 * 1024))) return false;
+
+      const [chunks] = await connection.query(
+        'SELECT chunk_index, OCTET_LENGTH(chunk_data) AS byte_size FROM learning_video_chunks WHERE video_id = ? ORDER BY chunk_index',
+        [id],
+      );
+      if (chunks.length !== totalChunks || chunks.some((chunk, index) => (
+        Number(chunk.chunk_index) !== index
+        || Number(chunk.byte_size) !== Math.min(1024 * 1024, fileSize - index * 1024 * 1024)
+      ))) return false;
+
+      const entries = allowedEntries('learning_videos', row);
+      const columns = entries.map(([column]) => column);
+      const values = entries.map(([, value]) => value);
+      const valueByColumn = new Map(entries);
+      const updateColumns = columns.filter(column => column !== 'id');
+      const sql = `INSERT INTO ?? (${columns.map(() => '??').join(', ')}) VALUES (${values.map(() => '?').join(', ')}) `
+        + `ON DUPLICATE KEY UPDATE ${updateColumns.map(() => '?? = ?').join(', ')}`;
+      const updateValues = updateColumns.flatMap(column => [column, valueByColumn.get(column) ?? null]);
+      await connection.query(sql, ['learning_videos', ...columns, ...values, ...updateValues]);
+      await connection.query('DELETE FROM learning_video_uploads WHERE id = ?', [id]);
+      return true;
+    }),
+    deleteLearningVideoUpload: async (id) => withTransaction(async (connection) => {
+      const [uploads] = await connection.query(
+        'SELECT id FROM learning_video_uploads WHERE id = ? FOR UPDATE',
+        [id],
+      );
+      if (!uploads.length) return false;
+      await connection.query('DELETE FROM learning_video_chunks WHERE video_id = ?', [id]);
+      await connection.query('DELETE FROM learning_video_uploads WHERE id = ?', [id]);
+      return true;
+    }),
+    deleteLearningVideoChunks: async (id) => {
+      await deleteRows('learning_video_chunks', [{ column: 'video_id', value: id }]);
+    },
     deleteLearningVideo: async (id) => {
       await deleteRows('learning_videos', [{ column: 'id', value: id }]);
     },

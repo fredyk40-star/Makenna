@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { FaStar, FaRocket, FaArrowRight } from 'react-icons/fa';
@@ -7,9 +7,19 @@ import DailyMissionService from '../../../services/DailyMissionService';
 
 const DailyChallenge = () => {
   const { activeChild } = useChildAccount();
-  const summary = useMemo(() => (
-    activeChild?.childId ? DailyMissionService.getSummary(activeChild.childId) : null
-  ), [activeChild?.childId]);
+  const [summary, setSummary] = useState(null);
+
+  useEffect(() => {
+    const refreshSummary = () => {
+      setSummary(activeChild?.childId
+        ? DailyMissionService.getSummary(activeChild.childId)
+        : null);
+    };
+
+    refreshSummary();
+    window.addEventListener('daily-mission-updated', refreshSummary);
+    return () => window.removeEventListener('daily-mission-updated', refreshSummary);
+  }, [activeChild?.childId]);
 
   const completed = summary?.completed || 0;
   const total = summary?.total || 3;

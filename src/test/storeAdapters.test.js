@@ -230,4 +230,83 @@ describe('TiDB adapter SQL generation', () => {
     expect(adapterState.queries[0].params).toContain('{"childId":"kid12345678"}');
     expect(replay.response).toEqual({ childId: 'kid12345678' });
   });
+
+  it('stores TiDB video chunks as bound binary parameters', async () => {
+    const chunk = Buffer.from([0, 1, 2, 255]);
+    const connection = {
+      beginTransaction: vi.fn(),
+      commit: vi.fn(),
+      rollback: vi.fn(),
+      release: vi.fn(),
+      query: vi.fn(async (sql) => {
+        if (sql.startsWith('SELECT file_size')) {
+          return [[{
+            file_size: chunk.length,
+            total_chunks: 1,
+            expires_at: new Date(Date.now() + 60_000).toISOString(),
+          }], []];
+        }
+        return [{ affectedRows: 1 }, []];
+      }),
+    };
+    const transactionalStore = createTiDBStore({ getConnection: async () => connection });
+    const saved = await transactionalStore.saveLearningVideoChunk(
+      '123e4567-e89b-42d3-a456-426614174000',
+      0,
+      chunk,
+      '2026-12-03T00:00:00.000Z',
+    );
+
+    expect(saved).toBe(true);
+    expect(connection.query).toHaveBeenCalledTimes(2);
+    expect(connection.query.mock.calls[0][0]).toContain('FOR UPDATE');
+    const [sql, params] = connection.query.mock.calls[1];
+    expect(sql).toContain('ON DUPLICATE KEY UPDATE');
+    expect(params).toContain(chunk);
+    expect(sql).not.toContain('123e4567-e89b-42d3-a456-426614174000');
+    expect(connection.commit).toHaveBeenCalledOnce();
+    expect(connection.release).toHaveBeenCalledOnce();
+  });
+
+  it('publishes a TiDB upload and removes its session atomically', async () => {
+    const connection = {
+      beginTransaction: vi.fn(),
+      commit: vi.fn(),
+      rollback: vi.fn(),
+      release: vi.fn(),
+      query: vi.fn(async (sql) => {
+        if (sql.startsWith('SELECT content_type')) {
+          return [[{
+            content_type: 'video/mp4',
+            file_size: 3,
+            total_chunks: 1,
+            expires_at: new Date(Date.now() + 60_000).toISOString(),
+          }], []];
+        }
+        if (sql.startsWith('SELECT chunk_index')) {
+          return [[{ chunk_index: 0, byte_size: 3 }], []];
+        }
+        return [{ affectedRows: 1 }, []];
+      }),
+    };
+    const transactionalStore = createTiDBStore({ getConnection: async () => connection });
+    const completed = await transactionalStore.completeLearningVideoUpload(
+      '123e4567-e89b-42d3-a456-426614174000',
+      {
+        id: '123e4567-e89b-42d3-a456-426614174000',
+        title: 'Test video',
+        source_type: 'upload',
+        video_url: '/api/learning-video-media?id=123e4567-e89b-42d3-a456-426614174000',
+        content_type: 'video/mp4',
+        file_size: 3,
+        published: true,
+      },
+    );
+
+    expect(completed).toBe(true);
+    expect(connection.query.mock.calls[2][0]).toContain('INSERT INTO ??');
+    expect(connection.query.mock.calls[3][0]).toContain('DELETE FROM learning_video_uploads');
+    expect(connection.commit).toHaveBeenCalledOnce();
+    expect(connection.release).toHaveBeenCalledOnce();
+  });
 });

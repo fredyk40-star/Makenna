@@ -2,6 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { getVideoPlayback } from './videoPlayback';
 
 describe('getVideoPlayback', () => {
+  it('accepts only the first-party TiDB media endpoint for uploaded videos', () => {
+    expect(getVideoPlayback('/api/learning-video-media?id=123e4567-e89b-42d3-a456-426614174000')).toEqual({
+      type: 'file',
+      src: '/api/learning-video-media?id=123e4567-e89b-42d3-a456-426614174000',
+    });
+    expect(getVideoPlayback('//other.example/api/learning-video-media?id=123e4567-e89b-42d3-a456-426614174000')).toBeNull();
+  });
+
   it('embeds supported YouTube links without allowing arbitrary iframe hosts', () => {
     expect(getVideoPlayback('https://youtu.be/abcdefghijk')).toEqual({
       type: 'embed',

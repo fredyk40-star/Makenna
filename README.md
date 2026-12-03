@@ -53,15 +53,17 @@ CHILD_SESSION_SECRET=<another random 48-byte base64url value>
 behind the same server-side store contract but is only selected with
 `DATA_STORE=tidb` after its server-only credentials are configured. Never expose
 `TIDB_PASSWORD`, `TIDB_CA`, or any other database secret with a `VITE_` prefix.
+The video catalog and uploaded video bytes use TiDB directly and require the
+same server-side TiDB credentials, independent of the global store selection.
 
 Child registration, login, credential reset, cloud sync and support requests are handled by `api/child-auth.js`, `api/child-sync.js` and `api/support.js`. Browser calls carry signed device tokens or developer session tokens.
 
-The developer portal’s **Videos** tab publishes hosted HTTPS URLs or small MP4/WebM files to the child-facing **Watch & Learn** library. File uploads use a public, video-only Supabase Storage bucket (`learning-videos` by default; override with the server-only `LEARNING_VIDEO_BUCKET` variable), limited to 20 MB per file. The bucket is created/configured on the first developer upload. Run the canonical schema above to create the `learning_videos` catalog table before using the library. Optional HTTPS WebVTT captions can be attached to direct video files; the captions host must allow cross-origin track requests. In-app notifications update live, sync across tabs, and announce newly published videos when a child returns to Watch & Learn. Vite’s `npm run dev` serves only the client; use `vercel dev` with the server environment configured to test `/api/learning-videos` locally.
+The developer portal’s **Videos** tab publishes hosted HTTPS URLs or MP4/WebM files (up to 20 MB) to the child-facing **Watch & Learn** library. Uploaded file bytes are sent in bounded chunks and stored in TiDB Cloud; playback is served by a first-party byte-range API. Run `tidb-schema.sql` against the TiDB Cloud MySQL-compatible database before using video uploads. Optional HTTPS WebVTT captions can be attached to direct video files; the captions host must allow cross-origin track requests. In-app notifications update live, sync across tabs, and announce newly published videos when a child returns to Watch & Learn. Vite’s `npm run dev` serves only the client; use `vercel dev` with the server environment configured to test `/api/learning-videos` locally.
 
 The staged migration plan and manual TiDB setup/shadow-test steps are in
 [`docs/tidb-migration-plan.md`](docs/tidb-migration-plan.md). Supabase remains
-authoritative until the TiDB-backed deployment is verified and cutover is explicitly
-approved.
+authoritative for the rest of the app until the TiDB-backed deployment is verified
+and cutover is explicitly approved.
 
 ## 🔐 Accounts, Recovery, and Developer Access
 

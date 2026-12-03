@@ -1,43 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { store, storageFromBucket, supabase } = vi.hoisted(() => {
-  const storageFromBucket = {
-    createSignedUploadUrl: vi.fn(async path => ({ data: { signedUrl: `https://upload.example/${path}` }, error: null })),
-    getPublicUrl: vi.fn(path => ({ data: { publicUrl: `https://cdn.example/${path}` } })),
-  };
-  return {
-    store: {
-      listLearningVideos: vi.fn(),
-      upsertLearningVideo: vi.fn(),
-      findLearningVideo: vi.fn(),
-      deleteLearningVideo: vi.fn(),
-    },
-    storageFromBucket,
-    supabase: {
-      storage: {
-        getBucket: vi.fn(async () => ({ data: { public: true }, error: null })),
-        createBucket: vi.fn(async () => ({ error: null })),
-        updateBucket: vi.fn(async () => ({ error: null })),
-        from: vi.fn(() => storageFromBucket),
-      },
-    },
-  };
-});
+const store = vi.hoisted(() => ({
+  listLearningVideos: vi.fn(),
+  upsertLearningVideo: vi.fn(),
+  findLearningVideo: vi.fn(),
+  deleteLearningVideo: vi.fn(),
+  createLearningVideoUpload: vi.fn(),
+  findLearningVideoUpload: vi.fn(),
+  deleteExpiredLearningVideoUploads: vi.fn(),
+  saveLearningVideoChunk: vi.fn(),
+  getLearningVideoChunkSizes: vi.fn(),
+  completeLearningVideoUpload: vi.fn(),
+  deleteLearningVideoUpload: vi.fn(),
+  deleteLearningVideoChunks: vi.fn(),
+}));
 
-vi.mock('../../api/_lib/store.js', () => ({
-  requireStore: () => store,
+vi.mock('../../api/_lib/video-store.js', () => ({
+  requireTiDBVideoStore: () => store,
 }));
 
 vi.mock('../../api/_lib/developer-auth.js', () => ({
   verifySessionToken: vi.fn(() => true),
 }));
 
-vi.mock('../../api/_lib/supabase-server.js', () => ({
-  getServerClient: vi.fn(() => null),
-}));
-
 const { verifySessionToken } = await import('../../api/_lib/developer-auth.js');
-const { getServerClient } = await import('../../api/_lib/supabase-server.js');
 const handler = (await import('../../api/learning-videos.js')).default;
 
 const makeResponse = () => {
@@ -58,17 +44,16 @@ const request = (method, body = {}) => ({ method, body, headers: {} });
 beforeEach(() => {
   vi.clearAllMocks();
   verifySessionToken.mockReturnValue(true);
-  getServerClient.mockReturnValue(null);
-  supabase.storage.getBucket.mockResolvedValue({ data: { public: true }, error: null });
-  supabase.storage.createBucket.mockResolvedValue({ error: null });
-  supabase.storage.updateBucket.mockResolvedValue({ error: null });
-  storageFromBucket.createSignedUploadUrl.mockImplementation(async path => ({
-    data: { signedUrl: `https://upload.example/${path}` },
-    error: null,
-  }));
-  storageFromBucket.getPublicUrl.mockImplementation(path => ({
-    data: { publicUrl: `https://cdn.example/${path}` },
-  }));
+  store.findLearningVideoUpload.mockResolvedValue({
+    id: '123e4567-e89b-42d3-a456-426614174000',
+    content_type: 'video/mp4',
+    file_size: 3,
+    total_chunks: 1,
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+  });
+  store.saveLearningVideoChunk.mockResolvedValue(true);
+  store.getLearningVideoChunkSizes.mockResolvedValue([{ chunk_index: 0, byte_size: 3 }]);
+  store.completeLearningVideoUpload.mockResolvedValue(true);
 });
 
 describe('learning videos API', () => {
@@ -146,14 +131,36 @@ describe('learning videos API', () => {
       category: 'Alphabet',
       source_type: 'url',
       captions_url: 'https://cdn.example/letter-captions.vtt',
+      content_type: null,
+      file_size: null,
       published: true,
     }));
     expect(res.body.video.videoUrl).toBe('https://cdn.example/letter.mp4');
     expect(res.body.video.captionsUrl).toBe('https://cdn.example/letter-captions.vtt');
   });
 
-  it('creates a short-lived signed upload path for a bounded MP4 upload', async () => {
-    getServerClient.mockReturnValue(supabase);
+  it('creates an ID for hosted videos when the developer form does not provide one', async () => {
+    const res = makeResponse();
+
+    await handler(request('POST', {
+      action: 'save',
+      developerToken: 'valid',
+      video: {
+        title: 'First numbers',
+        sourceType: 'url',
+        videoUrl: 'https://cdn.example/numbers.mp4',
+      },
+    }), res);
+
+    expect(res.statusCode).toBe(201);
+    expect(res.body.video.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+    expect(store.upsertLearningVideo).toHaveBeenCalledWith(expect.objectContaining({
+      id: res.body.video.id,
+      source_type: 'url',
+    }));
+  });
+
+  it('creates a TiDB-backed chunk upload session for a bounded MP4 upload', async () => {
     const res = makeResponse();
 
     await handler(request('POST', {
@@ -164,13 +171,47 @@ describe('learning videos API', () => {
     }), res);
 
     expect(res.statusCode).toBe(200);
-    expect(res.body.storagePath).toMatch(/^videos\/[0-9a-f-]{36}\.mp4$/i);
-    expect(res.body.uploadUrl).toContain(res.body.storagePath);
-    expect(supabase.storage.from).toHaveBeenCalledWith('learning-videos');
+    expect(res.body.id).toMatch(/^[0-9a-f-]{36}$/i);
+    expect(res.body.chunkBytes).toBe(1024 * 1024);
+    expect(res.body.totalChunks).toBe(1);
+    expect(store.createLearningVideoUpload).toHaveBeenCalledWith(expect.objectContaining({
+      content_type: 'video/mp4',
+      file_size: 1024 * 1024,
+      total_chunks: 1,
+    }));
   });
 
-  it('rejects oversized uploads before requesting storage credentials', async () => {
-    getServerClient.mockReturnValue(supabase);
+  it('stores a size-checked upload chunk in TiDB', async () => {
+    const res = makeResponse();
+
+    await handler(request('POST', {
+      action: 'upload_chunk',
+      developerToken: 'valid',
+      id: '123e4567-e89b-42d3-a456-426614174000',
+      chunkIndex: 0,
+      chunkBase64: Buffer.from('abc').toString('base64'),
+    }), res);
+
+    expect(res.statusCode).toBe(200);
+    expect(store.saveLearningVideoChunk).toHaveBeenCalledWith(
+      '123e4567-e89b-42d3-a456-426614174000',
+      0,
+      Buffer.from('abc'),
+      expect.any(String),
+    );
+  });
+
+  it('rejects invalid chunk sizes and oversized uploads', async () => {
+    const invalidChunk = makeResponse();
+    await handler(request('POST', {
+      action: 'upload_chunk',
+      developerToken: 'valid',
+      id: '123e4567-e89b-42d3-a456-426614174000',
+      chunkIndex: 0,
+      chunkBase64: Buffer.from('too long').toString('base64'),
+    }), invalidChunk);
+    expect(invalidChunk.statusCode).toBe(400);
+
     const res = makeResponse();
 
     await handler(request('POST', {
@@ -181,6 +222,30 @@ describe('learning videos API', () => {
     }), res);
 
     expect(res.statusCode).toBe(413);
-    expect(getServerClient).not.toHaveBeenCalled();
+    expect(store.createLearningVideoUpload).not.toHaveBeenCalled();
+  });
+
+  it('finalizes a complete TiDB chunk upload as a first-party media URL', async () => {
+    const res = makeResponse();
+    await handler(request('POST', {
+      action: 'save',
+      developerToken: 'valid',
+      video: {
+        id: '123e4567-e89b-42d3-a456-426614174000',
+        title: 'Uploaded lesson',
+        sourceType: 'upload',
+      },
+    }), res);
+
+    expect(res.statusCode).toBe(201);
+    expect(store.completeLearningVideoUpload).toHaveBeenCalledWith(
+      '123e4567-e89b-42d3-a456-426614174000',
+      expect.objectContaining({
+        video_url: '/api/learning-video-media?id=123e4567-e89b-42d3-a456-426614174000',
+        content_type: 'video/mp4',
+        file_size: 3,
+      }),
+    );
+    expect(res.body.video.videoUrl).toBe('/api/learning-video-media?id=123e4567-e89b-42d3-a456-426614174000');
   });
 });

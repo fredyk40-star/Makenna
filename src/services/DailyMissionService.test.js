@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import DailyMissionService, { REWARD_STARS } from './DailyMissionService';
+import { AnalyticsService } from './AnalyticsService';
 import { GamificationService } from './GamificationService';
+import { StorageService } from './StorageService';
 
 const childId = 'mission-child';
 const date = '2026-11-27';
@@ -52,5 +54,54 @@ describe('DailyMissionService', () => {
       subject: 'Not A Subject', type: 'lesson', date: otherDate,
     });
     expect(unmatched.success).toBe(false);
+  });
+
+  it('marks matching lesson and game steps from real analytics events', () => {
+    const childId = 'tracked-child';
+    StorageService.set('makenna_active_child_id', childId);
+    const mission = DailyMissionService.getMission(childId);
+    const subject = mission.steps.find(step => step.id === 'lesson').subject.toLowerCase();
+
+    AnalyticsService.track('lesson_complete', { subject, score: 100 });
+    AnalyticsService.track('game_complete', { subject, score: 100 });
+
+    expect(DailyMissionService.getMission(childId).completed)
+      .toEqual(expect.arrayContaining(['lesson', 'game']));
+  });
+
+  it('uses a matching review destination for a weak non-alphabet subject', () => {
+    const otherDate = '2026-11-25';
+    StorageService.set('makenna_analytics_events', [{
+      childId: 'maths-child',
+      type: 'lesson_complete',
+      timestamp: `${otherDate}T12:00:00.000Z`,
+      data: { subject: 'Maths', score: 40 },
+    }]);
+
+    const mission = DailyMissionService.getMission('maths-child', otherDate);
+    expect(mission.steps.find(step => step.id === 'review').path).toBe('/maths');
+  });
+
+  it('recovers when the saved mission store has an invalid shape', () => {
+    const otherDate = '2026-11-24';
+    StorageService.set('makenna_daily_missions', 'not-a-mission-map');
+
+    const mission = DailyMissionService.getMission('recovery-child', otherDate);
+    expect(mission.steps.map(step => step.id)).toEqual(['review', 'lesson', 'game', 'reward']);
+    expect(mission.completed).toEqual([]);
+  });
+
+  it('notifies the home summary when mission progress changes', () => {
+    const otherDate = '2026-11-23';
+    let updateCount = 0;
+    const onUpdate = () => { updateCount += 1; };
+    window.addEventListener('daily-mission-updated', onUpdate);
+
+    try {
+      DailyMissionService.completeStep('updates-child', 'review', otherDate);
+      expect(updateCount).toBeGreaterThan(0);
+    } finally {
+      window.removeEventListener('daily-mission-updated', onUpdate);
+    }
   });
 });

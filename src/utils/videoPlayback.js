@@ -10,6 +10,23 @@ const getYoutubeId = (url) => {
 };
 
 export const getVideoPlayback = (value) => {
+  if (typeof value === 'string' && value.startsWith('/')) {
+    let localUrl;
+    try {
+      localUrl = new URL(value, 'https://makenna.local');
+    } catch {
+      return null;
+    }
+    const id = localUrl.searchParams.get('id');
+    if (localUrl.origin === 'https://makenna.local'
+      && localUrl.pathname === '/api/learning-video-media'
+      && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id || '')
+      && [...localUrl.searchParams.keys()].length === 1) {
+      return { type: 'file', src: `${localUrl.pathname}?id=${id}` };
+    }
+    return null;
+  }
+
   let url;
   try {
     url = new URL(value);

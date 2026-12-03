@@ -8,14 +8,13 @@ import { useChildAccount } from '../../context/useChildAccount';
 import { voiceGuide } from '../../services/VoiceGuideService';
 import { GamificationService } from '../../services/GamificationService';
 import { announceToScreenReader } from '../../utils/accessibility';
-import AudioPlayer from '../../components/audio/AudioPlayer';
 import RecordingStore from '../../services/RecordingStore';
 
 const SongPlayer = () => {
   const { songId } = useParams();
   const navigate = useNavigate();
   const { childName, childId } = useChildAccount();
-  const { markCompleted, toggleFavorite, isFavorited, progress, saveRecording } = useMusicProgress();
+  const { recordPlay, markCompleted, addTimeSpent, toggleFavorite, isFavorited, progress, saveRecording } = useMusicProgress();
 
   const [song, setSong] = useState(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -30,6 +29,9 @@ const SongPlayer = () => {
   const [recordingTime, setRecordingTime] = useState(0);
   const [hasRecorded, setHasRecorded] = useState(false);
   const [showVocabulary, setShowVocabulary] = useState(false);
+  const [recordingError, setRecordingError] = useState('');
+  const [playbackError, setPlaybackError] = useState('');
+  const [audioFailed, setAudioFailed] = useState(false);
 
   const audioRef = useRef(null);
   const recordingIntervalRef = useRef(null);
@@ -39,17 +41,50 @@ const SongPlayer = () => {
   const audioChunksRef = useRef([]);
   const recordingUrlRef = useRef(null);
   const recordingTimeRef = useRef(0);
+  const mountedRef = useRef(false);
+  const hasTrackedPlayRef = useRef(false);
+  const playbackStartedAtRef = useRef(null);
+  const lyricTimeoutsRef = useRef([]);
 
   const setPlaying = useCallback((value) => {
     isPlayingRef.current = value;
     setIsPlaying(value);
   }, []);
 
+  const trackPlaybackStart = useCallback(() => {
+    if (!hasTrackedPlayRef.current) {
+      recordPlay(songId);
+      hasTrackedPlayRef.current = true;
+    }
+    if (playbackStartedAtRef.current === null) {
+      playbackStartedAtRef.current = Date.now();
+    }
+  }, [recordPlay, songId]);
+
+  const trackPlaybackStop = useCallback(() => {
+    if (playbackStartedAtRef.current === null) return;
+    const elapsedSeconds = Math.round((Date.now() - playbackStartedAtRef.current) / 1000);
+    if (elapsedSeconds > 0) addTimeSpent(songId, elapsedSeconds);
+    playbackStartedAtRef.current = null;
+  }, [addTimeSpent, songId]);
+
+  const handleComplete = useCallback(() => {
+    markCompleted(songId);
+    announceToScreenReader(`Song completed! Great job singing ${song?.title}!`);
+  }, [songId, song?.title, markCompleted]);
+
   useEffect(() => {
+    hasTrackedPlayRef.current = false;
+  }, [songId]);
+
+  useEffect(() => {
+    mountedRef.current = true;
     const found = getSongById(songId);
     if (found) {
       setSong(found);
       setDuration(found.duration || 30);
+      setAudioFailed(false);
+      setPlaybackError('');
 
       // Voice guidance
       if (childName) {
@@ -62,37 +97,54 @@ const SongPlayer = () => {
     // Restore persisted recording from IndexedDB (child-scoped)
     let mounted = true;
     const loadRecording = async () => {
+      if (!childId) {
+        setHasRecorded(false);
+        return;
+      }
       try {
         const url = await RecordingStore.getUrl(childId, songId);
         if (mounted && url) {
+          if (recordingUrlRef.current) URL.revokeObjectURL(recordingUrlRef.current);
           recordingUrlRef.current = url;
           setHasRecorded(true);
-        } else if (mounted && progress.recordedSongs[songId]) {
-          setHasRecorded(true);
+        } else if (mounted) {
+          setHasRecorded(false);
+        } else if (url) {
+          URL.revokeObjectURL(url);
         }
       } catch (e) {
-        if (mounted && progress.recordedSongs[songId]) setHasRecorded(true);
+        if (mounted) {
+          setHasRecorded(false);
+          console.warn('Could not load the saved song recording:', e);
+        }
       }
     };
     loadRecording();
 
     return () => {
+      mountedRef.current = false;
       mounted = false;
       if (recordingIntervalRef.current) {
         clearInterval(recordingIntervalRef.current);
       }
+      lyricTimeoutsRef.current.forEach(clearTimeout);
+      lyricTimeoutsRef.current = [];
+      voiceGuide.cancel();
+      trackPlaybackStop();
+      if (mediaRecorderRef.current?.state === 'recording') mediaRecorderRef.current.stop();
+      mediaRecorderRef.current?.stream.getTracks().forEach(track => track.stop());
       if (recordingUrlRef.current) {
         URL.revokeObjectURL(recordingUrlRef.current);
         recordingUrlRef.current = null;
       }
     };
-  }, [songId, navigate, childName, childId, progress.recordedSongs]);
+  }, [songId, navigate, childName, childId, trackPlaybackStop]);
 
   // Keep lyric highlighting in sync with either real audio or the spoken fallback.
   useEffect(() => {
     if (!isPlaying || !song?.lyrics) return;
 
-    if (song.audioUrl) {
+    if (song.audioUrl && !audioFailed) {
       const audio = audioRef.current;
       if (!audio) return;
 
@@ -101,7 +153,7 @@ const SongPlayer = () => {
         setCurrentTime(seconds);
         const lyricIndex = song.lyrics.findIndex((line, i) => {
           const nextLine = song.lyrics[i + 1];
-          return seconds >= (line.timing * 4) && (!nextLine || seconds < (nextLine.timing * 4));
+          return seconds >= line.timing && (!nextLine || seconds < nextLine.timing);
         });
         if (lyricIndex !== activeLyricIndex) setActiveLyricIndex(lyricIndex);
       };
@@ -113,27 +165,29 @@ const SongPlayer = () => {
 
     const interval = setInterval(() => {
       const time = Date.now() - (startTimeRef.current || Date.now());
-      const seconds = time / 1000;
+      const seconds = time / 1000 * playbackSpeed;
       setCurrentTime(seconds);
 
       const lyricIndex = song.lyrics.findIndex((line, i) => {
         const nextLine = song.lyrics[i + 1];
-        return seconds >= (line.timing * 4) && (!nextLine || seconds < (nextLine.timing * 4));
+        return seconds >= line.timing && (!nextLine || seconds < nextLine.timing);
       });
 
       if (lyricIndex !== activeLyricIndex) {
         setActiveLyricIndex(lyricIndex);
       }
+      if (seconds >= duration) {
+        lyricTimeoutsRef.current.forEach(clearTimeout);
+        lyricTimeoutsRef.current = [];
+        voiceGuide.cancel();
+        trackPlaybackStop();
+        setPlaying(false);
+        handleComplete();
+      }
     }, 100);
 
     return () => clearInterval(interval);
-  }, [isPlaying, song, activeLyricIndex, setPlaying]);
-
-  const handleComplete = useCallback(() => {
-    markCompleted(songId);
-    GamificationService.completeLesson(childId, 100);
-    announceToScreenReader(`Song completed! Great job singing ${song?.title}!`);
-  }, [songId, childId, song?.title, markCompleted]);
+  }, [isPlaying, song, audioFailed, activeLyricIndex, playbackSpeed, duration, setPlaying, trackPlaybackStop, handleComplete]);
 
   useEffect(() => {
     if (!song?.audioUrl || !audioRef.current) return;
@@ -143,30 +197,46 @@ const SongPlayer = () => {
       if (Number.isFinite(audio.duration)) setDuration(audio.duration);
     };
     const onEnded = () => {
+      trackPlaybackStop();
       setPlaying(false);
       handleComplete();
+    };
+    const onError = () => {
+      trackPlaybackStop();
+      setAudioFailed(true);
+      setPlaybackError('The music track could not be loaded. Spoken lyrics are ready instead.');
+      setPlaying(false);
     };
 
     audio.addEventListener('loadedmetadata', onLoadedMetadata);
     audio.addEventListener('ended', onEnded);
+    audio.addEventListener('error', onError);
     return () => {
       audio.removeEventListener('loadedmetadata', onLoadedMetadata);
       audio.removeEventListener('ended', onEnded);
+      audio.removeEventListener('error', onError);
+      audio.pause();
     };
-  }, [song?.audioUrl, song?.duration, handleComplete, setPlaying]);
+  }, [song?.audioUrl, song?.duration, handleComplete, setPlaying, trackPlaybackStop]);
 
   const handlePlayPause = useCallback(() => {
-    if (song?.audioUrl && audioRef.current) {
+    if (song?.audioUrl && !audioFailed && audioRef.current) {
       const audio = audioRef.current;
       if (isPlaying) {
         audio.pause();
+        trackPlaybackStop();
         setPlaying(false);
       } else {
         audio.playbackRate = playbackSpeed;
         audio.volume = isMuted ? 0 : volume;
         audio.play()
-          .then(() => setPlaying(true))
+          .then(() => {
+            trackPlaybackStart();
+            setPlaying(true);
+          })
           .catch(() => {
+            setAudioFailed(true);
+            setPlaybackError('The music track could not be played. Spoken lyrics are ready instead.');
             setPlaying(false);
           });
       }
@@ -174,56 +244,80 @@ const SongPlayer = () => {
     }
 
     if (song) {
-      // Start the spoken fallback before scheduling lyric callbacks so the
-      // lyric loop observes a playing state instead of scheduling into the void.
-      setPlaying(true);
-      voiceGuide.speak(song.title.split('.')[0] || 'Song starting');
-      voiceGuide.queue(`Category: ${song.category.replace('-', ' ')}`, {});
-
-      if (song.lyrics) {
-        song.lyrics.forEach((line) => {
-          setTimeout(() => {
-            if (isPlayingRef.current) {
-              voiceGuide.speak(line.words, { rate: playbackSpeed * 0.9 });
-            }
-          }, line.timing * 4000 / playbackSpeed);
+      if (isPlaying) {
+        lyricTimeoutsRef.current.forEach(clearTimeout);
+        lyricTimeoutsRef.current = [];
+        voiceGuide.cancel();
+        trackPlaybackStop();
+        setPlaying(false);
+      } else {
+        startTimeRef.current = Date.now() - currentTime * 1000 / playbackSpeed;
+        trackPlaybackStart();
+        setPlaying(true);
+        voiceGuide.speak(song.title, { rate: playbackSpeed * 0.9 });
+        song.lyrics?.filter(line => line.timing >= currentTime).forEach(line => {
+          lyricTimeoutsRef.current.push(setTimeout(() => {
+            if (isPlayingRef.current) voiceGuide.speak(line.words, { rate: playbackSpeed * 0.9 });
+          }, Math.max(0, line.timing - currentTime) * 1000 / playbackSpeed));
         });
       }
     }
-
-    startTimeRef.current = Date.now();
-  }, [song, isPlaying, playbackSpeed, volume, isMuted, setPlaying]);
+  }, [song, audioFailed, isPlaying, playbackSpeed, volume, isMuted, currentTime, setPlaying, trackPlaybackStart, trackPlaybackStop]);
 
   const handleReplay = useCallback(() => {
-    if (song?.audioUrl && audioRef.current) {
+    if (song?.audioUrl && !audioFailed && audioRef.current) {
       const audio = audioRef.current;
       audio.pause();
       audio.currentTime = 0;
       audio.playbackRate = playbackSpeed;
-      audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+      trackPlaybackStop();
+      audio.play().then(() => {
+        trackPlaybackStart();
+        setPlaying(true);
+      }).catch(() => {
+        setAudioFailed(true);
+        setPlaybackError('The music track could not be played. Spoken lyrics are ready instead.');
+        setPlaying(false);
+      });
       setCurrentTime(0);
       setActiveLyricIndex(-1);
       return;
     }
 
+    lyricTimeoutsRef.current.forEach(clearTimeout);
+    lyricTimeoutsRef.current = [];
+    voiceGuide.cancel();
+    trackPlaybackStop();
     setPlaying(false);
     setCurrentTime(0);
     setActiveLyricIndex(-1);
-    setTimeout(() => {
-      handlePlayPause();
-    }, 100);
-  }, [handlePlayPause, song?.audioUrl, playbackSpeed, setPlaying]);
+    startTimeRef.current = Date.now();
+    trackPlaybackStart();
+    setPlaying(true);
+    if (song) {
+      voiceGuide.speak(song.title, { rate: playbackSpeed * 0.9 });
+      song.lyrics?.forEach(line => {
+        lyricTimeoutsRef.current.push(setTimeout(() => {
+          if (isPlayingRef.current) voiceGuide.speak(line.words, { rate: playbackSpeed * 0.9 });
+        }, line.timing * 1000 / playbackSpeed));
+      });
+    }
+  }, [song, audioFailed, playbackSpeed, setPlaying, trackPlaybackStart, trackPlaybackStop]);
 
   const handleStop = useCallback(() => {
-    if (song?.audioUrl && audioRef.current) {
+    if (song?.audioUrl && !audioFailed && audioRef.current) {
       const audio = audioRef.current;
       audio.pause();
       audio.currentTime = 0;
     }
+    lyricTimeoutsRef.current.forEach(clearTimeout);
+    lyricTimeoutsRef.current = [];
+    voiceGuide.cancel();
+    trackPlaybackStop();
     setPlaying(false);
     setCurrentTime(0);
     setActiveLyricIndex(-1);
-  }, [song?.audioUrl, setPlaying]);
+  }, [song?.audioUrl, audioFailed, setPlaying, trackPlaybackStop]);
 
   const handleVolumeChange = (e) => {
     const newVolume = Math.max(0, Math.min(0.7, parseFloat(e.target.value))); // Max 0.7 for child safety
@@ -245,33 +339,60 @@ const SongPlayer = () => {
   };
 
   const startRecording = async () => {
+    setRecordingError('');
+    if (!childId) {
+      setRecordingError('Choose a child profile before recording.');
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia || typeof window.MediaRecorder !== 'function') {
+      setRecordingError('Voice recording is not supported in this browser. Try a current browser on a secure connection.');
+      return;
+    }
+
+    let stream;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      mediaRecorderRef.current = new MediaRecorder(stream);
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!mountedRef.current) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      const supportedTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
+      const mimeType = supportedTypes.find(type => window.MediaRecorder.isTypeSupported?.(type));
+      mediaRecorderRef.current = new window.MediaRecorder(stream, mimeType ? { mimeType } : undefined);
       audioChunksRef.current = [];
 
       mediaRecorderRef.current.ondataavailable = (event) => {
         if (event.data?.size) audioChunksRef.current.push(event.data);
       };
       mediaRecorderRef.current.onstop = async () => {
-        const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-        if (recordingUrlRef.current) URL.revokeObjectURL(recordingUrlRef.current);
-        const url = URL.createObjectURL(blob);
-        recordingUrlRef.current = url;
-        setHasRecorded(true);
+        const recorder = mediaRecorderRef.current;
+        const blob = new Blob(audioChunksRef.current, { type: recorder?.mimeType || mimeType || 'audio/webm' });
+        stream.getTracks().forEach(track => track.stop());
+        if (!blob.size) {
+          if (mountedRef.current) setRecordingError('No audio was captured. Check the microphone and try again.');
+          return;
+        }
         try {
           const recordingId = await RecordingStore.save({ childId, songId, blob, mimeType: blob.type, duration: recordingTimeRef.current });
+          GamificationService.addXP(childId, 15, 'Recorded singing');
+          if (!mountedRef.current) return;
+          if (recordingUrlRef.current) URL.revokeObjectURL(recordingUrlRef.current);
+          recordingUrlRef.current = URL.createObjectURL(blob);
+          setHasRecorded(true);
           saveRecording(songId, recordingId);
         } catch (err) {
-          console.warn('Failed to persist recording', err);
-          saveRecording(songId, `recording_${songId}_${Date.now()}`);
+          console.error('Failed to save song recording:', err);
+          if (mountedRef.current) setRecordingError(`Your recording could not be saved: ${err.message}`);
+        } finally {
+          audioChunksRef.current = [];
+          mediaRecorderRef.current = null;
+          if (mountedRef.current) setShowRecording(false);
         }
-        GamificationService.addXP(childId, 15, 'Recorded singing');
-        voiceGuide.speak('Great recording! You can listen to it again anytime.');
+        if (mountedRef.current) voiceGuide.speak('Great recording! You can listen to it again anytime.');
       };
 
       mediaRecorderRef.current.start();
-      setShowRecording(false);
+      setShowRecording(true);
       setRecordingTime(0);
       recordingTimeRef.current = 0;
 
@@ -282,9 +403,9 @@ const SongPlayer = () => {
 
       voiceGuide.speak('Recording started! Sing beautifully!');
     } catch (error) {
-      console.error('Recording failed:', error);
+      stream?.getTracks().forEach(track => track.stop());
       setShowRecording(false);
-      voiceGuide.speak('Microphone access is needed to record. Please allow the microphone permission.');
+      setRecordingError(`Microphone access is needed to record. ${error.message}`);
     }
   };
 
@@ -293,6 +414,7 @@ const SongPlayer = () => {
       mediaRecorderRef.current.stop();
       mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
     }
+    setShowRecording(false);
     if (recordingIntervalRef.current) {
       clearInterval(recordingIntervalRef.current);
       recordingIntervalRef.current = null;
@@ -369,6 +491,12 @@ const SongPlayer = () => {
 
   {/* Main Content */}
       <div className={`p-4 ${isFullScreen ? 'pb-20' : ''}`}>
+    {playbackError && (
+      <p role="status" className="mb-4 rounded-xl bg-amber-100 p-3 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">
+        {playbackError}
+      </p>
+    )}
+
         {/* Karaoke Lyrics Display */}
         <div className={`bg-white dark:bg-gray-800 rounded-2xl shadow-soft p-6 mb-4 ${isFullScreen ? 'min-h-[60vh]' : ''}`}>
           <div className="text-center mb-4">
@@ -475,7 +603,7 @@ const SongPlayer = () => {
               <div className="flex-1 h-2 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
                 <motion.div
                   className="h-full bg-primary rounded-full"
-                  style={{ width: `${(currentTime / duration) * 100}%` }}
+                  style={{ width: `${duration ? (currentTime / duration) * 100 : 0}%` }}
                   transition={{ duration: 0.1 }}
                 />
               </div>
@@ -525,17 +653,6 @@ const SongPlayer = () => {
           </div>
         )}
 
-        {/* Audio Player */}
-        {song.audioUrl && (
-          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-soft p-4 mb-4">
-            <AudioPlayer
-              source={song.audioUrl}
-              title={song.title}
-              autoPlay={false}
-            />
-          </div>
-        )}
-
         {/* Recording Section */}
         <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-soft p-4 mb-4">
           <div className="flex items-center justify-between mb-3">
@@ -548,6 +665,12 @@ const SongPlayer = () => {
               </span>
             )}
           </div>
+
+          {recordingError && (
+            <p role="alert" className="mb-3 text-sm text-red-600 dark:text-red-400">
+              {recordingError}
+            </p>
+          )}
 
           {!showRecording ? (
             <button

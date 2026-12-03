@@ -2,7 +2,16 @@ import { postApi } from './ChildAccountService';
 import { DeveloperService } from './DeveloperService';
 
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+const CHUNK_BYTES = 1024 * 1024;
 const SUPPORTED_VIDEO_TYPES = new Set(['video/mp4', 'video/webm']);
+
+const toBase64 = (bytes) => {
+  let binary = '';
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  return btoa(binary);
+};
 
 const readResponse = async (response) => {
   let data;
@@ -57,24 +66,19 @@ export class LearningVideoService {
     });
 
     try {
-      const uploadResponse = await fetch(upload.uploadUrl, {
-        method: 'PUT',
-        headers: { 'Content-Type': file.type },
-        body: file,
-      });
-      if (!uploadResponse.ok) {
-        throw new Error('The video could not be uploaded. Check your connection and try again.');
+      const totalChunks = Math.ceil(file.size / CHUNK_BYTES);
+      if (upload.chunkBytes !== CHUNK_BYTES || upload.totalChunks !== totalChunks) {
+        throw new Error('The server returned an invalid upload configuration.');
       }
-    } catch (error) {
-      try {
-        await postVideoAction('cancel_upload', { storagePath: upload.storagePath });
-      } catch (cleanupError) {
-        console.error('Could not clean up an unfinished video upload:', cleanupError.message);
+      for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex += 1) {
+        const start = chunkIndex * CHUNK_BYTES;
+        const bytes = new Uint8Array(await file.slice(start, start + CHUNK_BYTES).arrayBuffer());
+        await postVideoAction('upload_chunk', {
+          id: upload.id,
+          chunkIndex,
+          chunkBase64: toBase64(bytes),
+        });
       }
-      throw error;
-    }
-
-    try {
       const result = await postVideoAction('save', {
         video: {
           id: upload.id,
@@ -83,17 +87,14 @@ export class LearningVideoService {
           category,
           captionsUrl,
           sourceType: 'upload',
-          storagePath: upload.storagePath,
         },
       });
       return result.video;
     } catch (error) {
-      if (error.status && error.status < 500) {
-        try {
-          await postVideoAction('cancel_upload', { storagePath: upload.storagePath });
-        } catch (cleanupError) {
-          console.error('Could not clean up an unfinished video upload:', cleanupError.message);
-        }
+      try {
+        await postVideoAction('cancel_upload', { id: upload.id });
+      } catch (cleanupError) {
+        console.error('Could not clean up an unfinished TiDB video upload:', cleanupError.message);
       }
       throw error;
     }

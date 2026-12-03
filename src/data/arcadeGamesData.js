@@ -212,7 +212,7 @@ export const ALPHABET_ARCADE_GAMES = [
       grid: ALPHABET.slice(0, 16).map((letter) => ({ id: letter, label: letter })),
       speak: 'Find the letters T, R, E and S!',
     }),
-];
+].map((entry) => ({ ...entry, subject: 'alphabet' }));
 
 export const SHAPES_ARCADE_GAMES = [
   game('shape-match', 'Shape Match', '🔄', 'Match the shapes!', 'easy',
@@ -260,7 +260,10 @@ export const SHAPES_ARCADE_GAMES = [
     '/games/shapes', 'choice', {
       rounds: colourChoiceRounds(COLOUR_SHADE_SAMPLES.slice(0, 12)),
     }),
-];
+].map((entry) => ({
+  ...entry,
+  subject: entry.id.includes('colour') ? 'colours' : 'shapes',
+}));
 
 export const MUSIC_ARCADE_GAMES = [
   game('tap-beat', 'Tap the Beat', '👏', 'Tap along to the rhythm!', 'easy',

@@ -3,9 +3,18 @@ import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { FaCheck, FaArrowRight, FaStar, FaFire, FaGift } from 'react-icons/fa';
 import { useChildAccount } from '../../context/useChildAccount';
-import DailyMissionService from '../../services/DailyMissionService';
+import DailyMissionService, { REWARD_STARS } from '../../services/DailyMissionService';
 
 const STEPS_LABEL = ['Review', 'Lesson', 'Game'];
+
+const formatMissionDate = (dateKey) => {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString('en', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  });
+};
 
 const MissionPage = () => {
   const { activeChild } = useChildAccount();
@@ -15,7 +24,7 @@ const MissionPage = () => {
   const { summary, completedIds } = activeChild?.childId
     ? {
       summary: DailyMissionService.getSummary(activeChild.childId),
-      completedIds: DailyMissionService.getMission(activeChild.childId).completed,
+      completedIds: DailyMissionService.getMission(activeChild.childId)?.completed || [],
     }
     : { summary: null, completedIds: [] };
 
@@ -24,7 +33,9 @@ const MissionPage = () => {
   const handleComplete = useCallback((stepId) => {
     if (!activeChild?.childId) return;
     const result = DailyMissionService.completeStep(activeChild.childId, stepId);
-    setMessage(result.success ? 'Great job! Step complete.' : 'Could not complete that step.');
+    setMessage(result.success
+      ? 'Great job! Step complete.'
+      : result.reason || 'Could not complete that step.');
     refresh();
   }, [activeChild?.childId, refresh]);
 
@@ -33,11 +44,13 @@ const MissionPage = () => {
     const result = DailyMissionService.claimReward(activeChild.childId);
     setMessage(result.success
       ? `You earned ${result.stars} stars! ${result.streak} day streak!`
-      : 'Finish all three activities first!');
+      : result.reason === 'Finish the mission first'
+        ? 'Finish all three activities first!'
+        : result.reason || 'Could not claim your reward.');
     refresh();
   }, [activeChild?.childId, refresh]);
 
-  if (!activeChild) {
+  if (!activeChild?.childId || !summary) {
     return (
       <div className="p-6 text-center">
         <p className="text-lg text-gray-600 dark:text-gray-300">
@@ -58,7 +71,7 @@ const MissionPage = () => {
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-sm font-semibold uppercase tracking-wide opacity-80">
-              {new Date(summary.date).toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' })}
+              {formatMissionDate(summary.date)}
             </p>
             <h1 className="text-3xl md:text-4xl font-baloo font-bold mt-1">
               Today's Mission
@@ -130,14 +143,19 @@ const MissionPage = () => {
                         Start <FaArrowRight />
                       </Link>
                     )}
-                    {!isReward && !done && (
+                    {step.id === 'review' && !done && (
                       <button
                         type="button"
-                        onClick={() => handleComplete(step.id)}
+                        onClick={() => handleComplete('review')}
                         className="rounded-full px-4 py-2 text-sm font-bold bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-white hover:opacity-90"
                       >
-                        I did it!
+                        Mark review complete
                       </button>
+                    )}
+                    {(step.id === 'lesson' || step.id === 'game') && !done && (
+                      <p className="basis-full text-sm text-gray-500 dark:text-gray-400">
+                        Finish this activity to mark it complete.
+                      </p>
                     )}
                     {isReward && (
                       <button
@@ -147,7 +165,7 @@ const MissionPage = () => {
                         className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold bg-yellow-400 text-yellow-900 disabled:opacity-50"
                       >
                         {summary.rewardClaimed ? <FaCheck /> : <FaGift />}
-                        {summary.rewardClaimed ? 'Claimed' : `Claim ${30} stars`}
+                        {summary.rewardClaimed ? 'Claimed' : `Claim ${REWARD_STARS} stars`}
                       </button>
                     )}
                   </div>

@@ -1,0 +1,83 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+  postApi: vi.fn(),
+  getSessionToken: vi.fn(() => 'developer-session'),
+}));
+
+vi.mock('./ChildAccountService', () => ({ postApi: mocks.postApi }));
+vi.mock('./DeveloperService', () => ({
+  DeveloperService: { getSessionToken: mocks.getSessionToken },
+}));
+
+const { LearningVideoService } = await import('./LearningVideoService');
+const uploadId = '123e4567-e89b-42d3-a456-426614174000';
+
+const videoFile = (size) => ({
+  size,
+  type: 'video/mp4',
+  slice: (start, end) => {
+    const length = Math.max(0, Math.min(end, size) - Math.min(start, size));
+    return { arrayBuffer: async () => new Uint8Array(length).fill(65).buffer };
+  },
+});
+
+describe('LearningVideoService uploads', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('sends bounded chunks before publishing a TiDB-backed video', async () => {
+    mocks.postApi.mockImplementation(async (_endpoint, body) => {
+      if (body.action === 'request_upload') {
+        return { success: true, id: uploadId, chunkBytes: 1024 * 1024, totalChunks: 2 };
+      }
+      if (body.action === 'save') return { success: true, video: { id: uploadId } };
+      return { success: true };
+    });
+
+    await LearningVideoService.uploadVideo({
+      file: videoFile(1024 * 1024 + 2),
+      title: 'First sounds',
+      description: '',
+      category: 'Alphabet',
+      captionsUrl: '',
+    });
+
+    const calls = mocks.postApi.mock.calls.map(([, body]) => body);
+    expect(calls.map(body => body.action)).toEqual([
+      'request_upload',
+      'upload_chunk',
+      'upload_chunk',
+      'save',
+    ]);
+    expect(calls[1].chunkIndex).toBe(0);
+    expect(calls[2]).toMatchObject({ chunkIndex: 1, chunkBase64: 'QUE=' });
+    expect(calls[3].video).toMatchObject({ id: uploadId, sourceType: 'upload' });
+    expect(calls.every(body => body.developerToken === 'developer-session')).toBe(true);
+  });
+
+  it('cancels the TiDB upload session if sending a chunk fails', async () => {
+    mocks.postApi.mockImplementation(async (_endpoint, body) => {
+      if (body.action === 'request_upload') {
+        return { success: true, id: uploadId, chunkBytes: 1024 * 1024, totalChunks: 1 };
+      }
+      if (body.action === 'upload_chunk') throw new Error('chunk failed');
+      return { success: true };
+    });
+
+    await expect(LearningVideoService.uploadVideo({
+      file: videoFile(2),
+      title: 'First sounds',
+      description: '',
+      category: 'Alphabet',
+      captionsUrl: '',
+    })).rejects.toThrow('chunk failed');
+
+    expect(mocks.postApi.mock.calls.map(([, body]) => body.action)).toEqual([
+      'request_upload',
+      'upload_chunk',
+      'cancel_upload',
+    ]);
+  });
+});

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { FaArrowLeft, FaSearch, FaStar, FaHeart, FaRegHeart, FaPlay, FaClock, FaFilter, FaMusic, FaGamepad } from 'react-icons/fa';
@@ -15,7 +15,6 @@ const MusicLibrary = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [showFavorites, setShowFavorites] = useState(false);
-  const [filteredSongs, setFilteredSongs] = useState(MUSIC_LIBRARY);
   const [dailySong, setDailySong] = useState(null);
 
   // Initialize voice guide on mount
@@ -25,45 +24,52 @@ const MusicLibrary = () => {
 
   // Set daily song challenge
   useEffect(() => {
-    const today = new Date().toISOString().split('T')[0];
-    const savedDailySong = localStorage.getItem(`daily_song_${today}`);
-    if (savedDailySong) {
-      setDailySong(JSON.parse(savedDailySong));
-    } else {
-      // Pick a random song as daily challenge
-      const randomSong = MUSIC_LIBRARY[Math.floor(Math.random() * MUSIC_LIBRARY.length)];
-      setDailySong(randomSong);
-      localStorage.setItem(`daily_song_${today}`, JSON.stringify(randomSong));
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    let selectedDailySong = null;
+    try {
+      const savedDailySong = localStorage.getItem(`daily_song_${today}`);
+      if (savedDailySong) {
+        const saved = JSON.parse(savedDailySong);
+        selectedDailySong = MUSIC_LIBRARY.find(song => song.id === saved?.id) || null;
+      }
+    } catch (error) {
+      console.warn('Could not restore the daily music challenge:', error);
     }
+    if (!selectedDailySong && MUSIC_LIBRARY.length) {
+      selectedDailySong = MUSIC_LIBRARY[Math.floor(Math.random() * MUSIC_LIBRARY.length)];
+      try {
+        localStorage.setItem(`daily_song_${today}`, JSON.stringify({ id: selectedDailySong.id }));
+      } catch (error) {
+        console.warn('Could not save the daily music challenge:', error);
+      }
+    }
+    setDailySong(selectedDailySong);
 
-    // Greet the child
     if (childName) {
-      setTimeout(() => {
+      const greetingTimer = setTimeout(() => {
         voiceGuide.speak(`Hello ${childName}! Ready for some musical learning today?`);
       }, 1000);
+      return () => clearTimeout(greetingTimer);
     }
+    return undefined;
   }, [childName]);
 
-  useEffect(() => {
-    let results = [...MUSIC_LIBRARY];
-
-    // Search filter
+  const filteredSongs = useMemo(() => {
+    let results = MUSIC_LIBRARY;
     if (searchQuery.trim()) {
       results = searchSongs(searchQuery);
     }
 
-    // Category filter
     if (selectedCategory !== 'all') {
       results = results.filter(song => song.category === selectedCategory);
     }
 
-    // Favorites filter
     if (showFavorites) {
       results = results.filter(song => progress.favorites.includes(song.id));
     }
 
-    // Sort: favorites first, daily song first, then by title
-    results.sort((a, b) => {
+    return [...results].sort((a, b) => {
       const aDaily = dailySong?.id === a.id ? -1 : 0;
       const bDaily = dailySong?.id === b.id ? -1 : 0;
       if (aDaily !== bDaily) return aDaily - bDaily;
@@ -74,8 +80,6 @@ const MusicLibrary = () => {
 
       return a.title.localeCompare(b.title);
     });
-
-    setFilteredSongs(results);
   }, [searchQuery, selectedCategory, showFavorites, progress.favorites, dailySong]);
 
   const handleSongClick = (song) => {
@@ -235,7 +239,6 @@ const MusicLibrary = () => {
       >
         {filteredSongs.map((song, index) => {
           const isFavorite = progress.favorites.includes(song.id);
-          progress.played.includes(song.id);
           const playCount = progress.timesPlayed[song.id] || 0;
           const isDaily = dailySong?.id === song.id;
 

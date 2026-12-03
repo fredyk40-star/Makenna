@@ -121,6 +121,8 @@ CREATE TABLE IF NOT EXISTS learning_videos (
   video_url TEXT NOT NULL,
   storage_path VARCHAR(512) NULL,
   captions_url TEXT NULL,
+  content_type VARCHAR(32) NULL,
+  file_size BIGINT UNSIGNED NULL,
   published TINYINT(1) NOT NULL DEFAULT 1,
   created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
@@ -129,8 +131,35 @@ CREATE TABLE IF NOT EXISTS learning_videos (
 ALTER TABLE learning_videos
   ADD COLUMN IF NOT EXISTS captions_url TEXT NULL;
 
+ALTER TABLE learning_videos
+  ADD COLUMN IF NOT EXISTS content_type VARCHAR(32) NULL;
+
+ALTER TABLE learning_videos
+  ADD COLUMN IF NOT EXISTS file_size BIGINT UNSIGNED NULL;
+
 CREATE INDEX IF NOT EXISTS idx_learning_videos_published_created
   ON learning_videos (published, created_at);
+
+CREATE TABLE IF NOT EXISTS learning_video_uploads (
+  id CHAR(36) NOT NULL PRIMARY KEY,
+  content_type VARCHAR(32) NOT NULL,
+  file_size BIGINT UNSIGNED NOT NULL,
+  total_chunks SMALLINT UNSIGNED NOT NULL,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  expires_at DATETIME(6) NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_learning_video_uploads_expires_at
+  ON learning_video_uploads (expires_at);
+
+CREATE TABLE IF NOT EXISTS learning_video_chunks (
+  video_id CHAR(36) NOT NULL,
+  chunk_index SMALLINT UNSIGNED NOT NULL,
+  chunk_data MEDIUMBLOB NOT NULL,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (video_id, chunk_index),
+  KEY idx_learning_video_chunks_created_at (created_at)
+);
 
 CREATE INDEX IF NOT EXISTS idx_developer_trash_deleted_at
   ON developer_trash (deleted_at DESC);

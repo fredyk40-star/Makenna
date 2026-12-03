@@ -60,12 +60,52 @@ const seedIndex = (seed, length) => {
   return hash % length;
 };
 
-const readStore = () => StorageService.get(MISSION_KEY, {});
-const writeStore = (store) => StorageService.set(MISSION_KEY, store);
+const readStore = () => {
+  const store = StorageService.get(MISSION_KEY, {});
+  return isRecord(store) ? store : {};
+};
+const writeStore = (store) => {
+  const saved = StorageService.set(MISSION_KEY, store);
+  if (saved && typeof window !== 'undefined') {
+    window.dispatchEvent(new window.Event('daily-mission-updated'));
+  }
+  return saved;
+};
+
+const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+const normaliseSubject = (subject) => {
+  const key = String(subject || '').trim().toLowerCase();
+  const subjects = {
+    alphabet: 'Alphabet',
+    number: 'Numbers',
+    numbers: 'Numbers',
+    maths: 'Maths',
+    math: 'Maths',
+    reading: 'Reading',
+    stories: 'Stories',
+    story: 'Stories',
+    shapes: 'Shapes',
+    science: 'Science',
+    colour: 'Colours',
+    colours: 'Colours',
+    color: 'Colours',
+    colors: 'Colours',
+  };
+  return subjects[key] || subject;
+};
+
+const makeMission = (childId, date) => ({
+  date,
+  steps: buildSteps(childId, date),
+  completed: [],
+  rewardClaimed: false,
+});
 
 const buildSteps = (childId, dateKey) => {
   const stats = LearningAnalytics.getStats(childId);
   const weak = Object.entries(stats.mastery || {})
+    .map(([subject, score]) => [normaliseSubject(subject), score])
     .filter(([subject]) => SUBJECT_PATHS[subject])
     .sort((a, b) => a[1] - b[1]);
   const focus = weak.length > 0 && weak[0][1] < 80 ? weak[0][0] : 'Alphabet';
@@ -82,9 +122,11 @@ const buildSteps = (childId, dateKey) => {
       icon: '🔁',
       minutes: 3,
       subject: focus,
-      path: focus === 'Numbers'
-        ? `/numbers/trace/${number}`
-        : `/alphabet/trace/${letter.toLowerCase()}`,
+      path: focus === 'Alphabet'
+        ? `/alphabet/trace/${letter.toLowerCase()}`
+        : focus === 'Numbers'
+          ? `/numbers/trace/${number}`
+          : (SUBJECT_PATHS[focus] || SUBJECT_PATHS.Alphabet),
       reason: reviewItem ? `${reviewItem} is due for a refresh` : 'Keep your skills sharp',
     },
     {
@@ -128,28 +170,18 @@ export class DailyMissionService {
     if (!childId) return null;
 
     const store = readStore();
-    if (!store[childId]) {
+    if (!isRecord(store[childId])) {
       store[childId] = {};
     }
     if (!store[childId][date]) {
-      store[childId][date] = {
-        date,
-        steps: buildSteps(childId, date),
-        completed: [],
-        rewardClaimed: false,
-      };
+      store[childId][date] = makeMission(childId, date);
       writeStore(store);
     }
 
     const mission = store[childId][date];
-    // Guard against older/corrupt saved missions.
-    if (!Array.isArray(mission.steps) || mission.steps.length === 0) {
-      store[childId][date] = {
-        date,
-        steps: buildSteps(childId, date),
-        completed: [],
-        rewardClaimed: false,
-      };
+    if (!isRecord(mission) || !Array.isArray(mission.steps) || mission.steps.length === 0
+      || !Array.isArray(mission.completed)) {
+      store[childId][date] = makeMission(childId, date);
       writeStore(store);
       return store[childId][date];
     }
@@ -166,10 +198,15 @@ export class DailyMissionService {
     if (stepId === 'reward') return { success: false, reason: 'Claim the reward separately' };
 
     const store = readStore();
-    const entry = store[childId][date];
+    const entry = store[childId]?.[date];
+    if (!entry || !Array.isArray(entry.completed)) {
+      return { success: false, reason: 'Mission progress is unavailable' };
+    }
     if (!entry.completed.includes(stepId)) {
       entry.completed = [...entry.completed, stepId];
-      writeStore(store);
+      if (!writeStore(store)) {
+        return { success: false, reason: 'Could not save mission progress' };
+      }
     }
 
     return { success: true, completed: entry.completed };
@@ -179,11 +216,12 @@ export class DailyMissionService {
   static recordActivity(childId, { subject, type = 'lesson', date = todayKey() } = {}) {
     const mission = this.getMission(childId, date);
     if (!mission || !subject) return { success: false, reason: 'No matching activity' };
+    const normalisedSubject = normaliseSubject(subject);
 
     const stepId = type === 'game' ? 'game'
       : (type === 'review' ? 'review' : 'lesson');
     const step = mission.steps.find(item => item.id === stepId);
-    if (!step || step.subject !== subject) return { success: false, reason: 'No matching step' };
+    if (!step || step.subject !== normalisedSubject) return { success: false, reason: 'No matching step' };
 
     return this.completeStep(childId, stepId, date);
   }
@@ -199,7 +237,9 @@ export class DailyMissionService {
       date: mission.date,
       completed,
       total: learningSteps.length,
-      percent: Math.round((completed / learningSteps.length) * 100),
+      percent: learningSteps.length > 0
+        ? Math.round((completed / learningSteps.length) * 100)
+        : 0,
       canClaim: completed === learningSteps.length && !mission.rewardClaimed,
       rewardClaimed: mission.rewardClaimed,
       steps: mission.steps,
@@ -213,7 +253,10 @@ export class DailyMissionService {
     if (!summary.canClaim) return { success: false, reason: 'Finish the mission first' };
 
     const store = readStore();
-    const mission = store[childId][date];
+    const mission = store[childId]?.[date];
+    if (!mission || !Array.isArray(mission.completed)) {
+      return { success: false, reason: 'Mission progress is unavailable' };
+    }
     const previousKey = previousDayKey(date);
     const previous = store[childId][previousKey];
 
@@ -221,7 +264,9 @@ export class DailyMissionService {
     mission.rewardClaimed = true;
     mission.streak = streak;
     mission.completed = [...new Set([...mission.completed, 'reward'])];
-    writeStore(store);
+    if (!writeStore(store)) {
+      return { success: false, reason: 'Could not save your reward' };
+    }
 
     const state = GamificationService.getState(childId);
     state.stars = (state.stars || 0) + REWARD_STARS;

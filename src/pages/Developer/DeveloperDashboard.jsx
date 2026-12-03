@@ -1380,7 +1380,7 @@ const DeveloperDashboard = () => {
                   className="block min-h-[44px] w-full rounded-lg border border-gray-600 bg-gray-700 p-2 text-sm text-gray-200 file:mr-3 file:rounded-md file:border-0 file:bg-purple-600 file:px-3 file:py-2 file:text-white"
                 />
                 <span className="block text-xs text-gray-400">
-                  Keep uploads short and compressed for mobile data. Files are stored in shared Supabase Storage so children can watch on their devices.
+                  Keep uploads short and compressed for mobile data. Files are saved in TiDB Cloud in small chunks.
                 </span>
               </label>
             )}

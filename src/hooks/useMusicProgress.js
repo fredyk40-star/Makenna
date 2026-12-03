@@ -1,49 +1,87 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useChildAccount } from '../context/useChildAccount';
 import { MUSIC_LIBRARY } from '../data/musicData';
 import { GamificationService } from '../services/GamificationService';
 
 const STORAGE_KEY = 'music_progress';
 
+const createEmptyProgress = () => ({
+  played: [],
+  completed: [],
+  favorites: [],
+  timesPlayed: {},
+  timeSpent: {},
+  lastPlayed: null,
+  totalTime: 0,
+  recentSongs: [],
+  recordedSongs: {},
+  streakDays: [],
+  totalXP: 0,
+  totalStars: 0,
+});
+
+const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const nonNegativeNumber = value => (Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0);
+
+const normalizeProgress = (value) => {
+  const saved = isRecord(value) ? value : {};
+  const defaults = createEmptyProgress();
+  return {
+    ...defaults,
+    ...saved,
+    played: Array.isArray(saved.played) ? saved.played.filter(id => typeof id === 'string') : [],
+    completed: Array.isArray(saved.completed) ? saved.completed.filter(id => typeof id === 'string') : [],
+    favorites: Array.isArray(saved.favorites) ? saved.favorites.filter(id => typeof id === 'string') : [],
+    recentSongs: Array.isArray(saved.recentSongs) ? saved.recentSongs.filter(id => typeof id === 'string').slice(0, 10) : [],
+    streakDays: Array.isArray(saved.streakDays) ? saved.streakDays.filter(day => typeof day === 'string') : [],
+    timesPlayed: isRecord(saved.timesPlayed) ? saved.timesPlayed : {},
+    timeSpent: isRecord(saved.timeSpent) ? saved.timeSpent : {},
+    recordedSongs: isRecord(saved.recordedSongs) ? saved.recordedSongs : {},
+    totalTime: nonNegativeNumber(saved.totalTime),
+    totalXP: nonNegativeNumber(saved.totalXP),
+    totalStars: nonNegativeNumber(saved.totalStars),
+  };
+};
+
 export const useMusicProgress = () => {
   const { childId } = useChildAccount();
-  const [progress, setProgress] = useState({
-    played: [],
-    completed: [],
-    favorites: [],
-    timesPlayed: {},
-    timeSpent: {},
-    lastPlayed: null,
-    totalTime: 0,
-    recentSongs: [],
-    recordedSongs: {},
-    streakDays: [],
-    totalXP: 0,
-    totalStars: 0
-  });
+  const normalizedChildId = childId ? String(childId).toLowerCase() : null;
+  const [progress, setProgress] = useState(createEmptyProgress);
+  const [loadedChildId, setLoadedChildId] = useState(null);
+  const completedSongsRef = useRef(new Set());
 
   useEffect(() => {
-    if (childId) {
-      const saved = localStorage.getItem(`${STORAGE_KEY}_${childId}`);
-      if (saved) {
-        try {
-          setProgress(JSON.parse(saved));
-        } catch (e) {
-          console.warn('Failed to parse music progress', e);
-        }
-      }
+    if (!normalizedChildId) {
+      completedSongsRef.current = new Set();
+      setProgress(createEmptyProgress());
+      setLoadedChildId(null);
+      return;
     }
-  }, [childId]);
+
+    let restoredProgress = createEmptyProgress();
+    try {
+      const saved = localStorage.getItem(`${STORAGE_KEY}_${normalizedChildId}`);
+      if (saved) restoredProgress = normalizeProgress(JSON.parse(saved));
+    } catch (error) {
+      console.warn('Failed to load music progress:', error);
+    }
+    completedSongsRef.current = new Set(restoredProgress.completed);
+    setProgress(restoredProgress);
+    setLoadedChildId(normalizedChildId);
+  }, [normalizedChildId]);
 
   useEffect(() => {
-    if (childId && progress) {
-      localStorage.setItem(`${STORAGE_KEY}_${childId}`, JSON.stringify(progress));
+    if (!normalizedChildId || loadedChildId !== normalizedChildId) return;
+    try {
+      localStorage.setItem(`${STORAGE_KEY}_${normalizedChildId}`, JSON.stringify(progress));
+    } catch (error) {
+      console.warn('Failed to save music progress:', error);
     }
-  }, [progress, childId]);
+  }, [progress, normalizedChildId, loadedChildId]);
 
   const recordPlay = useCallback((songId, duration = 0) => {
     const now = new Date();
-    const today = now.toISOString().split('T')[0];
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const xpEarned = 10;
     const starsEarned = 1;
 
@@ -66,7 +104,7 @@ export const useMusicProgress = () => {
         played,
         timesPlayed,
         lastPlayed: now.toISOString(),
-        totalTime: prev.totalTime + duration,
+        totalTime: prev.totalTime + nonNegativeNumber(duration),
         streakDays,
         totalXP: prev.totalXP + xpEarned,
         totalStars: prev.totalStars + starsEarned,
@@ -76,12 +114,12 @@ export const useMusicProgress = () => {
 
     if (childId) {
       GamificationService.addXP(childId, xpEarned, `Song played: ${songId}`);
-      GamificationService.recordCorrectAnswer(childId);
     }
   }, [childId]);
 
   const markCompleted = useCallback((songId) => {
-    if (progress.completed.includes(songId)) return;
+    if (completedSongsRef.current.has(songId)) return false;
+    completedSongsRef.current.add(songId);
     const now = new Date();
     const xpEarned = 20;
     const starsEarned = 2;
@@ -102,7 +140,8 @@ export const useMusicProgress = () => {
       GamificationService.addXP(childId, xpEarned, `Song completed: ${songId}`);
       GamificationService.addCoins(childId, 5);
     }
-  }, [childId, progress.completed]);
+    return true;
+  }, [childId]);
 
   const toggleFavorite = useCallback((songId) => {
     setProgress(prev => {
@@ -127,14 +166,25 @@ export const useMusicProgress = () => {
     }));
   }, []);
 
+  const clearRecording = useCallback((songId) => {
+    setProgress(prev => {
+      if (!prev.recordedSongs[songId]) return prev;
+      const recordedSongs = { ...prev.recordedSongs };
+      delete recordedSongs[songId];
+      return { ...prev, recordedSongs };
+    });
+  }, []);
+
   const addTimeSpent = useCallback((songId, seconds) => {
+    const safeSeconds = nonNegativeNumber(seconds);
+    if (!safeSeconds) return;
     setProgress(prev => ({
       ...prev,
       timeSpent: {
         ...prev.timeSpent,
-        [songId]: (prev.timeSpent[songId] || 0) + seconds
+        [songId]: nonNegativeNumber(prev.timeSpent[songId]) + safeSeconds
       },
-      totalTime: prev.totalTime + seconds
+      totalTime: prev.totalTime + safeSeconds
     }));
   }, []);
 
@@ -164,25 +214,14 @@ export const useMusicProgress = () => {
   const getCategoryProgress = useCallback((category) => {
     if (!progress) return 0;
     const categorySongs = MUSIC_LIBRARY.filter(s => s.category === category);
+    if (categorySongs.length === 0) return 0;
     const completedInCategory = categorySongs.filter(s => progress.completed.includes(s.id));
     return Math.round((completedInCategory.length / categorySongs.length) * 100);
   }, [progress]);
 
   const resetProgress = useCallback(() => {
-    setProgress({
-      played: [],
-      completed: [],
-      favorites: [],
-      timesPlayed: {},
-      timeSpent: {},
-      lastPlayed: null,
-      totalTime: 0,
-      recentSongs: [],
-      recordedSongs: {},
-      streakDays: [],
-      totalXP: 0,
-      totalStars: 0
-    });
+    completedSongsRef.current = new Set();
+    setProgress(createEmptyProgress());
   }, []);
 
   return {
@@ -191,6 +230,7 @@ export const useMusicProgress = () => {
     markCompleted,
     toggleFavorite,
     saveRecording,
+    clearRecording,
     addTimeSpent,
     isPlayed,
     isCompleted,

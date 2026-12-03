@@ -1,18 +1,17 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { FaArrowLeft, FaPlay, FaPause, FaRedo, FaStar, FaMicrophone } from 'react-icons/fa';
+import { FaArrowLeft, FaPlay, FaPause, FaRedo, FaStar } from 'react-icons/fa';
 import { getSongById } from '../../data/musicData';
 import { useMusicProgress } from '../../hooks/useMusicProgress';
 import { useChildAccount } from '../../context/useChildAccount';
 import { voiceGuide } from '../../services/VoiceGuideService';
-import { GamificationService } from '../../services/GamificationService';
 
 const KaraokePlayer = () => {
   const { songId } = useParams();
   const navigate = useNavigate();
-  const { childName, childId } = useChildAccount();
-  const { markCompleted, saveRecording } = useMusicProgress();
+  const { childName } = useChildAccount();
+  const { recordPlay, addTimeSpent, markCompleted, isCompleted } = useMusicProgress();
 
   const [song, setSong] = useState(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -20,18 +19,32 @@ const KaraokePlayer = () => {
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [activeLyricIndex, setActiveLyricIndex] = useState(-1);
-  const [showRecording, setShowRecording] = useState(false);
-  const [recordingTime, setRecordingTime] = useState(0);
-  const [completedSections, setCompletedSections] = useState([]);
+  const [hasReachedEnd, setHasReachedEnd] = useState(false);
 
-  const recordingIntervalRef = useRef(null);
   const startTimeRef = useRef(null);
+  const hasTrackedPlayRef = useRef(false);
+  const playbackStartedAtRef = useRef(null);
+
+  const trackPlaybackStart = useCallback(() => {
+    if (!hasTrackedPlayRef.current) {
+      recordPlay(songId);
+      hasTrackedPlayRef.current = true;
+    }
+    playbackStartedAtRef.current = Date.now();
+  }, [recordPlay, songId]);
+
+  const trackPlaybackStop = useCallback(() => {
+    if (playbackStartedAtRef.current === null) return;
+    const elapsedSeconds = Math.round((Date.now() - playbackStartedAtRef.current) / 1000);
+    if (elapsedSeconds > 0) addTimeSpent(songId, elapsedSeconds);
+    playbackStartedAtRef.current = null;
+  }, [addTimeSpent, songId]);
 
   useEffect(() => {
     const found = getSongById(songId);
     if (found) {
       setSong(found);
-      setDuration(found.duration || 30);
+      setDuration(found.duration || Math.max(30, (found.lyrics?.at(-1)?.timing || 0) + 4));
 
       if (childName) {
         voiceGuide.speak(`Hello ${childName}! Let's sing ${found.title} in karaoke mode!`);
@@ -41,87 +54,78 @@ const KaraokePlayer = () => {
     }
 
     return () => {
-      if (recordingIntervalRef.current) {
-        clearInterval(recordingIntervalRef.current);
-      }
+      trackPlaybackStop();
       voiceGuide.cancel();
     };
-  }, [songId, navigate, childName]);
+  }, [songId, navigate, childName, trackPlaybackStop]);
 
-  // Lyric highlighting logic
   useEffect(() => {
-    let interval;
-    if (isPlaying && song?.lyrics) {
-      interval = setInterval(() => {
-        const elapsed = (Date.now() - startTimeRef.current) / 1000;
-        setCurrentTime(elapsed);
+    if (!isPlaying || !song?.lyrics) return undefined;
+    const interval = setInterval(() => {
+      const elapsed = Math.min(duration, ((Date.now() - startTimeRef.current) / 1000) * playbackSpeed);
+      setCurrentTime(elapsed);
 
-        const lyricIndex = song.lyrics.findIndex((line, i) => {
-          const nextLine = song.lyrics[i + 1];
-          return elapsed >= line.timing * 4 / playbackSpeed &&
-                 (!nextLine || elapsed < nextLine.timing * 4 / playbackSpeed);
-        });
+      const lyricIndex = song.lyrics.findIndex((line, index) => {
+        const nextLine = song.lyrics[index + 1];
+        return elapsed >= line.timing && (!nextLine || elapsed < nextLine.timing);
+      });
 
+      if (lyricIndex !== activeLyricIndex) {
         setActiveLyricIndex(lyricIndex);
-      }, 100);
-    }
-    return () => interval && clearInterval(interval);
-  }, [isPlaying, song, playbackSpeed]);
+        if (lyricIndex >= 0) {
+          voiceGuide.speak(song.lyrics[lyricIndex].words, { rate: playbackSpeed * 0.8 });
+        }
+      }
+
+      if (elapsed >= duration) {
+        trackPlaybackStop();
+        setIsPlaying(false);
+        setHasReachedEnd(true);
+      }
+    }, 100);
+    return () => clearInterval(interval);
+  }, [activeLyricIndex, duration, isPlaying, playbackSpeed, song, trackPlaybackStop]);
 
   const handlePlayPause = useCallback(() => {
     if (isPlaying) {
       voiceGuide.cancel();
+      trackPlaybackStop();
+      setIsPlaying(false);
     } else {
-      if (song?.lyrics) {
-        song.lyrics.forEach((line, __i) => {
-          setTimeout(() => {
-            if (isPlaying) return;
-            voiceGuide.speak(line.words, { rate: playbackSpeed * 0.8 });
-          }, line.timing * 4000 / playbackSpeed);
-        });
-      }
+      const startAt = currentTime >= duration ? 0 : currentTime;
+      setCurrentTime(startAt);
+      setActiveLyricIndex(-1);
+      setHasReachedEnd(false);
+      startTimeRef.current = Date.now() - (startAt * 1000 / playbackSpeed);
+      trackPlaybackStart();
+      setIsPlaying(true);
     }
-    setIsPlaying(!isPlaying);
-    startTimeRef.current = Date.now();
-  }, [isPlaying, song, playbackSpeed]);
+  }, [currentTime, duration, isPlaying, playbackSpeed, trackPlaybackStart, trackPlaybackStop]);
 
   const handleReplay = useCallback(() => {
     voiceGuide.cancel();
-    setIsPlaying(false);
     setCurrentTime(0);
     setActiveLyricIndex(-1);
-    setCompletedSections([]);
-    setTimeout(() => {
-      handlePlayPause();
-    }, 100);
-  }, [handlePlayPause]);
-
-
+    setHasReachedEnd(false);
+    startTimeRef.current = Date.now();
+    trackPlaybackStop();
+    trackPlaybackStart();
+    setIsPlaying(true);
+  }, [trackPlaybackStart, trackPlaybackStop]);
 
   const handleSongComplete = () => {
+    if (!hasReachedEnd) return;
     markCompleted(songId);
-    GamificationService.completeLesson(childId, 100);
     voiceGuide.speak(`Amazing! You completed ${song?.title}!`);
   };
 
-  const startRecording = () => {
-    setShowRecording(true);
-    setRecordingTime(0);
-    recordingIntervalRef.current = setInterval(() => {
-      setRecordingTime(prev => prev + 1);
-    }, 1000);
-    voiceGuide.speak('Recording! Sing your heart out!');
-  };
-
-  const stopRecording = () => {
-    setShowRecording(false);
-    if (recordingIntervalRef.current) {
-      clearInterval(recordingIntervalRef.current);
+  const handleSpeedChange = (speed) => {
+    if (isPlaying) {
+      trackPlaybackStop();
+      trackPlaybackStart();
+      startTimeRef.current = Date.now() - currentTime * 1000 / speed;
     }
-    const recordingId = `recording_${songId}_${Date.now()}`;
-    saveRecording(songId, recordingId);
-    GamificationService.addXP(childId, 15, 'Karaoke recording');
-    voiceGuide.speak('Perfect performance!');
+    setPlaybackSpeed(speed);
   };
 
   const speedOptions = [0.7, 1, 1.3];
@@ -162,7 +166,7 @@ const KaraokePlayer = () => {
           <div className="h-2 bg-white/30 rounded-full overflow-hidden">
             <motion.div
               className="h-full bg-yellow-400"
-              style={{ width: `${(currentTime / duration) * 100}%` }}
+              style={{ width: `${duration ? (currentTime / duration) * 100 : 0}%` }}
               transition={{ duration: 0.1 }}
             />
           </div>
@@ -268,7 +272,7 @@ const KaraokePlayer = () => {
             {speedOptions.map(speed => (
               <button
                 key={speed}
-                onClick={() => setPlaybackSpeed(speed)}
+                onClick={() => handleSpeedChange(speed)}
                 className={`px-4 py-2 rounded-lg font-medium ${
                   playbackSpeed === speed
                     ? 'bg-yellow-400 text-purple-800'
@@ -280,30 +284,15 @@ const KaraokePlayer = () => {
             ))}
           </div>
 
-          {/* Recording */}
-          <div className="flex items-center gap-4">
-            {!showRecording ? (
-              <button
-                onClick={startRecording}
-                className="px-6 py-3 bg-red-500 text-white rounded-xl font-bold shadow-lg flex items-center gap-2"
-              >
-                <FaMicrophone /> Record Song
-              </button>
-            ) : (
-              <div className="flex items-center gap-3">
-                <span className="text-2xl font-bold text-red-400">{recordingTime}s</span>
-                <button
-                  onClick={stopRecording}
-                  className="px-6 py-3 bg-red-600 text-white rounded-xl font-bold shadow-lg"
-                >
-                  Stop
-                </button>
-              </div>
-            )}
-          </div>
+          <Link
+            to={`/music/record/${songId}`}
+            className="px-6 py-3 bg-red-500 text-white rounded-xl font-bold shadow-lg"
+          >
+            Record My Voice
+          </Link>
 
           {/* Complete Button */}
-          {completedSections.length === song.lyrics?.length && (
+          {hasReachedEnd && !isCompleted(songId) && (
             <button
               onClick={handleSongComplete}
               className="px-6 py-3 bg-green-500 text-white rounded-xl font-bold shadow-lg flex items-center gap-2"

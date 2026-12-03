@@ -1,30 +1,50 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { FaArrowLeft, FaSearch, FaHeart, FaRegHeart, FaPlay, FaClock, FaFilter, FaGamepad } from 'react-icons/fa';
 import { MUSIC_GAMES, GAME_CATEGORIES } from '../../data/musicData';
 import gameProgressService from '../../services/GameProgressService';
+import { useChildAccount } from '../../context/useChildAccount';
 import { staggerContainer } from '../../utils/constants';
 
 const MusicGames = () => {
+  const { childId } = useChildAccount();
+  const favoritesStorageKey = `music_game_favorites_${childId ? String(childId).toLowerCase() : 'guest'}`;
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedDifficulty, setSelectedDifficulty] = useState('all');
   const [showFavorites, setShowFavorites] = useState(false);
   const [favorites, setFavorites] = useState([]);
+  const [loadedFavoritesKey, setLoadedFavoritesKey] = useState(null);
   const [filteredGames, setFilteredGames] = useState(MUSIC_GAMES);
+  const activeFavorites = useMemo(
+    () => loadedFavoritesKey === favoritesStorageKey ? favorites : [],
+    [favorites, favoritesStorageKey, loadedFavoritesKey]
+  );
 
   useEffect(() => {
-    // Load favorites
+    let loadedFavorites = [];
     try {
-      const saved = localStorage.getItem('music_game_favorites');
-      if (saved) {
-        setFavorites(JSON.parse(saved));
+      const saved = localStorage.getItem(favoritesStorageKey);
+      const parsed = saved ? JSON.parse(saved) : [];
+      if (Array.isArray(parsed)) {
+        loadedFavorites = parsed.filter(id => MUSIC_GAMES.some(game => game.id === id));
       }
     } catch (error) {
-      console.warn('Failed to load favorites:', error);
+      console.warn('Could not load music game favorites:', error);
     }
-  }, []);
+    setFavorites(loadedFavorites);
+    setLoadedFavoritesKey(favoritesStorageKey);
+  }, [favoritesStorageKey]);
+
+  useEffect(() => {
+    if (loadedFavoritesKey !== favoritesStorageKey) return;
+    try {
+      localStorage.setItem(favoritesStorageKey, JSON.stringify(favorites));
+    } catch (error) {
+      console.warn('Could not save music game favorites:', error);
+    }
+  }, [favorites, favoritesStorageKey, loadedFavoritesKey]);
 
   useEffect(() => {
     let results = [...MUSIC_GAMES];
@@ -50,27 +70,26 @@ const MusicGames = () => {
 
     // Favorites filter
     if (showFavorites) {
-      results = results.filter(game => favorites.includes(game.id));
+      results = results.filter(game => activeFavorites.includes(game.id));
     }
 
     // Sort: favorites first, then by title
     results.sort((a, b) => {
-      const aFav = favorites.includes(a.id) ? -1 : 1;
-      const bFav = favorites.includes(b.id) ? -1 : 1;
+      const aFav = activeFavorites.includes(a.id) ? -1 : 1;
+      const bFav = activeFavorites.includes(b.id) ? -1 : 1;
       if (aFav !== bFav) return aFav - bFav;
       return a.title.localeCompare(b.title);
     });
 
     setFilteredGames(results);
-  }, [searchQuery, selectedCategory, selectedDifficulty, showFavorites, favorites]);
+  }, [searchQuery, selectedCategory, selectedDifficulty, showFavorites, activeFavorites]);
 
   const toggleFavorite = (gameId) => {
-    const newFavorites = favorites.includes(gameId)
-      ? favorites.filter(id => id !== gameId)
-      : [...favorites, gameId];
+    const newFavorites = activeFavorites.includes(gameId)
+      ? activeFavorites.filter(id => id !== gameId)
+      : [...activeFavorites, gameId];
 
     setFavorites(newFavorites);
-    localStorage.setItem('music_game_favorites', JSON.stringify(newFavorites));
   };
 
   const getGameProgress = (gameId) => {

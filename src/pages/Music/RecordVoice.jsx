@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 
-import { FaArrowLeft, FaPlay, FaStop, FaMicrophone, FaTrash } from 'react-icons/fa';
+import { FaArrowLeft, FaPlay, FaPause, FaStop, FaMicrophone, FaTrash } from 'react-icons/fa';
 import { getSongById } from '../../data/musicData';
 import { useMusicProgress } from '../../hooks/useMusicProgress';
 import { voiceGuide } from '../../services/VoiceGuideService';
@@ -10,83 +10,140 @@ import RecordingStore from '../../services/RecordingStore';
 
 const RecordVoice = () => {
   const { songId } = useParams();
+  const navigate = useNavigate();
   const { childId } = useChildAccount();
-  const { progress, saveRecording } = useMusicProgress();
+  const { saveRecording, clearRecording } = useMusicProgress();
 
   const [song, setSong] = useState(null);
   const [isRecording, setIsRecording] = useState(false);
-  const [, setIsPlaying] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
   const [hasRecording, setHasRecording] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
   const recordingRef = useRef(null);
+  const audioRef = useRef(null);
   const recordingIntervalRef = useRef(null);
   const mediaRecorderRef = useRef(null);
   const audioChunksRef = useRef([]);
   const recordingTimeRef = useRef(0);
+  const mountedRef = useRef(false);
 
   useEffect(() => {
     const found = getSongById(songId);
-    if (found) setSong(found);
+    if (!found) {
+      navigate('/music', { replace: true });
+      return undefined;
+    }
+    setSong(found);
 
-    let mounted = true;
+    let active = true;
+    mountedRef.current = true;
     const loadRecording = async () => {
       try {
         const url = await RecordingStore.getUrl(childId, songId);
-        if (mounted && url) {
+        if (active && url) {
           recordingRef.current = url;
           setHasRecording(true);
-        } else if (mounted && progress.recordedSongs?.[songId]) {
-          setHasRecording(true);
+        } else if (url) {
+          URL.revokeObjectURL(url);
+        } else if (active) {
+          setHasRecording(false);
+          clearRecording(songId);
         }
-      } catch {
-        if (mounted && progress.recordedSongs?.[songId]) {
-          // eslint-disable-next-line no-undef -- declared via useState above
-          setHasRecording(true);
-        }
+      } catch (error) {
+        if (active) setErrorMessage(`Your saved recording could not be loaded: ${error.message}`);
       }
     };
     loadRecording();
 
     return () => {
-      mounted = false;
+      active = false;
+      mountedRef.current = false;
       if (recordingIntervalRef.current) clearInterval(recordingIntervalRef.current);
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current.src = '';
+        audioRef.current = null;
+      }
+      if (mediaRecorderRef.current?.state === 'recording') mediaRecorderRef.current.stop();
+      mediaRecorderRef.current?.stream.getTracks().forEach(track => track.stop());
       if (recordingRef.current) {
         URL.revokeObjectURL(recordingRef.current);
         recordingRef.current = null;
       }
+      voiceGuide.cancel();
     };
-  }, [songId, childId, progress.recordedSongs]);
+  }, [songId, childId, navigate, clearRecording]);
 
   const startRecording = async () => {
+    setErrorMessage('');
+    if (!childId) {
+      setErrorMessage('Choose a child profile before saving a voice recording.');
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia || typeof window.MediaRecorder !== 'function') {
+      setErrorMessage('Voice recording is not supported in this browser. Try a current browser on a secure connection.');
+      return;
+    }
+
+    let stream;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      mediaRecorderRef.current = new MediaRecorder(stream);
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!mountedRef.current) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      const supportedTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
+      const mimeType = supportedTypes.find(type => window.MediaRecorder.isTypeSupported?.(type));
+      const recorder = new window.MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      mediaRecorderRef.current = recorder;
       audioChunksRef.current = [];
 
-      mediaRecorderRef.current.ondataavailable = (event) => {
-        audioChunksRef.current.push(event.data);
+      recorder.ondataavailable = (event) => {
+        if (event.data?.size) audioChunksRef.current.push(event.data);
       };
-
-      mediaRecorderRef.current.onstop = async () => {
-        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-        if (recordingRef.current) URL.revokeObjectURL(recordingRef.current);
-        const audioUrl = URL.createObjectURL(audioBlob);
-        recordingRef.current = audioUrl;
-        setHasRecording(true);
+      recorder.onerror = () => {
+        if (mountedRef.current) setErrorMessage('The microphone stopped unexpectedly. Please try recording again.');
+      };
+      recorder.onstop = async () => {
+        const audioBlob = new Blob(audioChunksRef.current, { type: recorder.mimeType || mimeType || 'audio/webm' });
+        stream.getTracks().forEach(track => track.stop());
+        if (!audioBlob.size) {
+          if (mountedRef.current) {
+            setIsSaving(false);
+            setErrorMessage('No audio was captured. Check the microphone and try again.');
+          }
+          return;
+        }
         try {
           const recordingId = await RecordingStore.save({ childId, songId, blob: audioBlob, mimeType: audioBlob.type, duration: recordingTimeRef.current });
-          saveRecording(songId, recordingId);
-        } catch (err) {
-          console.warn('Failed to persist recording', err);
-          saveRecording(songId, `recording_${songId}_${Date.now()}`);
+          if (mountedRef.current) {
+            if (recordingRef.current) URL.revokeObjectURL(recordingRef.current);
+            recordingRef.current = URL.createObjectURL(audioBlob);
+            setHasRecording(true);
+            setIsSaving(false);
+            saveRecording(songId, recordingId);
+            voiceGuide.speak('Your recording is saved. You can listen to it anytime!');
+          }
+        } catch (saveError) {
+          if (mountedRef.current) {
+            setIsSaving(false);
+            setErrorMessage(`Your recording could not be saved: ${saveError.message}`);
+          }
+        } finally {
+          audioChunksRef.current = [];
+          mediaRecorderRef.current = null;
         }
       };
 
-      mediaRecorderRef.current.start();
+      recorder.start();
       setIsRecording(true);
       setRecordingTime(0);
       recordingTimeRef.current = 0;
+      audioRef.current?.pause();
+      setIsPlaying(false);
 
       recordingIntervalRef.current = setInterval(() => {
         recordingTimeRef.current += 1;
@@ -95,43 +152,62 @@ const RecordVoice = () => {
 
       voiceGuide.speak('Recording started! Sing beautifully!');
     } catch (error) {
-      console.error('Recording failed:', error);
-      alert('Microphone access needed for recording. Please allow microphone permission.');
+      stream?.getTracks().forEach(track => track.stop());
+      setIsRecording(false);
+      setErrorMessage(`Microphone access is needed to record. ${error.message}`);
     }
   };
 
   const stopRecording = () => {
-    if (mediaRecorderRef.current) {
+    if (mediaRecorderRef.current?.state === 'recording') {
       mediaRecorderRef.current.stop();
       mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
+      setIsSaving(true);
     }
     setIsRecording(false);
     if (recordingIntervalRef.current) {
       clearInterval(recordingIntervalRef.current);
+      recordingIntervalRef.current = null;
     }
   };
 
   const playRecording = () => {
     if (recordingRef.current) {
       const audio = new Audio(recordingRef.current);
-      audio.play();
-      setIsPlaying(true);
+      audioRef.current?.pause();
+      audioRef.current = audio;
       audio.onended = () => setIsPlaying(false);
+      audio.onerror = () => {
+        setIsPlaying(false);
+        setErrorMessage('The saved recording could not be played on this device.');
+      };
+      audio.play()
+        .then(() => setIsPlaying(true))
+        .catch(playError => {
+          setIsPlaying(false);
+          setErrorMessage(`Playback could not start: ${playError.message}`);
+        });
     }
   };
 
+  const stopPlayback = () => {
+    audioRef.current?.pause();
+    setIsPlaying(false);
+  };
+
   const deleteRecording = async () => {
-    if (recordingRef.current) {
-      URL.revokeObjectURL(recordingRef.current);
-      recordingRef.current = null;
-    }
     try {
       await RecordingStore.delete(childId, songId);
-    } catch (err) {
-      console.warn('Failed to delete recording', err);
+      stopPlayback();
+      if (recordingRef.current) URL.revokeObjectURL(recordingRef.current);
+      recordingRef.current = null;
+      setHasRecording(false);
+      clearRecording(songId);
+      setErrorMessage('');
+      voiceGuide.speak('Recording deleted');
+    } catch (deleteError) {
+      setErrorMessage(`The recording could not be deleted: ${deleteError.message}`);
     }
-    setHasRecording(false);
-    voiceGuide.speak('Recording deleted');
   };
 
   if (!song) {
@@ -204,36 +280,37 @@ const RecordVoice = () => {
           </div>
 
           {/* Controls */}
-          <div className="flex justify-center gap-4">
-            {!hasRecording || isRecording ? (
-              <button
-                onClick={isRecording ? stopRecording : startRecording}
-                className={`px-8 py-4 rounded-xl font-bold text-white flex items-center gap-3 ${
-                  isRecording
-                    ? 'bg-red-600 hover:bg-red-700'
-                    : 'bg-purple-600 hover:bg-purple-700'
-                }`}
-              >
-                {isRecording ? <FaStop /> : <FaMicrophone />}
-                {isRecording ? 'Stop Recording' : 'Record Song'}
-              </button>
-            ) : (
+          <div className="flex flex-wrap justify-center gap-3">
+            <button
+              onClick={isRecording ? stopRecording : startRecording}
+              disabled={isSaving}
+              className={`min-h-[48px] px-6 py-3 rounded-xl font-bold text-white flex items-center gap-3 disabled:opacity-60 ${
+                isRecording ? 'bg-red-600 hover:bg-red-700' : 'bg-purple-600 hover:bg-purple-700'
+              }`}
+            >
+              {isRecording ? <FaStop /> : <FaMicrophone />}
+              {isRecording ? 'Stop Recording' : hasRecording ? 'Record Again' : 'Record Song'}
+            </button>
+            {hasRecording && (
               <>
                 <button
-                  onClick={playRecording}
-                  className="px-6 py-3 rounded-xl font-bold bg-green-600 text-white hover:bg-green-700 flex items-center gap-2"
+                  onClick={isPlaying ? stopPlayback : playRecording}
+                  className="min-h-[48px] px-6 py-3 rounded-xl font-bold bg-green-600 text-white hover:bg-green-700 flex items-center gap-2"
                 >
-                  <FaPlay /> Play
+                  {isPlaying ? <FaPause /> : <FaPlay />}
+                  {isPlaying ? 'Pause' : 'Play'}
                 </button>
                 <button
                   onClick={deleteRecording}
-                  className="px-6 py-3 rounded-xl font-bold bg-red-600 text-white hover:bg-red-700 flex items-center gap-2"
+                  className="min-h-[48px] px-6 py-3 rounded-xl font-bold bg-red-600 text-white hover:bg-red-700 flex items-center gap-2"
                 >
                   <FaTrash /> Delete
                 </button>
               </>
             )}
           </div>
+          {isSaving && <p className="mt-4 text-sm text-gray-600 dark:text-gray-300" role="status">Saving your recording…</p>}
+          {errorMessage && <p className="mt-4 text-sm text-red-700 dark:text-red-200" role="alert">{errorMessage}</p>}
 
           {/* Instructions */}
           {!hasRecording && !isRecording && (

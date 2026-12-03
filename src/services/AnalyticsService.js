@@ -3,6 +3,7 @@
  * Stores events locally with schema designed for future remote backend migration
  */
 import { StorageService } from './StorageService';
+import DailyMissionService from './DailyMissionService';
 
 const ANALYTICS_KEY = 'makenna_analytics_events';
 const ANALYTICS_CONFIG_KEY = 'makenna_analytics_config';
@@ -49,12 +50,13 @@ export class AnalyticsService {
 
       const stored = this.getEvents();
       const events = Array.isArray(stored) ? [...stored] : [];
+      const childId = StorageService.get('makenna_active_child_id');
       const event = {
         id: `evt_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
         type: eventType,
         timestamp: new Date().toISOString(),
         sessionId: config.sessionId,
-        childId: StorageService.get('makenna_active_child_id'),
+        childId,
         data,
       };
 
@@ -65,7 +67,14 @@ export class AnalyticsService {
         events.splice(0, events.length - this.MAX_EVENTS);
       }
 
-      StorageService.set(ANALYTICS_KEY, events);
+      const saved = StorageService.set(ANALYTICS_KEY, events);
+      if (saved && childId && data.subject
+        && (eventType === 'lesson_complete' || eventType === 'game_complete')) {
+        DailyMissionService.recordActivity(childId, {
+          subject: data.subject,
+          type: eventType === 'game_complete' ? 'game' : 'lesson',
+        });
+      }
       return event;
     } catch (error) {
       console.warn('Analytics tracking error:', error);

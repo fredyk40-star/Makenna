@@ -44,7 +44,7 @@ const APP_KEY_PATTERNS = [
   /^adaptive_learning_data$/,
   /^word_builder_data$/,
   /^story_engine_data$/,
-  /^bible_(completed|verses)$/,
+  /^bible_(completed|verses|progress|quizzes)(_|$)/,
   /^science_(completed|facts)$/,
   /^parent_(time_limit|locked_days)$/,
   /^daily_song_\d{4}-\d{2}-\d{2}$/,
