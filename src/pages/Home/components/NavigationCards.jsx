@@ -76,6 +76,7 @@ const NavigationCards = memo(() => {
     { id: 15, title: 'Revision', emoji: '🔁', color: CARD_COLORS[7], path: ROUTES.REVISION },
     { id: 16, title: 'Camera Hunt', emoji: '📷', color: CARD_COLORS[2], path: ROUTES.CAMERA_HUNT },
     { id: 17, title: 'Languages', emoji: '🗣️', color: CARD_COLORS[1], path: ROUTES.GHANA_LANGUAGES },
+    { id: 18, title: 'Watch & Learn', emoji: '🎬', color: CARD_COLORS[0], path: ROUTES.VIDEOS },
   ];
 
   return (

@@ -162,12 +162,12 @@ const RegisterPage = () => {
           </div>
 
           <div className="mb-6">
-            <div className="mb-2 flex items-center justify-between text-xs font-semibold text-gray-500 dark:text-gray-400">
+            <div className="mb-2 flex items-center justify-between text-xs sm:text-sm font-semibold text-gray-500 dark:text-gray-400">
               <span>Step {step} of 3</span>
               <span>{['Learner', 'Recovery', 'Secret code'][step - 1]}</span>
             </div>
             <div
-              className="h-2 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700"
+              className="h-3 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700"
               role="progressbar"
               aria-label="Account setup progress"
               aria-valuemin={1}
@@ -193,7 +193,7 @@ const RegisterPage = () => {
             <motion.div
               initial={{ opacity: 0, x: -10 }}
               animate={{ opacity: 1, x: 0 }}
-              className="bg-red-50 dark:bg-red-900/50 border border-red-200 dark:border-red-800 rounded-xl p-3 mb-6"
+              className="bg-red-50 dark:bg-red-900/50 border border-red-200 dark:border-red-800 rounded-xl p-3 sm:p-4 mb-6"
               role="alert"
             >
               <p className="text-red-600 dark:text-red-400 text-sm text-center">
@@ -237,7 +237,7 @@ const RegisterPage = () => {
                   setValidationErrors(prev => ({ ...prev, name: '' }));
                 }}
                 placeholder="Enter your name"
-                className={`w-full px-4 py-3 border-2 rounded-xl bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none transition-all focus:shadow-[0_0_20px_rgba(20,184,166,0.25)] ${
+                className={`w-full px-3 py-3 sm:px-4 border-2 rounded-xl bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none transition-all focus:shadow-[0_0_20px_rgba(20,184,166,0.25)] ${
                   validationErrors.name ? 'border-red-400' : 'border-gray-200 dark:border-gray-600'
                 }`}
                 autoComplete="name"
@@ -274,7 +274,7 @@ const RegisterPage = () => {
                   setValidationErrors(prev => ({ ...prev, parentEmail: '' }));
                 }}
                 placeholder="grownup@example.com"
-                className={`w-full px-4 py-3 border-2 rounded-xl bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none transition-all focus:shadow-[0_0_20px_rgba(20,184,166,0.25)] ${
+                className={`w-full px-3 py-3 sm:px-4 border-2 rounded-xl bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none transition-all focus:shadow-[0_0_20px_rgba(20,184,166,0.25)] ${
                   validationErrors.parentEmail ? 'border-red-400' : 'border-gray-200 dark:border-gray-600'
                 }`}
                 autoComplete="email"
@@ -320,7 +320,7 @@ const RegisterPage = () => {
                   }
                 }}
                 placeholder={usePassword ? 'At least 8 characters' : '4 or 8 digit PIN'}
-                className={`w-full px-4 py-3 border-2 rounded-xl bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none transition-all focus:shadow-[0_0_20px_rgba(20,184,166,0.25)] ${
+                className={`w-full px-3 py-3 sm:px-4 border-2 rounded-xl bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none transition-all focus:shadow-[0_0_20px_rgba(20,184,166,0.25)] ${
                   validationErrors.pin ? 'border-red-400' : 'border-gray-200 dark:border-gray-600'
                 }`}
                 autoComplete="new-password"
@@ -376,7 +376,7 @@ const RegisterPage = () => {
                   }
                 }}
                 placeholder={usePassword ? 'Re-enter your password' : 'Re-enter your PIN'}
-                className={`w-full px-4 py-3 border-2 rounded-xl bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none transition-all focus:shadow-[0_0_20px_rgba(20,184,166,0.25)] ${
+                className={`w-full px-3 py-3 sm:px-4 border-2 rounded-xl bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none transition-all focus:shadow-[0_0_20px_rgba(20,184,166,0.25)] ${
                   validationErrors.confirmPin ? 'border-red-400' : 'border-gray-200 dark:border-gray-600'
                 }`}
                 autoComplete="new-password"
@@ -395,13 +395,13 @@ const RegisterPage = () => {
             </>
             )}
 
-            <div className={step > 1 ? 'flex gap-3' : ''}>
+            <div className={step > 1 ? 'flex flex-col gap-2 sm:flex-row sm:gap-3' : ''}>
               {step > 1 && (
                 <button
                   type="button"
                   onClick={handleBack}
                   disabled={isSubmitting}
-                  className="rounded-xl border-2 border-gray-200 px-5 py-3 font-semibold text-gray-600 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+                  className="min-h-[44px] w-full rounded-xl border-2 border-gray-200 px-5 py-3 font-semibold text-gray-600 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700 sm:w-auto"
                 >
                   Back
                 </button>
@@ -411,7 +411,7 @@ const RegisterPage = () => {
                 disabled={isSubmitting}
                 whileHover={{ scale: 1.015 }}
                 whileTap={{ scale: 0.98 }}
-                className="w-full py-3 bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-700 hover:to-teal-700 text-white font-bold rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-4 focus:ring-teal-300 shadow-lg shadow-teal-200 dark:shadow-teal-900"
+                className="min-h-[44px] w-full py-3 bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-700 hover:to-teal-700 text-white font-bold rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-4 focus:ring-teal-300 shadow-lg shadow-teal-200 dark:shadow-teal-900"
               >
                 {isSubmitting ? (
                   <span className="flex items-center justify-center gap-2">

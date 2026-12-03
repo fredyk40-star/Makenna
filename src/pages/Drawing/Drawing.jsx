@@ -123,7 +123,7 @@ const Drawing = () => {
               )}
             </div>
             {savedDrawings.length > 0 ? (
-              <div className="grid grid-cols-3 gap-2 max-h-48 overflow-y-auto">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto">
                 {savedDrawings.slice(0, 6).map((drawing) => (
                   <img
                     key={drawing.id}
@@ -161,7 +161,7 @@ const Drawing = () => {
             role="dialog"
             aria-modal="true"
             aria-label="My drawing gallery"
-            className="relative z-10 bg-white dark:bg-gray-800 rounded-2xl p-6 max-w-4xl w-full max-h-[80vh] overflow-y-auto"
+            className="relative z-10 max-w-4xl w-full bg-white dark:bg-gray-800 rounded-2xl p-4 sm:p-6 max-h-[85dvh] overflow-y-auto"
           >
             <div className="flex justify-between items-center mb-4">
               <h3 className="font-baloo text-2xl font-bold text-gray-800 dark:text-white">My Drawing Gallery</h3>
@@ -174,7 +174,7 @@ const Drawing = () => {
                 ✕
               </button>
             </div>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
               {savedDrawings.map((drawing) => (
                 <div key={drawing.id} className="rounded-xl bg-gray-50 dark:bg-gray-900 p-2 shadow-soft">
                   <img src={drawing.image} alt={drawing.title} className="w-full aspect-square object-cover rounded-lg" />

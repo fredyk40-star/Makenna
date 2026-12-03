@@ -109,7 +109,7 @@ const Profile = () => {
       </div>
 
       {/* Avatar Selector */}
-      <div className="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft">
+      <div className="p-4 sm:p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft">
         <h2 className="font-baloo text-xl font-bold text-gray-800 dark:text-white mb-4">My Avatar</h2>
         <AvatarSelector
           childId={childId}
@@ -118,7 +118,7 @@ const Profile = () => {
       </div>
 
       {/* Progress Section */}
-      <div className="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft">
+      <div className="p-4 sm:p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft">
         <h2 className="font-baloo text-xl font-bold text-gray-800 dark:text-white mb-4">My Progress</h2>
         <div className="grid grid-cols-3 gap-3 mb-5">
           <ProfileStat icon="⭐" label="Stars" value={gamification.stars} />
@@ -156,7 +156,7 @@ const Profile = () => {
       </div>
 
       {/* Favorites Section */}
-      <div className="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft">
+      <div className="p-4 sm:p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft">
         <h2 className="font-baloo text-xl font-bold text-gray-800 dark:text-white mb-4"><FaStar className="inline mr-2 text-yellow-400" />My Favorites</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
@@ -191,16 +191,16 @@ const Profile = () => {
       </div>
 
       {/* Collections */}
-      <div className="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft">
+      <div className="p-4 sm:p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft">
         <h2 className="font-baloo text-xl font-bold text-gray-800 dark:text-white mb-4">My collections</h2>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <Link to="/portfolio" className="flex items-center justify-center gap-2 p-3 rounded-xl bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-200 font-semibold">
+          <Link to="/portfolio" className="flex min-h-[44px] items-center justify-center gap-2 p-3 rounded-xl bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-200 font-semibold">
             <FaFolderOpen /> Portfolio
           </Link>
-          <Link to="/stickers" className="flex items-center justify-center gap-2 p-3 rounded-xl bg-pink-100 dark:bg-pink-900/40 text-pink-700 dark:text-pink-200 font-semibold">
+          <Link to="/stickers" className="flex min-h-[44px] items-center justify-center gap-2 p-3 rounded-xl bg-pink-100 dark:bg-pink-900/40 text-pink-700 dark:text-pink-200 font-semibold">
             <FaPuzzlePiece /> Sticker book
           </Link>
-          <Link to="/rewards" className="flex items-center justify-center gap-2 p-3 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-200 font-semibold">
+          <Link to="/rewards" className="flex min-h-[44px] items-center justify-center gap-2 p-3 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-200 font-semibold">
             <FaGift /> Rewards store
           </Link>
         </div>
@@ -236,7 +236,7 @@ const ProfileStat = ({ icon, label, value }) => (
   <div className="rounded-xl bg-gray-50 dark:bg-gray-900/50 p-3 text-center">
     <span className="text-xl" aria-hidden="true">{icon}</span>
     <p className="font-baloo text-lg font-bold text-gray-800 dark:text-white">{value}</p>
-    <p className="text-xs text-gray-500 dark:text-gray-400">{label}</p>
+    <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">{label}</p>
   </div>
 );
 

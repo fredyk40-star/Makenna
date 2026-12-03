@@ -184,6 +184,26 @@ CREATE TABLE IF NOT EXISTS public.developer_trash (
   deleted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS public.learning_videos (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL DEFAULT 'General',
+  source_type TEXT NOT NULL CHECK (source_type IN ('upload', 'url')),
+  video_url TEXT NOT NULL,
+  storage_path TEXT,
+  captions_url TEXT,
+  published BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.learning_videos
+  ADD COLUMN IF NOT EXISTS captions_url TEXT;
+
+CREATE INDEX IF NOT EXISTS idx_learning_videos_published_created
+  ON public.learning_videos (published, created_at DESC);
+
 CREATE TABLE IF NOT EXISTS public.sync_state (
   child_id TEXT PRIMARY KEY REFERENCES public.child_accounts(child_id) ON DELETE CASCADE,
   device_id TEXT NOT NULL,
@@ -284,6 +304,7 @@ ALTER TABLE public.developer_auth ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.feature_flags ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.developer_updates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.developer_trash ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.learning_videos ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.sync_state ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.parent_profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.auth_rate_limits ENABLE ROW LEVEL SECURITY;
@@ -305,6 +326,7 @@ BEGIN
        AND tablename IN (
          'child_accounts', 'support_requests', 'developer_auth',
          'feature_flags', 'developer_updates', 'developer_trash',
+         'learning_videos',
          'sync_state', 'parent_profiles', 'auth_rate_limits',
           'developer_reset_tokens', 'parent_email_verifications', 'sync_operations'
         )
@@ -316,6 +338,7 @@ END $$;
 REVOKE ALL ON TABLE public.child_accounts, public.support_requests,
   public.developer_auth, public.feature_flags, public.developer_updates,
   public.developer_trash, public.sync_state, public.parent_profiles,
+  public.learning_videos,
   public.auth_rate_limits, public.developer_reset_tokens, public.parent_email_verifications,
   public.sync_operations
   FROM PUBLIC, anon, authenticated;
@@ -323,6 +346,7 @@ REVOKE ALL ON TABLE public.child_accounts, public.support_requests,
 GRANT ALL ON TABLE public.child_accounts, public.support_requests,
   public.developer_auth, public.feature_flags, public.developer_updates,
   public.developer_trash, public.sync_state, public.parent_profiles,
+  public.learning_videos,
   public.auth_rate_limits, public.developer_reset_tokens, public.parent_email_verifications,
   public.sync_operations
   TO service_role;

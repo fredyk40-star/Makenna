@@ -108,7 +108,7 @@ const CoOpGame = ({ data, onFinish }) => {
               type="button"
               onClick={() => handleSelect(option)}
               aria-label={option.label}
-              className={`flex items-center gap-3 p-3 min-h-[72px] rounded-2xl border-2 shadow-soft transition-transform hover:scale-105 ${highlight}`}
+              className={`flex items-center gap-2 p-2 sm:gap-3 sm:p-3 min-h-[64px] sm:min-h-[72px] rounded-2xl border-2 shadow-soft transition-transform hover:scale-105 ${highlight}`}
             >
               <span className="text-3xl" aria-hidden="true">{option.visual || '⭐'}</span>
               <span className="text-sm font-semibold text-gray-700 dark:text-gray-200">{option.label}</span>

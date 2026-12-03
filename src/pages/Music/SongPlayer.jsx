@@ -9,6 +9,7 @@ import { voiceGuide } from '../../services/VoiceGuideService';
 import { GamificationService } from '../../services/GamificationService';
 import { announceToScreenReader } from '../../utils/accessibility';
 import AudioPlayer from '../../components/audio/AudioPlayer';
+import RecordingStore from '../../services/RecordingStore';
 
 const SongPlayer = () => {
   const { songId } = useParams();
@@ -37,6 +38,7 @@ const SongPlayer = () => {
   const mediaRecorderRef = useRef(null);
   const audioChunksRef = useRef([]);
   const recordingUrlRef = useRef(null);
+  const recordingTimeRef = useRef(0);
 
   const setPlaying = useCallback((value) => {
     isPlayingRef.current = value;
@@ -57,17 +59,34 @@ const SongPlayer = () => {
       navigate('/music');
     }
 
-    // Check if this song has a recording
-    if (progress.recordedSongs[songId]) {
-      setHasRecorded(true);
-    }
+    // Restore persisted recording from IndexedDB (child-scoped)
+    let mounted = true;
+    const loadRecording = async () => {
+      try {
+        const url = await RecordingStore.getUrl(childId, songId);
+        if (mounted && url) {
+          recordingUrlRef.current = url;
+          setHasRecorded(true);
+        } else if (mounted && progress.recordedSongs[songId]) {
+          setHasRecorded(true);
+        }
+      } catch (e) {
+        if (mounted && progress.recordedSongs[songId]) setHasRecorded(true);
+      }
+    };
+    loadRecording();
 
     return () => {
+      mounted = false;
       if (recordingIntervalRef.current) {
         clearInterval(recordingIntervalRef.current);
       }
+      if (recordingUrlRef.current) {
+        URL.revokeObjectURL(recordingUrlRef.current);
+        recordingUrlRef.current = null;
+      }
     };
-  }, [songId, navigate, childName, progress.recordedSongs]);
+  }, [songId, navigate, childName, childId, progress.recordedSongs]);
 
   // Keep lyric highlighting in sync with either real audio or the spoken fallback.
   useEffect(() => {
@@ -234,20 +253,31 @@ const SongPlayer = () => {
       mediaRecorderRef.current.ondataavailable = (event) => {
         if (event.data?.size) audioChunksRef.current.push(event.data);
       };
-      mediaRecorderRef.current.onstop = () => {
+      mediaRecorderRef.current.onstop = async () => {
         const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        if (recordingUrlRef.current) URL.revokeObjectURL(recordingUrlRef.current);
         const url = URL.createObjectURL(blob);
         recordingUrlRef.current = url;
         setHasRecorded(true);
-        saveRecording(songId, `recording_${songId}_${Date.now()}`);
+        try {
+          const recordingId = await RecordingStore.save({ childId, songId, blob, mimeType: blob.type, duration: recordingTimeRef.current });
+          saveRecording(songId, recordingId);
+        } catch (err) {
+          console.warn('Failed to persist recording', err);
+          saveRecording(songId, `recording_${songId}_${Date.now()}`);
+        }
+        GamificationService.addXP(childId, 15, 'Recorded singing');
+        voiceGuide.speak('Great recording! You can listen to it again anytime.');
       };
 
       mediaRecorderRef.current.start();
       setShowRecording(false);
       setRecordingTime(0);
+      recordingTimeRef.current = 0;
 
       recordingIntervalRef.current = setInterval(() => {
-        setRecordingTime(prev => prev + 1);
+        recordingTimeRef.current += 1;
+        setRecordingTime(recordingTimeRef.current);
       }, 1000);
 
       voiceGuide.speak('Recording started! Sing beautifully!');

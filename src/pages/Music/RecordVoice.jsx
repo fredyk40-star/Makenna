@@ -5,10 +5,13 @@ import { FaArrowLeft, FaPlay, FaStop, FaMicrophone, FaTrash } from 'react-icons/
 import { getSongById } from '../../data/musicData';
 import { useMusicProgress } from '../../hooks/useMusicProgress';
 import { voiceGuide } from '../../services/VoiceGuideService';
+import { useChildAccount } from '../../context/useChildAccount';
+import RecordingStore from '../../services/RecordingStore';
 
 const RecordVoice = () => {
   const { songId } = useParams();
-  const { progress } = useMusicProgress();
+  const { childId } = useChildAccount();
+  const { progress, saveRecording } = useMusicProgress();
 
   const [song, setSong] = useState(null);
   const [isRecording, setIsRecording] = useState(false);
@@ -20,24 +23,40 @@ const RecordVoice = () => {
   const recordingIntervalRef = useRef(null);
   const mediaRecorderRef = useRef(null);
   const audioChunksRef = useRef([]);
+  const recordingTimeRef = useRef(0);
 
   useEffect(() => {
     const found = getSongById(songId);
-    if (found) {
-      setSong(found);
-    }
+    if (found) setSong(found);
 
-    // Check if recording exists
-    if (progress.recordedSongs?.[songId]) {
-      setHasRecording(true);
-    }
-
-    return () => {
-      if (recordingIntervalRef.current) {
-        clearInterval(recordingIntervalRef.current);
+    let mounted = true;
+    const loadRecording = async () => {
+      try {
+        const url = await RecordingStore.getUrl(childId, songId);
+        if (mounted && url) {
+          recordingRef.current = url;
+          setHasRecording(true);
+        } else if (mounted && progress.recordedSongs?.[songId]) {
+          setHasRecording(true);
+        }
+      } catch {
+        if (mounted && progress.recordedSongs?.[songId]) {
+          // eslint-disable-next-line no-undef -- declared via useState above
+          setHasRecording(true);
+        }
       }
     };
-  }, [songId, progress.recordedSongs]);
+    loadRecording();
+
+    return () => {
+      mounted = false;
+      if (recordingIntervalRef.current) clearInterval(recordingIntervalRef.current);
+      if (recordingRef.current) {
+        URL.revokeObjectURL(recordingRef.current);
+        recordingRef.current = null;
+      }
+    };
+  }, [songId, childId, progress.recordedSongs]);
 
   const startRecording = async () => {
     try {
@@ -49,19 +68,29 @@ const RecordVoice = () => {
         audioChunksRef.current.push(event.data);
       };
 
-      mediaRecorderRef.current.onstop = () => {
+      mediaRecorderRef.current.onstop = async () => {
         const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        if (recordingRef.current) URL.revokeObjectURL(recordingRef.current);
         const audioUrl = URL.createObjectURL(audioBlob);
         recordingRef.current = audioUrl;
         setHasRecording(true);
+        try {
+          const recordingId = await RecordingStore.save({ childId, songId, blob: audioBlob, mimeType: audioBlob.type, duration: recordingTimeRef.current });
+          saveRecording(songId, recordingId);
+        } catch (err) {
+          console.warn('Failed to persist recording', err);
+          saveRecording(songId, `recording_${songId}_${Date.now()}`);
+        }
       };
 
       mediaRecorderRef.current.start();
       setIsRecording(true);
       setRecordingTime(0);
+      recordingTimeRef.current = 0;
 
       recordingIntervalRef.current = setInterval(() => {
-        setRecordingTime(prev => prev + 1);
+        recordingTimeRef.current += 1;
+        setRecordingTime(recordingTimeRef.current);
       }, 1000);
 
       voiceGuide.speak('Recording started! Sing beautifully!');
@@ -91,10 +120,15 @@ const RecordVoice = () => {
     }
   };
 
-  const deleteRecording = () => {
+  const deleteRecording = async () => {
     if (recordingRef.current) {
       URL.revokeObjectURL(recordingRef.current);
       recordingRef.current = null;
+    }
+    try {
+      await RecordingStore.delete(childId, songId);
+    } catch (err) {
+      console.warn('Failed to delete recording', err);
     }
     setHasRecording(false);
     voiceGuide.speak('Recording deleted');

@@ -174,7 +174,7 @@ const TracingPage = () => {
           <div className="flex bg-gray-100 dark:bg-gray-700 rounded-xl p-1" role="group" aria-label="Letter case">
             <button
               onClick={() => setSelectedCase('uppercase')}
-              className={`px-3 py-1 rounded-lg text-sm font-medium transition-colors ${
+              className={`min-h-[44px] px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                 selectedCase === 'uppercase'
                   ? 'bg-white dark:bg-gray-600 text-primary dark:text-blue-400 shadow-sm'
                   : 'text-gray-600 dark:text-gray-300 hover:text-gray-800 dark:hover:text-white'
@@ -187,7 +187,7 @@ const TracingPage = () => {
             </button>
             <button
               onClick={() => setSelectedCase('lowercase')}
-              className={`px-3 py-1 rounded-lg text-sm font-medium transition-colors ${
+              className={`min-h-[44px] px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                 selectedCase === 'lowercase'
                   ? 'bg-white dark:bg-gray-600 text-primary dark:text-blue-400 shadow-sm'
                   : 'text-gray-600 dark:text-gray-300 hover:text-gray-800 dark:hover:text-white'
@@ -204,7 +204,7 @@ const TracingPage = () => {
           <div className="flex bg-gray-100 dark:bg-gray-700 rounded-xl p-1" role="group" aria-label="Tracing mode">
             <button
               onClick={() => setSelectedMode('trace')}
-              className={`flex items-center gap-1 px-3 py-1 rounded-lg text-sm font-medium transition-colors ${
+              className={`flex min-h-[44px] items-center gap-1 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                 selectedMode === 'trace'
                   ? 'bg-white dark:bg-gray-600 text-primary dark:text-blue-400 shadow-sm'
                   : 'text-gray-600 dark:text-gray-300 hover:text-gray-800 dark:hover:text-white'
@@ -217,7 +217,7 @@ const TracingPage = () => {
             </button>
             <button
               onClick={() => setSelectedMode('practice')}
-              className={`flex items-center gap-1 px-3 py-1 rounded-lg text-sm font-medium transition-colors ${
+              className={`flex min-h-[44px] items-center gap-1 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                 selectedMode === 'practice'
                   ? 'bg-white dark:bg-gray-600 text-primary dark:text-blue-400 shadow-sm'
                   : 'text-gray-600 dark:text-gray-300 hover:text-gray-800 dark:hover:text-white'
@@ -233,7 +233,7 @@ const TracingPage = () => {
       </div>
 
       {/* Tracing Canvas */}
-      <div className="relative rounded-2xl overflow-hidden bg-white dark:bg-gray-800 shadow-soft h-[420px] sm:h-[500px] lg:h-[560px]">
+      <div className="relative min-h-[300px] h-[55dvh] max-h-[420px] rounded-2xl overflow-hidden bg-white dark:bg-gray-800 shadow-soft sm:h-[500px] sm:max-h-none lg:h-[560px]">
         <TracingCanvas
           letter={selectedCase === 'uppercase' ? letter.letter : letter.lowercase}
           caseType={selectedCase}
@@ -265,7 +265,7 @@ const TracingPage = () => {
       <div className="flex justify-between items-center gap-2 pt-4">
         <button
           onClick={() => navigate(`/alphabet/lesson/${letter.id}`)}
-          className="flex items-center gap-2 text-sm sm:text-base text-gray-600 dark:text-gray-300 hover:text-primary dark:hover:text-blue-400 transition-colors"
+          className="flex min-h-[44px] min-w-[44px] items-center gap-2 px-2 text-sm sm:text-base text-gray-600 dark:text-gray-300 hover:text-primary dark:hover:text-blue-400 transition-colors"
           type="button"
         >
           <FaArrowLeft className="text-sm" />
@@ -280,7 +280,7 @@ const TracingPage = () => {
             const nextIndex = (currentIndex + 1) % ALPHABET_DATA.length;
             navigate(`/alphabet/trace/${ALPHABET_DATA[nextIndex].id}/${selectedMode}`);
           }}
-          className="flex items-center gap-2 text-sm sm:text-base text-gray-600 dark:text-gray-300 hover:text-primary dark:hover:text-blue-400 transition-colors"
+          className="flex min-h-[44px] min-w-[44px] items-center gap-2 px-2 text-sm sm:text-base text-gray-600 dark:text-gray-300 hover:text-primary dark:hover:text-blue-400 transition-colors"
           type="button"
         >
           <span className="hidden sm:inline">Next Letter</span>

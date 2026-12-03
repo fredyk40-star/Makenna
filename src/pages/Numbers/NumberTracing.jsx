@@ -421,7 +421,7 @@ const NumberTracing = () => {
       </div>
 
       {/* Canvas */}
-      <div className="relative w-full aspect-[4/3] sm:aspect-[16/10] max-h-[60vh] bg-white dark:bg-gray-900 rounded-2xl shadow-soft overflow-hidden">
+      <div className="relative h-[min(55dvh,420px)] w-full aspect-auto sm:h-auto sm:aspect-[16/10] max-h-none sm:max-h-[60vh] bg-white dark:bg-gray-900 rounded-2xl shadow-soft overflow-hidden">
         <canvas
           ref={canvasRef}
           className="w-full h-full touch-none cursor-crosshair"
@@ -473,14 +473,15 @@ const NumberTracing = () => {
       </div>
 
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-2 p-3 bg-white dark:bg-gray-800 rounded-2xl shadow-soft">
+      <div className="overflow-x-auto rounded-2xl bg-white shadow-soft dark:bg-gray-800">
+      <div className="flex w-max min-w-full flex-nowrap items-center gap-2 p-3">
         {/* Colors */}
         <div className="flex max-w-full flex-wrap items-center gap-1">
           {colors.slice(0, 6).map((c) => (
             <button
               key={c}
               onClick={() => changeColor(c)}
-              className={`w-8 h-8 min-w-[32px] min-h-[32px] rounded-full transition-transform hover:scale-110 ${
+              className={`h-11 w-11 min-w-[44px] min-h-[44px] rounded-full transition-transform hover:scale-110 ${
                 color === c ? 'ring-2 ring-primary ring-offset-2' : ''
               }`}
               style={{ backgroundColor: c }}
@@ -497,7 +498,7 @@ const NumberTracing = () => {
         <select
           value={lineWidth}
           onChange={(e) => changeLineWidth(parseInt(e.target.value))}
-          className="bg-gray-100 dark:bg-gray-700 rounded-lg px-2 py-1 text-sm"
+          className="min-h-[44px] bg-gray-100 dark:bg-gray-700 rounded-lg px-2 py-1 text-sm"
           aria-label="Line width"
         >
           <option value={3}>Thin</option>
@@ -511,7 +512,7 @@ const NumberTracing = () => {
         {/* Eraser */}
         <button
           onClick={toggleEraser}
-          className={`p-2 rounded-lg transition-colors ${
+          className={`flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg transition-colors ${
             isEraser
               ? 'bg-primary text-white'
               : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
@@ -529,7 +530,7 @@ const NumberTracing = () => {
           <select
             value={difficulty}
             onChange={(e) => setDifficulty(e.target.value)}
-            className="bg-gray-100 dark:bg-gray-700 rounded-lg px-2 py-1 text-xs text-gray-700 dark:text-gray-200"
+            className="min-h-[44px] bg-gray-100 dark:bg-gray-700 rounded-lg px-2 py-1 text-xs text-gray-700 dark:text-gray-200"
             aria-label="Tracing difficulty"
           >
             <option value="easy">Easy</option>
@@ -543,14 +544,14 @@ const NumberTracing = () => {
         {/* Undo/Redo */}
         <button
           onClick={undo}
-          className="p-2 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
+          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
           aria-label="Undo"
         >
           <FaUndo />
         </button>
         <button
           onClick={redo}
-          className="p-2 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
+          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
           aria-label="Redo"
         >
           <FaRedo />
@@ -561,13 +562,14 @@ const NumberTracing = () => {
         {/* Clear */}
         <button
           onClick={handleReset}
-          className="p-2 rounded-lg bg-red-100 dark:bg-red-900/30 text-red-500 hover:bg-red-200 dark:hover:bg-red-900/50 transition-colors"
+          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg bg-red-100 dark:bg-red-900/30 text-red-500 hover:bg-red-200 dark:hover:bg-red-900/50 transition-colors"
           aria-label="Clear"
         >
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
           </svg>
         </button>
+      </div>
       </div>
 
       {/* Instructions */}
@@ -579,7 +581,7 @@ const NumberTracing = () => {
             <p>✏️ Practice writing the number freely. Try different colors!</p>
             <button
               onClick={handlePracticeComplete}
-              className="px-4 py-2 rounded-xl bg-primary text-white font-semibold hover:bg-primary-dark transition-colors"
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-primary text-white font-semibold hover:bg-primary-dark transition-colors"
             >
               ✓ I practiced writing this number
             </button>
@@ -588,10 +590,10 @@ const NumberTracing = () => {
       </div>
 
       {/* Navigation */}
-      <div className="flex justify-between items-center pt-2">
+      <div className="flex justify-between items-center gap-2 pt-2">
         <button
           onClick={() => navigate(`/numbers/lesson/${numberId}`)}
-          className="text-gray-600 dark:text-gray-300 hover:text-primary dark:hover:text-blue-400 transition-colors"
+          className="flex min-h-[44px] items-center px-2 text-gray-600 dark:text-gray-300 hover:text-primary dark:hover:text-blue-400 transition-colors"
         >
           Back to Lesson
         </button>
@@ -602,7 +604,7 @@ const NumberTracing = () => {
               navigate(`/numbers/trace/${NUMBERS_DATA[currentIndex + 1].id}`);
             }
           }}
-          className="text-gray-600 dark:text-gray-300 hover:text-primary dark:hover:text-blue-400 transition-colors"
+          className="flex min-h-[44px] items-center px-2 text-gray-600 dark:text-gray-300 hover:text-primary dark:hover:text-blue-400 transition-colors"
         >
           Next Number →
         </button>
@@ -621,7 +623,7 @@ const NumberTracing = () => {
               initial={{ scale: 0.8, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.8, opacity: 0 }}
-              className="max-w-md w-full mx-4 bg-white dark:bg-gray-800 rounded-3xl p-8 text-center shadow-soft"
+              className="max-w-md w-full mx-4 bg-white dark:bg-gray-800 rounded-3xl p-4 sm:p-8 text-center shadow-soft"
             >
               <div className="text-7xl mb-4 animate-bounce">🎉</div>
               <h2 className="font-baloo text-2xl font-bold text-gray-800 dark:text-white">

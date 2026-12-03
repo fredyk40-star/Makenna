@@ -102,7 +102,7 @@ export class AlphabetSpeechService {
     return this._speak(content, options);
   }
 
-  _speak(content, options = {}) {
+  async _speak(content, options = {}) {
     if (!content || !this.isSupported()) return Promise.resolve(false);
 
     const savedSettings = ProfileService.getActiveProfile()?.progress?.audio_settings || {};
@@ -115,12 +115,23 @@ export class AlphabetSpeechService {
       pitch = 1.05,
       volume = 1,
       lang = resolveSpeechLang(),
+      audioKey = null,
     } = options;
     const playbackRate = clamp(settingValue(savedSettings, 'playbackSpeed', 1), 0.5, 2);
     const masterVolume = clamp(settingValue(savedSettings, 'masterVolume', 1), 0, 1);
     const voiceVolume = clamp(settingValue(savedSettings, 'voiceVolume', 1), 0, 1);
     const effectiveVolume = clamp(volume * masterVolume * voiceVolume, 0, 1);
     if (effectiveVolume === 0) return Promise.resolve(false);
+
+    if (audioKey) {
+      try {
+        const { PronunciationAudioService } = await import('./PronunciationAudioService.js');
+        const result = await PronunciationAudioService.playKey(audioKey, {
+          lang, rate: clamp(rate * playbackRate, 0.5, 2), pitch, volume: effectiveVolume, fallbackText: content,
+        });
+        if (result?.ok) return true;
+      } catch { /* fall through to TTS */ }
+    }
 
     return new Promise((resolve) => {
       let active;

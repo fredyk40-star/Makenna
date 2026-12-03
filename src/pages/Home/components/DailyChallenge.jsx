@@ -18,7 +18,7 @@ const DailyChallenge = () => {
   return (
     <motion.div
       whileHover={{ scale: 1.01 }}
-      className="bg-gradient-to-br from-yellow-400 via-orange-400 to-red-400 rounded-2xl p-6 md:p-8 text-white shadow-soft"
+      className="bg-gradient-to-br from-yellow-400 via-orange-400 to-red-400 rounded-2xl p-4 sm:p-6 md:p-8 text-white shadow-soft"
     >
       <div className="flex items-start justify-between">
         <div>

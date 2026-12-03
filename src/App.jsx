@@ -81,6 +81,7 @@ const SightWords = lazyWithErrorHandler(() => import('./pages/Reading/SightWords
 
 const StoriesHome = lazyWithErrorHandler(() => import('./pages/Stories/StoriesHome'));
 const StoryReader = lazyWithErrorHandler(() => import('./pages/Stories/StoryReaderPage'));
+const VideoLibrary = lazyWithErrorHandler(() => import('./pages/Videos/VideoLibrary'));
 
 const AlphabetHome = lazyWithErrorHandler(() => import('./pages/Alphabet/AlphabetHome'));
 const LessonPage = lazyWithErrorHandler(() => import('./pages/Alphabet/LessonPage'));
@@ -262,6 +263,7 @@ const AppContent = () => {
                   <Route path="welcome" element={<Welcome />} />
                   <Route path="learn" element={<Learn />} />
                   <Route path="games" element={<Games />} />
+                  <Route path="videos" element={<VideoLibrary />} />
                   <Route path="profile" element={<Profile />} />
                   <Route path="settings" element={<Settings />} />
                   <Route path="parent-zone" element={<ParentZone />} />

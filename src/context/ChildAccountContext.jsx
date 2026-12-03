@@ -88,7 +88,6 @@ export const ChildAccountProvider = ({ children }) => {
           message: `Hello ${child.fullName || 'friend'}! Ready to learn today?`,
           icon: '👋',
         });
-        window.dispatchEvent(new Event('storage'));
       }
       AnalyticsService.trackLogin();
       
@@ -127,7 +126,6 @@ export const ChildAccountProvider = ({ children }) => {
           message: `Hello ${child.fullName || 'friend'}! Ready to learn today?`,
           icon: '👋',
         });
-        window.dispatchEvent(new Event('storage'));
       }
       AnalyticsService.trackLogin();
       // Check daily reset for gamification

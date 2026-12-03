@@ -11,6 +11,7 @@ const CATEGORIES = [
   { id: 'shapes', label: 'Shapes' },
   { id: 'colours', label: 'Colours' },
   { id: 'stories', label: 'Stories' },
+  { id: 'videos', label: 'Videos' },
 ];
 
 const modules = [
@@ -32,6 +33,16 @@ const modules = [
     icon: '📖',
     path: '/stories',
     color: 'from-purple-500 to-purple-400',
+    status: 'available'
+  },
+  {
+    id: 'videos',
+    category: 'videos',
+    title: 'Watch & Learn',
+    description: 'Watch short videos and learn something new!',
+    icon: '🎬',
+    path: '/videos',
+    color: 'from-indigo-500 to-violet-400',
     status: 'available'
   },
   {
@@ -162,18 +173,18 @@ const Learn = () => {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search lessons, games, stories..."
-            className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary"
+            className="w-full px-3 py-3 sm:px-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary"
             aria-label="Search learning adventures"
           />
         </div>
-        <div className="flex flex-wrap gap-2 justify-center">
+        <div className="flex flex-nowrap gap-2 overflow-x-auto px-1 pb-2 scrollbar-hide sm:flex-wrap sm:justify-center sm:overflow-visible">
           {CATEGORIES.map(item => (
             <button
               key={item.id}
               type="button"
               onClick={() => setCategory(item.id)}
               aria-pressed={category === item.id}
-              className={`px-4 py-2 rounded-full text-sm font-semibold transition-all ${
+              className={`min-h-[44px] shrink-0 whitespace-nowrap px-4 py-2 rounded-full text-sm font-semibold transition-all ${
                 category === item.id
                   ? 'bg-primary text-white shadow-soft'
                   : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700'
@@ -193,7 +204,7 @@ const Learn = () => {
               key={module.id}
               whileHover={{ scale: 1.03, y: -4 }}
               whileTap={{ scale: 0.98 }}
-              className={`bg-gradient-to-br ${module.color} rounded-2xl p-6 shadow-soft relative overflow-hidden`}
+              className={`bg-gradient-to-br ${module.color} rounded-2xl p-4 sm:p-6 shadow-soft relative overflow-hidden`}
             >
               {isContinue && (
                 <span className="absolute top-3 right-3 bg-white/90 text-primary text-xs font-bold px-3 py-1 rounded-full shadow">
@@ -215,7 +226,7 @@ const Learn = () => {
                   <Link
                     to={module.path}
                     onClick={() => rememberModule(module.id)}
-                    className="mt-4 inline-flex items-center gap-2 bg-white/20 hover:bg-white/30 text-white font-semibold px-4 py-2 rounded-xl transition-all duration-300"
+                    className="mt-4 inline-flex min-h-[44px] items-center gap-2 bg-white/20 hover:bg-white/30 text-white font-semibold px-4 py-2 rounded-xl transition-all duration-300"
                   >
                     Start Learning
                   </Link>
@@ -225,7 +236,7 @@ const Learn = () => {
                       <Link
                         to="/numbers/games"
                         onClick={() => rememberModule(module.id)}
-                        className="bg-white/20 hover:bg-white/30 text-white px-3 py-2 rounded-xl text-sm"
+                        className="min-h-[44px] bg-white/20 hover:bg-white/30 text-white px-3 py-2 rounded-xl text-sm"
                       >
                         🎮 Games
                       </Link>
@@ -233,7 +244,7 @@ const Learn = () => {
                       <Link
                         to="/numbers/stories"
                         onClick={() => rememberModule(module.id)}
-                        className="bg-white/20 hover:bg-white/30 text-white px-3 py-2 rounded-xl text-sm"
+                        className="min-h-[44px] bg-white/20 hover:bg-white/30 text-white px-3 py-2 rounded-xl text-sm"
                       >
                         📖 Stories
                       </Link>
@@ -241,7 +252,7 @@ const Learn = () => {
                       <Link
                         to="/numbers/mastery"
                         onClick={() => rememberModule(module.id)}
-                        className="bg-white/20 hover:bg-white/30 text-white px-3 py-2 rounded-xl text-sm"
+                        className="min-h-[44px] bg-white/20 hover:bg-white/30 text-white px-3 py-2 rounded-xl text-sm"
                       >
                         🏆 Mastery
                       </Link>

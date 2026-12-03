@@ -4,8 +4,17 @@ import { DeveloperService } from '../../services/DeveloperService';
 import { UpdateService } from '../../services/UpdateService';
 import { ChildAccountService } from '../../services/ChildAccountService';
 import { SupportService } from '../../services/SupportService';
-import { FaUser, FaTrash, FaUndo, FaDownload, FaStar, FaChartBar, FaDatabase, FaCog, FaSignOutAlt, FaSync, FaRocket, FaRobot, FaPlus, FaEnvelope, FaKey, FaCheck } from 'react-icons/fa';
+import { FaUser, FaTrash, FaUndo, FaDownload, FaStar, FaChartBar, FaDatabase, FaCog, FaSignOutAlt, FaSync, FaRocket, FaRobot, FaPlus, FaEnvelope, FaKey, FaCheck, FaVideo } from 'react-icons/fa';
 import appMetadata from '../../../package.json';
+import { LearningVideoService } from '../../services/LearningVideoService';
+
+const isDirectVideoUrl = (value) => {
+  try {
+    return /\.(mp4|webm|ogv|ogg)$/i.test(new URL(value).pathname);
+  } catch {
+    return false;
+  }
+};
 
 const DeveloperDashboard = () => {
   const [children, setChildren] = useState([]);
@@ -57,6 +66,22 @@ const DeveloperDashboard = () => {
   const [tempRequest, setTempRequest] = useState(null);
   const [tempPasswordResult, setTempPasswordResult] = useState('');
   const [tempSending, setTempSending] = useState(false);
+  const [learningVideos, setLearningVideos] = useState([]);
+  const [videoForm, setVideoForm] = useState({
+    title: '',
+    description: '',
+    category: 'General',
+    sourceType: 'url',
+    videoUrl: '',
+    captionsUrl: '',
+  });
+  const [videoFile, setVideoFile] = useState(null);
+  const [videoLoading, setVideoLoading] = useState(false);
+  const [videoSaving, setVideoSaving] = useState(false);
+  const [videoError, setVideoError] = useState('');
+  const [videoMessage, setVideoMessage] = useState('');
+  const videoFormRef = useRef(null);
+  const supportsVideoCaptions = videoForm.sourceType === 'upload' || isDirectVideoUrl(videoForm.videoUrl);
 
   const handleCloudSync = useCallback(async (silent = false) => {
     if (syncingRef.current) return;
@@ -155,6 +180,65 @@ const DeveloperDashboard = () => {
       loadSupportRequests();
     }
   }, [activeTab]);
+
+  const loadLearningVideos = useCallback(async () => {
+    setVideoLoading(true);
+    setVideoError('');
+    try {
+      setLearningVideos(await LearningVideoService.getDeveloperVideos());
+    } catch (loadError) {
+      setVideoError(loadError.message || 'The video library could not be loaded.');
+    } finally {
+      setVideoLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeTab === 'videos') loadLearningVideos();
+  }, [activeTab, loadLearningVideos]);
+
+  const handleSaveLearningVideo = async (event) => {
+    event.preventDefault();
+    setVideoError('');
+    setVideoMessage('');
+    setVideoSaving(true);
+    try {
+      const savedVideo = videoForm.sourceType === 'upload'
+        ? await LearningVideoService.uploadVideo({
+          file: videoFile,
+          title: videoForm.title,
+          description: videoForm.description,
+          category: videoForm.category,
+          captionsUrl: supportsVideoCaptions ? videoForm.captionsUrl : '',
+        })
+        : await LearningVideoService.addHostedVideo({
+          ...videoForm,
+          captionsUrl: supportsVideoCaptions ? videoForm.captionsUrl : '',
+        });
+      setLearningVideos(current => [savedVideo, ...current.filter(video => video.id !== savedVideo.id)]);
+      setVideoForm({ title: '', description: '', category: 'General', sourceType: 'url', videoUrl: '', captionsUrl: '' });
+      setVideoFile(null);
+      videoFormRef.current?.reset();
+      setVideoMessage('Video published to the children’s library.');
+    } catch (saveError) {
+      setVideoError(saveError.message || 'The video could not be saved.');
+    } finally {
+      setVideoSaving(false);
+    }
+  };
+
+  const handleDeleteLearningVideo = async (video) => {
+    if (!window.confirm(`Remove "${video.title}" from the children’s video library?`)) return;
+    setVideoError('');
+    setVideoMessage('');
+    try {
+      await LearningVideoService.deleteVideo(video.id);
+      setLearningVideos(current => current.filter(item => item.id !== video.id));
+      setVideoMessage('Video removed from the children’s library.');
+    } catch (deleteError) {
+      setVideoError(deleteError.message || 'The video could not be removed.');
+    }
+  };
 
   const loadAIData = () => {
     setAiConfig(DeveloperService.getAIConfig());
@@ -624,13 +708,14 @@ const DeveloperDashboard = () => {
           { id: 'backup', label: 'Backup', icon: FaDatabase },
           { id: 'updates', label: 'Updates', icon: FaSync },
           { id: 'features', label: 'Features', icon: FaStar },
+          { id: 'videos', label: 'Videos', icon: FaVideo },
           { id: 'logs', label: 'Logs', icon: FaChartBar },
           { id: 'ai', label: 'AI Assistant', icon: FaRobot }
         ].map(tab => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-all ${
+            className={`flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap px-4 py-2 rounded-lg transition-all ${
               activeTab === tab.id
                 ? 'bg-purple-600 text-white'
                 : 'bg-gray-800 text-gray-400 hover:bg-gray-700'
@@ -1205,6 +1290,163 @@ const DeveloperDashboard = () => {
             ))}
           </div>
         </div>
+      )}
+
+      {/* Learning Videos Tab */}
+      {activeTab === 'videos' && (
+        <section className="space-y-5" aria-labelledby="developer-videos-title">
+          <div>
+            <h2 id="developer-videos-title" className="text-xl font-bold">Children’s Learning Videos</h2>
+            <p className="mt-1 text-sm text-gray-400">
+              Publish a hosted video link or upload a lightweight MP4/WebM file (20 MB maximum). Published videos appear in Watch &amp; Learn.
+            </p>
+          </div>
+
+          <form
+            ref={videoFormRef}
+            onSubmit={handleSaveLearningVideo}
+            className="space-y-4 rounded-2xl bg-gray-800 p-4 sm:p-6"
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="space-y-1">
+                <span className="text-sm font-semibold">Video title</span>
+                <input
+                  required
+                  maxLength={120}
+                  value={videoForm.title}
+                  onChange={event => setVideoForm(current => ({ ...current, title: event.target.value }))}
+                  className="min-h-[44px] w-full rounded-lg border border-gray-600 bg-gray-700 px-3 text-white"
+                  placeholder="What will children learn?"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-sm font-semibold">Subject</span>
+                <select
+                  value={videoForm.category}
+                  onChange={event => setVideoForm(current => ({ ...current, category: event.target.value }))}
+                  className="min-h-[44px] w-full rounded-lg border border-gray-600 bg-gray-700 px-3 text-white"
+                >
+                  {['General', 'Alphabet', 'Reading', 'Numbers', 'Maths', 'Shapes', 'Colours', 'Science', 'Ghana'].map(item => (
+                    <option key={item} value={item}>{item}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <label className="block space-y-1">
+              <span className="text-sm font-semibold">Short description (optional)</span>
+              <textarea
+                maxLength={500}
+                value={videoForm.description}
+                onChange={event => setVideoForm(current => ({ ...current, description: event.target.value }))}
+                className="min-h-20 w-full rounded-lg border border-gray-600 bg-gray-700 px-3 py-2 text-white"
+                placeholder="Add a child-friendly note about the lesson."
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-sm font-semibold">Video source</span>
+              <select
+                value={videoForm.sourceType}
+                onChange={event => {
+                  setVideoForm(current => ({ ...current, sourceType: event.target.value }));
+                  setVideoFile(null);
+                }}
+                className="min-h-[44px] w-full rounded-lg border border-gray-600 bg-gray-700 px-3 text-white sm:max-w-sm"
+              >
+                <option value="url">Hosted URL (YouTube, Vimeo, or direct video)</option>
+                <option value="upload">Upload MP4/WebM (up to 20 MB)</option>
+              </select>
+            </label>
+            {videoForm.sourceType === 'url' ? (
+              <label className="block space-y-1">
+                <span className="text-sm font-semibold">HTTPS video URL</span>
+                <input
+                  required
+                  type="url"
+                  maxLength={2048}
+                  value={videoForm.videoUrl}
+                  onChange={event => setVideoForm(current => ({ ...current, videoUrl: event.target.value }))}
+                  className="min-h-[44px] w-full rounded-lg border border-gray-600 bg-gray-700 px-3 text-white"
+                  placeholder="https://youtu.be/... or a direct .mp4/.webm link"
+                />
+              </label>
+            ) : (
+              <label className="block space-y-2">
+                <span className="text-sm font-semibold">Choose a video file</span>
+                <input
+                  required
+                  type="file"
+                  accept="video/mp4,video/webm,.mp4,.webm"
+                  onChange={event => setVideoFile(event.target.files?.[0] || null)}
+                  className="block min-h-[44px] w-full rounded-lg border border-gray-600 bg-gray-700 p-2 text-sm text-gray-200 file:mr-3 file:rounded-md file:border-0 file:bg-purple-600 file:px-3 file:py-2 file:text-white"
+                />
+                <span className="block text-xs text-gray-400">
+                  Keep uploads short and compressed for mobile data. Files are stored in shared Supabase Storage so children can watch on their devices.
+                </span>
+              </label>
+            )}
+            {supportsVideoCaptions && (
+              <label className="block space-y-1">
+                <span className="text-sm font-semibold">Captions track URL (optional)</span>
+                <input
+                  type="url"
+                  maxLength={2048}
+                  value={videoForm.captionsUrl}
+                  onChange={event => setVideoForm(current => ({ ...current, captionsUrl: event.target.value }))}
+                  className="min-h-[44px] w-full rounded-lg border border-gray-600 bg-gray-700 px-3 text-white"
+                  placeholder="HTTPS link to a WebVTT (.vtt) captions file"
+                />
+              </label>
+            )}
+            {videoError && <p className="rounded-lg bg-red-900/40 p-3 text-sm text-red-200" role="alert">{videoError}</p>}
+            {videoMessage && <p className="rounded-lg bg-green-900/40 p-3 text-sm text-green-200" role="status">{videoMessage}</p>}
+            <button
+              type="submit"
+              disabled={videoSaving}
+              className="flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-purple-600 px-5 py-2 font-semibold text-white hover:bg-purple-700 disabled:cursor-wait disabled:opacity-60"
+            >
+              <FaPlus /> {videoSaving ? 'Publishing…' : 'Publish video'}
+            </button>
+          </form>
+
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="font-bold">Published videos</h3>
+              <button
+                type="button"
+                onClick={loadLearningVideos}
+                disabled={videoLoading}
+                className="min-h-[44px] rounded-lg bg-gray-800 px-4 py-2 text-sm hover:bg-gray-700 disabled:opacity-50"
+              >
+                {videoLoading ? 'Refreshing…' : 'Refresh'}
+              </button>
+            </div>
+            {videoLoading && <p className="text-sm text-gray-400" role="status">Loading video library…</p>}
+            {!videoLoading && learningVideos.length === 0 && !videoError && (
+              <p className="rounded-xl bg-gray-800 p-4 text-sm text-gray-400">No videos have been published yet.</p>
+            )}
+            <div className="grid gap-3 md:grid-cols-2">
+              {learningVideos.map(video => (
+                <article key={video.id} className="flex min-w-0 items-start justify-between gap-3 rounded-xl bg-gray-800 p-4">
+                  <div className="min-w-0">
+                    <h4 className="truncate font-semibold">{video.title}</h4>
+                    <p className="mt-1 text-xs text-gray-400">{video.category} · {video.sourceType === 'upload' ? 'Uploaded file' : 'Hosted URL'}</p>
+                    {video.description && <p className="mt-2 line-clamp-2 text-sm text-gray-300">{video.description}</p>}
+                    {video.captionsUrl && <p className="mt-1 text-xs text-green-300">Captions available</p>}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteLearningVideo(video)}
+                    className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-red-300 hover:bg-red-900/40"
+                    aria-label={`Delete ${video.title}`}
+                    title="Delete video"
+                  >
+                    <FaTrash />
+                  </button>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
       )}
 
       {/* Logs Tab */}

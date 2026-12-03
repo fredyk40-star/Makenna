@@ -1,11 +1,43 @@
 /**
  * Reading Analytics Service - Tracks reading progress and achievements
+ * Child-scoped: data is keyed per active child to prevent cross-child bleed.
  */
+import { ChildAccountService } from './ChildAccountService';
+
+const LEGACY_KEY = 'reading_analytics';
 
 export class ReadingAnalyticsService {
-  constructor() {
+  constructor(childId = null) {
+    this.childId = null;
+    this.stats = this.createDefaultStats();
+    this.setChild(childId || this.resolveActiveChildId());
+  }
+
+  resolveActiveChildId() {
+    try {
+      return ChildAccountService.getActiveChildId() || null;
+    } catch {
+      return null;
+    }
+  }
+
+  storageKey(childId = this.childId) {
+    return childId ? `${LEGACY_KEY}_${String(childId).toLowerCase()}` : LEGACY_KEY;
+  }
+
+  setChild(childId = null) {
+    const normalized = childId ? String(childId).toLowerCase() : null;
+    if (this.childId === normalized) return;
+    this.childId = normalized;
     this.stats = this.createDefaultStats();
     this.loadFromStorage();
+  }
+
+  ensureActiveChild() {
+    const active = this.resolveActiveChildId();
+    if (active !== this.childId) {
+      this.setChild(active);
+    }
   }
 
   createDefaultStats() {
@@ -25,11 +57,21 @@ export class ReadingAnalyticsService {
   }
 
   /**
-   * Load data from localStorage
+   * Load data from localStorage for the active child.
+   * Migrates legacy global data once if no child-scoped data exists.
    */
   loadFromStorage() {
     try {
-      const data = localStorage.getItem('reading_analytics');
+      const key = this.storageKey();
+      let data = localStorage.getItem(key);
+      if (!data && this.childId) {
+        // One-time migration from legacy global key
+        const legacy = localStorage.getItem(LEGACY_KEY);
+        if (legacy) {
+          data = legacy;
+          localStorage.setItem(key, legacy);
+        }
+      }
       if (data) {
         const savedStats = JSON.parse(data);
         this.stats = {
@@ -55,7 +97,7 @@ export class ReadingAnalyticsService {
    */
   saveToStorage() {
     try {
-      localStorage.setItem('reading_analytics', JSON.stringify(this.stats));
+      localStorage.setItem(this.storageKey(), JSON.stringify(this.stats));
     } catch (error) {
       console.warn('Failed to save reading analytics:', error);
     }
@@ -65,6 +107,7 @@ export class ReadingAnalyticsService {
    * Record story completion
    */
   recordStoryCompletion(storyId) {
+    this.ensureActiveChild();
     if (!storyId || this.stats.completedStoryIds.includes(storyId)) return false;
 
     this.stats.completedStoryIds.push(storyId);
@@ -99,6 +142,7 @@ export class ReadingAnalyticsService {
   }
 
   recordStoryProgress(storyId, pageIndex, totalPages) {
+    this.ensureActiveChild();
     if (!storyId || !Number.isInteger(totalPages) || totalPages < 1) return;
 
     const safePageIndex = Math.max(0, Math.min(Number(pageIndex) || 0, totalPages - 1));
@@ -115,6 +159,7 @@ export class ReadingAnalyticsService {
   }
 
   getStoryProgress(storyId) {
+    this.ensureActiveChild();
     return this.stats.storyProgress[storyId] || {
       pageIndex: 0,
       totalPages: 0,
@@ -127,6 +172,7 @@ export class ReadingAnalyticsService {
    * Record reading time
    */
   recordReadingTime(minutes) {
+    this.ensureActiveChild();
     this.stats.minutesRead += minutes;
     this.saveToStorage();
   }
@@ -135,6 +181,7 @@ export class ReadingAnalyticsService {
    * Record vocabulary learned
    */
   recordVocabulary(word) {
+    this.ensureActiveChild();
     if (!this.stats.wordsLearned.includes(word)) {
       this.stats.wordsLearned.push(word);
       this.saveToStorage();
@@ -145,6 +192,7 @@ export class ReadingAnalyticsService {
    * Record question answer
    */
   recordQuestionAnswer(correct) {
+    this.ensureActiveChild();
     this.stats.questionsAnswered++;
     if (correct) {
       this.stats.correctAnswers++;
@@ -156,6 +204,7 @@ export class ReadingAnalyticsService {
    * Add favorite story
    */
   addFavoriteStory(storyId) {
+    this.ensureActiveChild();
     if (!this.stats.favoriteStories.includes(storyId)) {
       this.stats.favoriteStories.push(storyId);
       this.saveToStorage();
@@ -166,6 +215,7 @@ export class ReadingAnalyticsService {
    * Remove favorite story
    */
   removeFavoriteStory(storyId) {
+    this.ensureActiveChild();
     this.stats.favoriteStories = this.stats.favoriteStories.filter(id => id !== storyId);
     this.saveToStorage();
   }
@@ -174,6 +224,7 @@ export class ReadingAnalyticsService {
    * Check if story is favorite
    */
   isFavoriteStory(storyId) {
+    this.ensureActiveChild();
     return this.stats.favoriteStories.includes(storyId);
   }
 
@@ -181,6 +232,7 @@ export class ReadingAnalyticsService {
    * Get stats
    */
   getStats() {
+    this.ensureActiveChild();
     return {
       ...this.stats,
       wordsLearned: [...this.stats.wordsLearned],
@@ -194,6 +246,7 @@ export class ReadingAnalyticsService {
    * Get comprehension accuracy
    */
   getComprehensionAccuracy() {
+    this.ensureActiveChild();
     if (this.stats.questionsAnswered === 0) return 0;
     return Math.round((this.stats.correctAnswers / this.stats.questionsAnswered) * 100);
   }
@@ -202,6 +255,7 @@ export class ReadingAnalyticsService {
    * Get reading level label
    */
   getReadingLevelLabel() {
+    this.ensureActiveChild();
     const level = this.stats.readingLevel;
     if (level <= 1) return 'Emerging Reader 🌱';
     if (level <= 2) return 'Beginning Reader 📖';
@@ -214,6 +268,7 @@ export class ReadingAnalyticsService {
    * Get achievement badges
    */
   getAchievements() {
+    this.ensureActiveChild();
     const achievements = [];
 
     if (this.stats.storiesCompleted >= 1) {
@@ -251,6 +306,7 @@ export class ReadingAnalyticsService {
    * Reset all data
    */
   resetAll() {
+    this.ensureActiveChild();
     this.stats = this.createDefaultStats();
     this.saveToStorage();
   }

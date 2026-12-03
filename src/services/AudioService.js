@@ -159,9 +159,22 @@ class AudioService {
       onStart = null,
       onError = null,
       lang = 'en-GB',
+      audioKey = null,
     } = options;
 
     if (!this.voiceEnabled) return false;
+
+    // Bundled pronunciation audio fallback (e.g. letters/numbers).
+    if (audioKey) {
+      try {
+        const { PronunciationAudioService } = await import('./PronunciationAudioService.js');
+        const result = await PronunciationAudioService.playKey(audioKey, {
+          lang, rate, pitch, volume: this.muted ? 0 : Math.max(0, Math.min(1, volume * this.voiceVolume)),
+          fallbackText: text,
+        });
+        if (result?.ok) { onStart?.(); onEnd?.(); return true; }
+      } catch { /* fall through to TTS */ }
+    }
 
     if (!('speechSynthesis' in window)) {
       console.warn('Speech synthesis not supported');

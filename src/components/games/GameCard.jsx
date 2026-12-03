@@ -52,8 +52,8 @@ const GameCard = ({ game, isFavorite, onFavoriteToggle }) => {
       className="bg-white dark:bg-gray-800 rounded-2xl shadow-soft hover:shadow-hover transition-all duration-300 overflow-hidden"
     >
       {/* Header with icon */}
-      <div className="relative h-32 bg-gradient-to-br from-blue-400 to-purple-400 flex items-center justify-center">
-        <div className="text-6xl">{game.icon}</div>
+      <div className="relative h-24 bg-gradient-to-br from-blue-400 to-purple-400 flex items-center justify-center sm:h-32">
+        <div className="text-5xl sm:text-6xl">{game.icon}</div>
 
         {/* Favorite Button */}
         <button
@@ -82,7 +82,7 @@ const GameCard = ({ game, isFavorite, onFavoriteToggle }) => {
       </div>
 
       {/* Content */}
-      <div className="p-4">
+      <div className="p-4 sm:p-5">
         <h3 className="font-baloo text-lg font-bold text-gray-800 dark:text-white">
           {game.title}
         </h3>
@@ -126,7 +126,7 @@ const GameCard = ({ game, isFavorite, onFavoriteToggle }) => {
               }}
               aria-disabled={game.locked || undefined}
               aria-label={game.locked ? `${game.title} is locked` : `Play ${game.title}`}
-              className={`flex items-center gap-2 px-4 py-1.5 rounded-xl text-sm font-medium transition-all duration-300 ${
+              className={`flex min-h-[44px] items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all duration-300 ${
                 game.locked
                   ? 'bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 cursor-not-allowed'
                   : 'bg-primary text-white hover:bg-primary-dark shadow-soft hover:shadow-glow'

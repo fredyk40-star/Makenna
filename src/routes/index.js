@@ -12,6 +12,7 @@ export const ROUTES = {
   WELCOME: '/welcome',
   LEARN: '/learn',
   GAMES: '/games',
+  VIDEOS: '/videos',
   PROFILE: '/profile',
   SETTINGS: '/settings',
   PARENT_ZONE: '/parent-zone',

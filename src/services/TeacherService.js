@@ -3,12 +3,28 @@
  * Manages students, classes, assignments, and class progress tracking
  */
 import { StorageService } from './StorageService';
+import TeacherAuthService from './TeacherAuthService';
 
 const CLASSES_KEY = 'makenna_classes_v1';
 const ASSIGNMENTS_KEY = 'makenna_assignments_v1';
 const TEACHER_KEY = 'makenna_teacher_v1';
 
 export class TeacherService {
+  static isAuthorized() {
+    return !!TeacherAuthService.getToken();
+  }
+  static async authorize() {
+    await TeacherAuthService.ensureSession();
+    // Optionally notify server of authorized mutation context (no-op if endpoint missing)
+    try {
+      await fetch('/api/teacher', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TeacherAuthService.getToken()}` },
+        body: JSON.stringify({ action: 'ping' }),
+      });
+    } catch { /* server side optional */ }
+    return true;
+  }
   /**
    * Get teacher profile
    */
@@ -41,7 +57,12 @@ export class TeacherService {
   /**
    * Create a new class
    */
+  static requireAuth() {
+    if (!this.isAuthorized()) throw new Error('Teacher authorization required.');
+  }
+
   static createClass(classData) {
+    this.requireAuth();
     const classes = this.getClasses();
     const newClass = {
       id: Date.now().toString(),
@@ -58,6 +79,7 @@ export class TeacherService {
    * Add student to class
    */
   static addStudentToClass(classId, childId) {
+    this.requireAuth();
     const classes = this.getClasses();
     const classIndex = classes.findIndex(c => c.id === classId);
     if (classIndex !== -1 && !classes[classIndex].studentIds.includes(childId)) {
@@ -72,6 +94,7 @@ export class TeacherService {
    * Remove student from class
    */
   static removeStudentFromClass(classId, childId) {
+    this.requireAuth();
     const classes = this.getClasses();
     const classIndex = classes.findIndex(c => c.id === classId);
     if (classIndex !== -1) {
@@ -94,6 +117,7 @@ export class TeacherService {
    * Create an assignment
    */
   static createAssignment(assignmentData) {
+    this.requireAuth();
     const assignments = StorageService.get(ASSIGNMENTS_KEY, []);
     const assignment = {
       id: Date.now().toString(),
@@ -111,6 +135,7 @@ export class TeacherService {
    * Submit assignment
    */
   static submitAssignment(assignmentId, childId, data) {
+    this.requireAuth();
     const assignments = StorageService.get(ASSIGNMENTS_KEY, []);
     const assignment = assignments.find(a => a.id === assignmentId);
     if (assignment) {
@@ -128,6 +153,7 @@ export class TeacherService {
    * Grade assignment
    */
   static gradeAssignment(assignmentId, childId, grade, feedback) {
+    this.requireAuth();
     const assignments = StorageService.get(ASSIGNMENTS_KEY, []);
     const assignment = assignments.find(a => a.id === assignmentId);
     if (assignment && assignment.submissions[childId]) {
@@ -179,6 +205,7 @@ export class TeacherService {
    * Delete assignment
    */
   static deleteAssignment(assignmentId) {
+    this.requireAuth();
     const assignments = StorageService.get(ASSIGNMENTS_KEY, []);
     const filtered = assignments.filter(a => a.id !== assignmentId);
     StorageService.set(ASSIGNMENTS_KEY, filtered);

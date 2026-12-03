@@ -67,7 +67,7 @@ const ContinueLearning = () => {
           className="flex gap-4 overflow-x-auto pb-4 scrollbar-hide"
         >
           <motion.div
-            className="flex-shrink-0 w-64 md:w-72 bg-gradient-to-br from-gray-400 to-gray-300 rounded-2xl p-6 shadow-soft"
+            className="flex-shrink-0 w-64 md:w-72 bg-gradient-to-br from-gray-400 to-gray-300 rounded-2xl p-4 sm:p-6 shadow-soft"
           >
             <div className="text-4xl mb-3">📚</div>
             <p className="text-white font-bold text-lg">Your next lesson will appear here!</p>
@@ -99,7 +99,7 @@ const ContinueLearning = () => {
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.1 }}
-            className={`flex-shrink-0 w-64 md:w-72 bg-gradient-to-br ${getSubjectGradient(recommendation.subject)} rounded-2xl p-6 shadow-soft cursor-pointer hover:shadow-lg transform hover:scale-105 transition-all`}
+            className={`flex-shrink-0 w-64 md:w-72 bg-gradient-to-br ${getSubjectGradient(recommendation.subject)} rounded-2xl p-4 sm:p-6 shadow-soft cursor-pointer hover:shadow-lg transform hover:scale-105 transition-all`}
             onClick={handleContinue}
           >
             <div className="text-4xl mb-3">{getSubjectIcon(recommendation.subject)}</div>
@@ -115,7 +115,7 @@ const ContinueLearning = () => {
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.1 }}
-            className="flex-shrink-0 w-64 md:w-72 bg-gradient-to-br from-purple-400 to-pink-400 rounded-2xl p-6 shadow-soft cursor-pointer hover:shadow-lg transform hover:scale-105 transition-all"
+            className="flex-shrink-0 w-64 md:w-72 bg-gradient-to-br from-purple-400 to-pink-400 rounded-2xl p-4 sm:p-6 shadow-soft cursor-pointer hover:shadow-lg transform hover:scale-105 transition-all"
             onClick={() => navigate('/learn')}
           >
             <div className="text-4xl mb-3">🚀</div>

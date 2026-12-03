@@ -110,8 +110,8 @@ const GameHub = ({
         </div>
 
         {/* Filter Buttons */}
-        <div className="flex flex-wrap gap-2">
-          <div className="flex items-center gap-1">
+        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-hide">
+          <div className="flex shrink-0 items-center gap-1">
             <FaFilter className="text-gray-400 text-sm" />
             <span className="text-sm text-gray-500 dark:text-gray-400 mr-1">Difficulty:</span>
           </div>
@@ -119,7 +119,7 @@ const GameHub = ({
             <button
               key={diff.id}
               onClick={() => setFilterDifficulty(diff.id)}
-              className={`px-3 py-1 rounded-full text-xs font-medium transition-all duration-300 ${
+              className={`min-h-[44px] shrink-0 whitespace-nowrap px-3 py-2 rounded-full text-xs font-medium transition-all duration-300 ${
                 filterDifficulty === diff.id
                   ? 'bg-primary text-white'
                   : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
@@ -136,7 +136,7 @@ const GameHub = ({
         variants={staggerContainer}
         initial="initial"
         animate="animate"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6"
       >
         {filteredGames.map((game) => (
           <GameCard
@@ -167,7 +167,7 @@ const GameHub = ({
 
       {/* Progress Summary */}
       <div className="mt-8 p-4 bg-gradient-to-br from-blue-50 to-purple-50 dark:from-gray-800 dark:to-gray-700 rounded-2xl">
-        <div className="flex items-center justify-between flex-wrap gap-4">
+        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3">
             <FaTrophy className="text-3xl text-yellow-500" />
             <div>

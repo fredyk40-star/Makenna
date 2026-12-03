@@ -2370,12 +2370,12 @@ const FEATURED_PAGE_NOTES = {
   ],
   'e-story': [
     "Ellie packed a small bag before she walked to the watering hole with her friend. Her grown-up checked the path and reminded Ellie to stay back, because even a friendly wild elephant needs space. Ellie listened, held the grown-up's hand, and watched quietly.",
-    'The elephant took slow steps and used his trunk to smell the fresh water.',
-    'Ellie poured the water gently and watched the elephant drink happily.',
-    'The elephant splashed and trumpeted, and Ellie laughed with joy.',
-    'Ellie sat beside the elephant and shared her own water with him.',
-    'Other animals came to drink, and Ellie made sure the bowl was full.',
-    'Before they left, Ellie said thank you to her elephant friend.',
+    'The elephant took slow steps and used his trunk to smell the fresh, cool water in the big muddy bowl by the tall grass.',
+    'Ellie poured the water gently and watched the elephant drink happily, swishing its long trunk from side to side.',
+    'The elephant splashed and trumpeted, and Ellie laughed with joy as little water drops sparkled in the warm morning sun.',
+    'Ellie sat beside the elephant and shared her own water with him, feeling happy to help a big friend.',
+    'Other animals came to drink, and Ellie made sure the bowl was full for every thirsty creature at the watering hole.',
+    'Before they left, Ellie said thank you to her elephant friend and promised to visit again on another sunny day.',
     'Ellie walked home with a happy heart and a full water bottle. She waved goodbye to her friend and smiled before walking home safely.'
   ],
   'f-story': [

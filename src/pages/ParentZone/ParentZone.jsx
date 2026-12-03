@@ -156,7 +156,7 @@ const ParentZone = () => {
   const AchievementCard = ({ title, description, unlocked, icon: Icon }) => (
     <motion.div
       variants={itemVariants}
-      className={`p-4 rounded-xl ${unlocked ? 'bg-yellow-100 dark:bg-yellow-900/30' : 'bg-gray-100 dark:bg-gray-700'}`}
+      className={`p-3 sm:p-4 rounded-xl ${unlocked ? 'bg-yellow-100 dark:bg-yellow-900/30' : 'bg-gray-100 dark:bg-gray-700'}`}
     >
       <div className="flex items-center gap-3">
         <div className={`p-2 rounded-lg ${unlocked ? 'text-yellow-500' : 'text-gray-400'}`}>
@@ -166,7 +166,7 @@ const ParentZone = () => {
           <p className={`font-semibold ${unlocked ? 'text-gray-800 dark:text-white' : 'text-gray-500'}`}>
             {title}
           </p>
-          <p className="text-xs text-gray-500 dark:text-gray-400">{description}</p>
+          <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">{description}</p>
         </div>
       </div>
     </motion.div>
@@ -234,7 +234,7 @@ const ParentZone = () => {
       variants={containerVariants}
       initial="hidden"
       animate="visible"
-      className="space-y-6 pb-20"
+      className="space-y-6 px-3 pb-20 sm:px-4"
     >
       <motion.div variants={itemVariants}>
         <h1 className="font-baloo text-3xl md:text-4xl font-bold text-gray-800 dark:text-white flex items-center gap-3">
@@ -251,7 +251,7 @@ const ParentZone = () => {
       </motion.div>
 
       {/* Tab Navigation */}
-      <div className="flex gap-2 flex-wrap">
+      <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
         {[
           { id: 'overview', label: 'Overview', icon: FaChartLine },
           { id: 'achievements', label: 'Achievements', icon: FaStar },
@@ -261,7 +261,7 @@ const ParentZone = () => {
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-all ${
+            className={`flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap px-3 py-2 sm:px-4 rounded-lg transition-all ${
               activeTab === tab.id
                 ? 'bg-blue-600 text-white'
                 : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'
@@ -308,11 +308,11 @@ const ParentZone = () => {
             <h3 className="font-baloo text-xl font-bold text-gray-800 dark:text-white mb-4 flex items-center gap-2">
               <FaRegCalendarAlt /> Weekly Activity
             </h3>
-            <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
+            <div className="grid grid-cols-7 gap-1 sm:gap-2">
               {weeklyData.map((day, idx) => (
                 <div key={idx} className="min-w-0 text-center">
                   <p className="text-[10px] sm:text-xs text-gray-500 mb-1 truncate">{day.day}</p>
-                  <div className="bg-blue-100 dark:bg-blue-900/30 rounded h-14 sm:h-16 flex items-end justify-center p-1">
+                  <div className="bg-blue-100 dark:bg-blue-900/30 rounded h-16 sm:h-20 flex items-end justify-center p-1">
                     <div
                       className="bg-blue-500 rounded w-full"
                       style={{ height: `${Math.min(100, day.alphabet * 20)}%` }}
@@ -325,7 +325,7 @@ const ParentZone = () => {
           </motion.div>
 
           {/* What Makenna learned this week */}
-          <motion.div variants={itemVariants} className="p-6 bg-gradient-to-br from-blue-500 to-purple-500 rounded-2xl shadow-soft text-white">
+          <motion.div variants={itemVariants} className="p-4 sm:p-6 bg-gradient-to-br from-blue-500 to-purple-500 rounded-2xl shadow-soft text-white">
             <h3 className="font-baloo text-xl font-bold mb-2 flex items-center gap-2">
               <FaBookOpen /> What {currentChild?.fullName?.split(' ')[0] || 'Makenna'} learned this week
             </h3>
@@ -346,7 +346,7 @@ const ParentZone = () => {
           </motion.div>
 
           {/* Recent Activity */}
-          <motion.div variants={itemVariants} className="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft">
+          <motion.div variants={itemVariants} className="p-4 sm:p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft">
             <h3 className="font-baloo text-xl font-bold text-gray-800 dark:text-white mb-4 flex items-center gap-2">
               <FaStar className="text-yellow-400" /> Recent Activity
             </h3>
@@ -392,7 +392,7 @@ const ParentZone = () => {
       {/* Schedule Tab */}
       {activeTab === 'schedule' && (
         <div className="space-y-4">
-          <motion.div variants={itemVariants} className="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft">
+          <motion.div variants={itemVariants} className="p-4 sm:p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft">
             <h3 className="font-baloo text-xl font-bold text-gray-800 dark:text-white mb-4 flex items-center gap-2">
               <FaClock /> Daily Time Limit
             </h3>
@@ -418,7 +418,7 @@ const ParentZone = () => {
                 <button
                   key={day}
                   onClick={() => toggleLockDay(day)}
-                  className={`p-2 sm:p-3 text-sm sm:text-base rounded-lg transition-all ${
+                  className={`min-h-[44px] px-2 py-2 sm:p-3 text-sm sm:text-base rounded-lg transition-all ${
                     lockedDays.includes(day)
                       ? 'bg-red-500 text-white'
                       : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300'
@@ -430,7 +430,7 @@ const ParentZone = () => {
             </div>
           </motion.div>
 
-          <motion.div variants={itemVariants} className="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft space-y-4">
+          <motion.div variants={itemVariants} className="p-4 sm:p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft space-y-3 sm:space-y-4">
             <h3 className="font-baloo text-xl font-bold text-gray-800 dark:text-white flex items-center gap-2">
               <FaShieldAlt /> Safety &amp; Content
             </h3>
@@ -444,7 +444,7 @@ const ParentZone = () => {
                 <button
                   type="button"
                   onClick={() => handleSafeSettingChange(option.key, !safeSettings[option.key])}
-                  className={`px-4 py-1 rounded-full text-sm font-semibold ${
+                  className={`min-h-[44px] px-4 py-2 rounded-full text-sm font-semibold ${
                     safeSettings[option.key] ? 'bg-green-500 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'
                   }`}
                 >
@@ -461,7 +461,7 @@ const ParentZone = () => {
                 <button
                   type="button"
                   onClick={() => handleToggleGamification(option.key)}
-                  className={`px-4 py-1 rounded-full text-sm font-semibold ${
+                  className={`min-h-[44px] px-4 py-2 rounded-full text-sm font-semibold ${
                     GamificationService.getState(currentChild?.childId || '')[option.key] !== false
                       ? 'bg-green-500 text-white'
                       : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'
@@ -477,7 +477,7 @@ const ParentZone = () => {
 
       {/* Reports Tab */}
       {activeTab === 'reports' && (
-        <motion.div variants={itemVariants} className="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft">
+        <motion.div variants={itemVariants} className="p-4 sm:p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft">
           <h3 className="font-baloo text-xl font-bold text-gray-800 dark:text-white mb-4 flex items-center gap-2">
             <FaFileExport /> Export Progress Report
           </h3>
@@ -487,13 +487,13 @@ const ParentZone = () => {
           <div className="flex flex-wrap gap-3">
             <button
               onClick={handleExportReport}
-              className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg flex items-center gap-2"
+              className="min-h-[44px] px-4 sm:px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg flex items-center gap-2"
             >
               <FaDownload /> Export JSON
             </button>
             <button
               onClick={() => window.print()}
-              className="px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-lg flex items-center gap-2"
+              className="min-h-[44px] px-4 sm:px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-lg flex items-center gap-2"
             >
               <FaFileExport /> Print / Save PDF
             </button>

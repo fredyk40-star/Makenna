@@ -76,7 +76,7 @@ const TopBar = () => {
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.9 }}
             onClick={toggleTheme}
-            className="p-2 rounded-xl bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-yellow-400 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
+            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-yellow-400 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
           >
             <AnimatePresence mode="wait" initial={false}>
@@ -96,7 +96,7 @@ const TopBar = () => {
           <NotificationBell />
 
           {/* Profile */}
-          <Link to="/profile" aria-label="Go to profile">
+          <Link to="/profile" aria-label="Go to profile" className="flex min-h-[44px] min-w-[44px] items-center justify-center">
             <motion.div
               whileHover={{ scale: 1.1, rotate: -5 }}
               whileTap={{ scale: 0.95 }}

@@ -1,13 +1,49 @@
 /**
  * Game Progress Service - Track game progress and achievements
+ * Child-scoped: data keyed per active child to prevent cross-child bleed.
  */
+import { ChildAccountService } from './ChildAccountService';
+
+const LEGACY_PROGRESS = 'game_progress';
+const LEGACY_ACHIEVEMENTS = 'game_achievements';
+const LEGACY_STATS = 'game_stats';
 
 export class GameProgressService {
-  constructor() {
+  constructor(childId = null) {
+    this.childId = null;
+    this.progress = {};
+    this.achievements = {};
+    this.stats = {};
+    this.setChild(childId || this.resolveActiveChildId());
+  }
+
+  resolveActiveChildId() {
+    try {
+      return ChildAccountService.getActiveChildId() || null;
+    } catch {
+      return null;
+    }
+  }
+
+  key(base, childId = this.childId) {
+    return childId ? `${base}_${String(childId).toLowerCase()}` : base;
+  }
+
+  setChild(childId = null) {
+    const normalized = childId ? String(childId).toLowerCase() : null;
+    if (this.childId === normalized) return;
+    this.childId = normalized;
     this.progress = {};
     this.achievements = {};
     this.stats = {};
     this.loadFromStorage();
+  }
+
+  ensureActiveChild() {
+    const active = this.resolveActiveChildId();
+    if (active !== this.childId) {
+      this.setChild(active);
+    }
   }
 
   /**
@@ -15,13 +51,26 @@ export class GameProgressService {
    */
   loadFromStorage() {
     try {
-      const progress = localStorage.getItem('game_progress');
+      const progressKey = this.key(LEGACY_PROGRESS);
+      const achievementsKey = this.key(LEGACY_ACHIEVEMENTS);
+      const statsKey = this.key(LEGACY_STATS);
+
+      let progress = localStorage.getItem(progressKey);
+      let achievements = localStorage.getItem(achievementsKey);
+      let stats = localStorage.getItem(statsKey);
+
+      // One-time migration from legacy global keys
+      if (this.childId && !progress && !achievements && !stats) {
+        progress = localStorage.getItem(LEGACY_PROGRESS);
+        achievements = localStorage.getItem(LEGACY_ACHIEVEMENTS);
+        stats = localStorage.getItem(LEGACY_STATS);
+        if (progress) localStorage.setItem(progressKey, progress);
+        if (achievements) localStorage.setItem(achievementsKey, achievements);
+        if (stats) localStorage.setItem(statsKey, stats);
+      }
+
       if (progress) this.progress = JSON.parse(progress);
-      
-      const achievements = localStorage.getItem('game_achievements');
       if (achievements) this.achievements = JSON.parse(achievements);
-      
-      const stats = localStorage.getItem('game_stats');
       if (stats) this.stats = JSON.parse(stats);
     } catch (error) {
       console.warn('Failed to load game progress:', error);
@@ -33,9 +82,9 @@ export class GameProgressService {
    */
   saveToStorage() {
     try {
-      localStorage.setItem('game_progress', JSON.stringify(this.progress));
-      localStorage.setItem('game_achievements', JSON.stringify(this.achievements));
-      localStorage.setItem('game_stats', JSON.stringify(this.stats));
+      localStorage.setItem(this.key(LEGACY_PROGRESS), JSON.stringify(this.progress));
+      localStorage.setItem(this.key(LEGACY_ACHIEVEMENTS), JSON.stringify(this.achievements));
+      localStorage.setItem(this.key(LEGACY_STATS), JSON.stringify(this.stats));
     } catch (error) {
       console.warn('Failed to save game progress:', error);
     }
@@ -45,7 +94,7 @@ export class GameProgressService {
    * Record game progress
    */
   recordProgress(gameId, data) {
-    if (!this.progress[gameId]) {
+    this.ensureActiveChild();    if (!this.progress[gameId]) {
       this.progress[gameId] = {
         plays: 0,
         completed: 0,
@@ -95,7 +144,7 @@ export class GameProgressService {
    * Check and unlock achievements
    */
   checkAchievements(gameId, data) {
-    const achievements = {
+    this.ensureActiveChild();    const achievements = {
       'first_game': {
         id: 'first_game',
         title: 'First Adventure!',
@@ -176,7 +225,7 @@ export class GameProgressService {
    * Update global stats
    */
   updateStats(data) {
-    if (!this.stats.totalGames) {
+    this.ensureActiveChild();    if (!this.stats.totalGames) {
       this.stats = {
         totalGames: 0,
         totalStars: 0,
@@ -222,42 +271,42 @@ export class GameProgressService {
    * Get progress for a game
    */
   getGameProgress(gameId) {
-    return this.progress[gameId] || null;
+    this.ensureActiveChild();    return this.progress[gameId] || null;
   }
 
   /**
    * Get all progress
    */
   getAllProgress() {
-    return this.progress;
+    this.ensureActiveChild();    return this.progress;
   }
 
   /**
    * Get unlocked achievements
    */
   getAchievements() {
-    return Object.values(this.achievements).filter(a => a.unlocked);
+    this.ensureActiveChild();    return Object.values(this.achievements).filter(a => a.unlocked);
   }
 
   /**
    * Get all achievements
    */
   getAllAchievements() {
-    return this.achievements;
+    this.ensureActiveChild();    return this.achievements;
   }
 
   /**
    * Get stats
    */
   getStats() {
-    return this.stats;
+    this.ensureActiveChild();    return this.stats;
   }
 
   /**
    * Get total plays
    */
   getTotalPlays() {
-    let total = 0;
+    this.ensureActiveChild();    let total = 0;
     for (const gameId in this.progress) {
       total += this.progress[gameId].plays || 0;
     }
@@ -268,14 +317,14 @@ export class GameProgressService {
    * Get total stars
    */
   getTotalStars() {
-    return this.stats.totalStars || 0;
+    this.ensureActiveChild();    return this.stats.totalStars || 0;
   }
 
   /**
    * Get completed games count
    */
   getCompletedGames() {
-    let completed = 0;
+    this.ensureActiveChild();    let completed = 0;
     for (const gameId in this.progress) {
       completed += this.progress[gameId].completed || 0;
     }
@@ -286,14 +335,14 @@ export class GameProgressService {
    * Get streak
    */
   getStreak() {
-    return this.stats.dailyStreak || 0;
+    this.ensureActiveChild();    return this.stats.dailyStreak || 0;
   }
 
   /**
    * Reset progress for a game
    */
   resetGame(gameId) {
-    delete this.progress[gameId];
+    this.ensureActiveChild();    delete this.progress[gameId];
     this.saveToStorage();
   }
 
@@ -301,7 +350,7 @@ export class GameProgressService {
    * Reset all progress
    */
   resetAll() {
-    this.progress = {};
+    this.ensureActiveChild();    this.progress = {};
     this.achievements = {};
     this.stats = {};
     this.saveToStorage();

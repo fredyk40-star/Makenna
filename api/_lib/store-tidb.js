@@ -36,6 +36,10 @@ const COLUMNS = {
   developer_trash: new Set([
     'child_id', 'full_name', 'avatar', 'progress', 'settings', 'created_at', 'deleted_at',
   ]),
+  learning_videos: new Set([
+    'id', 'title', 'description', 'category', 'source_type', 'video_url',
+    'storage_path', 'captions_url', 'published', 'created_at', 'updated_at',
+  ]),
 };
 
 const ALL_COLUMNS = new Set(Object.values(COLUMNS).flatMap(columns => [...columns]));
@@ -330,6 +334,16 @@ export function createTiDBStore(poolOverride = null) {
     listDeveloperTrash: async () => selectRows('developer_trash', [], { orderBy: 'deleted_at' }),
     deleteDeveloperTrash: async (childId) => {
       await deleteRows('developer_trash', [{ column: 'child_id', value: childId }]);
+    },
+
+    // Child-facing video library content
+    findLearningVideo: async (id) => (await selectRows('learning_videos', [
+      { column: 'id', value: id },
+    ], { limit: 1 }))[0] || null,
+    listLearningVideos: async () => selectRows('learning_videos', [], { orderBy: 'created_at' }),
+    upsertLearningVideo: async (row) => upsertRows('learning_videos', [row], ['id']),
+    deleteLearningVideo: async (id) => {
+      await deleteRows('learning_videos', [{ column: 'id', value: id }]);
     },
   };
 }

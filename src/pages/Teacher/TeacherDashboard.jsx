@@ -90,15 +90,34 @@ const TeacherDashboard = () => {
     !selectedClass?.studentIds?.includes(account.childId)
   ));
 
-  const handleCreateClass = () => {
+  const authorizeTeacherAction = async (action, payload = {}) => {
+    await TeacherService.authorize();
+    try {
+      await fetch('/api/teacher', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${(await import('../../services/TeacherAuthService')).default.getToken()}`,
+        },
+        body: JSON.stringify({ action, ...payload }),
+      });
+    } catch { /* server audit is best-effort */ }
+  };
+
+  const handleCreateClass = async () => {
     if (!newClass.name.trim()) return;
-    TeacherService.createClass({
-      name: newClass.name.trim(),
-      description: newClass.description.trim(),
-    });
-    setNewClass({ name: '', description: '' });
-    setShowCreateClass(false);
-    loadData();
+    try {
+      await authorizeTeacherAction('create_class', { name: newClass.name.trim() });
+      TeacherService.createClass({
+        name: newClass.name.trim(),
+        description: newClass.description.trim(),
+      });
+      setNewClass({ name: '', description: '' });
+      setShowCreateClass(false);
+      loadData();
+    } catch (err) {
+      console.warn('Teacher action failed:', err);
+    }
   };
 
   const handleTemplateChange = (value) => {
@@ -111,33 +130,48 @@ const TeacherDashboard = () => {
     }));
   };
 
-  const handleCreateAssignment = () => {
+  const handleCreateAssignment = async () => {
     if (!newAssignment.title.trim() || !newAssignment.classId) return;
     const template = curriculumUnits.find(item => item.id === newAssignment.templateId);
-    TeacherService.createAssignment({
-      ...newAssignment,
-      title: newAssignment.title.trim(),
-      description: newAssignment.description.trim(),
-      subject: template?.subject || '',
-      curriculumId: template?.id || '',
-      path: template ? ClassroomService.getActivityPath(template.lesson) : '',
-    });
-    setNewAssignment({ title: '', description: '', dueDate: '', classId: '', templateId: '' });
-    setShowCreateAssignment(false);
-    loadData();
+    try {
+      await authorizeTeacherAction('create_assignment', { classId: newAssignment.classId, title: newAssignment.title.trim() });
+      TeacherService.createAssignment({
+        ...newAssignment,
+        title: newAssignment.title.trim(),
+        description: newAssignment.description.trim(),
+        subject: template?.subject || '',
+        curriculumId: template?.id || '',
+        path: template ? ClassroomService.getActivityPath(template.lesson) : '',
+      });
+      setNewAssignment({ title: '', description: '', dueDate: '', classId: '', templateId: '' });
+      setShowCreateAssignment(false);
+      loadData();
+    } catch (err) {
+      console.warn('Teacher action failed:', err);
+    }
   };
 
-  const handleAddStudent = () => {
+  const handleAddStudent = async () => {
     if (!classId || !studentToAdd) return;
-    TeacherService.addStudentToClass(classId, studentToAdd);
-    setStudentToAdd('');
-    loadData();
+    try {
+      await authorizeTeacherAction('add_student', { classId, studentId: studentToAdd });
+      TeacherService.addStudentToClass(classId, studentToAdd);
+      setStudentToAdd('');
+      loadData();
+    } catch (err) {
+      console.warn('Teacher action failed:', err);
+    }
   };
 
-  const handleRemoveStudent = (childId) => {
+  const handleRemoveStudent = async (childId) => {
     if (!classId) return;
-    TeacherService.removeStudentFromClass(classId, childId);
-    loadData();
+    try {
+      await authorizeTeacherAction('remove_student', { classId, studentId: childId });
+      TeacherService.removeStudentFromClass(classId, childId);
+      loadData();
+    } catch (err) {
+      console.warn('Teacher action failed:', err);
+    }
   };
 
   const handleGenerate = (kind) => {
@@ -168,7 +202,7 @@ const TeacherDashboard = () => {
       <motion.div
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="max-w-6xl mx-auto"
+        className="max-w-6xl mx-auto px-3 sm:px-4"
       >
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -181,13 +215,13 @@ const TeacherDashboard = () => {
           </div>
         </div>
 
-        <div className="flex gap-2 mb-6 flex-wrap">
+        <div className="mb-6 flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
           {tabs.map(tab => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-all ${
+              className={`flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap px-4 py-2 rounded-lg transition-all ${
                 activeTab === tab.id
                   ? 'bg-blue-600 text-white'
                   : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'
@@ -249,12 +283,12 @@ const TeacherDashboard = () => {
                       Link existing child accounts; progress shown here is live.
                     </p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
                     <select
                       aria-label="Choose a child to add"
                       value={studentToAdd}
                       onChange={event => setStudentToAdd(event.target.value)}
-                      className="px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600"
+                      className="min-w-0 flex-1 px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600"
                     >
                       <option value="">Select child</option>
                       {availableStudents.map(account => (
@@ -267,7 +301,7 @@ const TeacherDashboard = () => {
                       type="button"
                       onClick={handleAddStudent}
                       disabled={!studentToAdd}
-                      className="px-4 py-2 bg-green-600 text-white rounded-lg flex items-center gap-2 disabled:opacity-50"
+                      className="min-h-[44px] justify-center px-4 py-2 bg-green-600 text-white rounded-lg flex items-center gap-2 disabled:opacity-50"
                     >
                       <FaUserPlus /> Add
                     </button>
@@ -277,41 +311,66 @@ const TeacherDashboard = () => {
                 {roster.length === 0 ? (
                   <p className="text-gray-500 dark:text-gray-400 mt-4">No children linked yet.</p>
                 ) : (
-                  <div className="overflow-x-auto mt-4">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="border-b dark:border-gray-700 text-left">
-                          <th className="py-2">Name</th>
-                          <th className="py-2">Lessons</th>
-                          <th className="py-2">Accuracy</th>
-                          <th className="py-2">Stars</th>
-                          <th className="py-2">Streak</th>
-                          <th className="py-2">Action</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {roster.map(student => (
-                          <tr key={student.id} className="border-b dark:border-gray-700">
-                            <td className="py-2 font-semibold text-gray-800 dark:text-white">{student.name}</td>
-                            <td className="py-2">{student.lessons}</td>
-                            <td className="py-2">{student.accuracy}%</td>
-                            <td className="py-2">{student.stars}</td>
-                            <td className="py-2">{student.streak} days</td>
-                            <td className="py-2">
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveStudent(student.id)}
-                                className="text-red-600 hover:underline"
-                                aria-label={`Remove ${student.name}`}
-                              >
-                                <FaTrash />
-                              </button>
-                            </td>
+                  <>
+                    <div className="mt-4 space-y-3 md:hidden">
+                      {roster.map(student => (
+                        <article key={student.id} className="rounded-xl border border-gray-200 dark:border-gray-700 p-4">
+                          <div className="flex items-start justify-between gap-3">
+                            <h4 className="font-semibold text-gray-800 dark:text-white">{student.name}</h4>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveStudent(student.id)}
+                              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30"
+                              aria-label={`Remove ${student.name}`}
+                            >
+                              <FaTrash />
+                            </button>
+                          </div>
+                          <dl className="mt-2 grid grid-cols-2 gap-2 text-sm text-gray-600 dark:text-gray-300">
+                            <div><dt className="text-xs text-gray-500">Lessons</dt><dd>{student.lessons}</dd></div>
+                            <div><dt className="text-xs text-gray-500">Accuracy</dt><dd>{student.accuracy}%</dd></div>
+                            <div><dt className="text-xs text-gray-500">Stars</dt><dd>{student.stars}</dd></div>
+                            <div><dt className="text-xs text-gray-500">Streak</dt><dd>{student.streak} days</dd></div>
+                          </dl>
+                        </article>
+                      ))}
+                    </div>
+                    <div className="mt-4 hidden overflow-x-auto md:block">
+                      <table className="w-full text-sm">
+                        <thead>
+                          <tr className="border-b dark:border-gray-700 text-left">
+                            <th className="py-2">Name</th>
+                            <th className="py-2">Lessons</th>
+                            <th className="py-2">Accuracy</th>
+                            <th className="py-2">Stars</th>
+                            <th className="py-2">Streak</th>
+                            <th className="py-2">Action</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                        </thead>
+                        <tbody>
+                          {roster.map(student => (
+                            <tr key={student.id} className="border-b dark:border-gray-700">
+                              <td className="py-2 font-semibold text-gray-800 dark:text-white">{student.name}</td>
+                              <td className="py-2">{student.lessons}</td>
+                              <td className="py-2">{student.accuracy}%</td>
+                              <td className="py-2">{student.stars}</td>
+                              <td className="py-2">{student.streak} days</td>
+                              <td className="py-2">
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveStudent(student.id)}
+                                  className="text-red-600 hover:underline"
+                                  aria-label={`Remove ${student.name}`}
+                                >
+                                  <FaTrash />
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
                 )}
               </div>
             )}
@@ -376,7 +435,21 @@ const TeacherDashboard = () => {
         {activeTab === 'students' && (
           <div className="space-y-4">
             <h2 className="text-2xl font-bold text-gray-800 dark:text-white">All Students</h2>
-            <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4 overflow-x-auto">
+            <div className="space-y-3 md:hidden">
+              {allStudents.map(student => (
+                <article key={student.id} className="rounded-xl bg-white dark:bg-gray-800 p-4 shadow-lg">
+                  <h3 className="font-semibold text-gray-800 dark:text-white">{student.name}</h3>
+                  <p className="mt-1 break-all font-mono text-xs text-gray-500 dark:text-gray-400">{student.id}</p>
+                  <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
+                    <div><dt className="text-xs text-gray-500">Lessons</dt><dd>{student.lessons}</dd></div>
+                    <div><dt className="text-xs text-gray-500">Accuracy</dt><dd>{student.accuracy}%</dd></div>
+                    <div><dt className="text-xs text-gray-500">Stars</dt><dd>{student.stars}</dd></div>
+                  </dl>
+                </article>
+              ))}
+              {allStudents.length === 0 && <p className="py-4 text-center text-gray-500">No child accounts yet.</p>}
+            </div>
+            <div className="hidden overflow-x-auto rounded-xl bg-white p-4 shadow-lg dark:bg-gray-800 md:block">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b dark:border-gray-700 text-left">
@@ -437,18 +510,20 @@ const TeacherDashboard = () => {
                   <h3 className="font-bold text-lg text-gray-800 dark:text-white mb-4">
                     Last 7 days — lessons per day
                   </h3>
-                  <div className="flex items-end gap-2 h-40">
-                    {classProgress.daily.map(day => (
-                      <div key={day.date} className="flex-1 flex flex-col items-center justify-end h-full">
-                        <span className="text-xs text-gray-500 mb-1">{day.lessons}</span>
-                        <div
-                          className="w-full bg-blue-500 rounded-t"
-                          style={{ height: `${Math.min(100, day.lessons * 20)}%` }}
-                          title={`${day.lessons} lessons · ${day.accuracy}% accuracy`}
-                        />
-                        <span className="text-xs text-gray-500 mt-1">{day.day}</span>
-                      </div>
-                    ))}
+                  <div className="overflow-x-auto pb-2">
+                    <div className="flex h-40 min-w-[420px] items-end gap-2 sm:min-w-0">
+                      {classProgress.daily.map(day => (
+                        <div key={day.date} className="flex h-full flex-1 flex-col items-center justify-end">
+                          <span className="mb-1 text-xs text-gray-500">{day.lessons}</span>
+                          <div
+                            className="w-full rounded-t bg-blue-500"
+                            style={{ height: `${Math.min(100, day.lessons * 20)}%` }}
+                            title={`${day.lessons} lessons · ${day.accuracy}% accuracy`}
+                          />
+                          <span className="mt-1 text-xs text-gray-500">{day.day}</span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
 
@@ -614,7 +689,7 @@ const TeacherDashboard = () => {
 
       {showCreateClass && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-xl p-6 w-full max-w-md">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-4 dark:bg-gray-800 sm:p-6">
             <h3 className="text-xl font-bold mb-4 text-gray-800 dark:text-white">Create New Class</h3>
             <div className="space-y-3">
               <input
@@ -631,18 +706,18 @@ const TeacherDashboard = () => {
                 className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 h-24"
               />
             </div>
-            <div className="flex gap-2 mt-4">
+            <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row">
               <button
                 type="button"
                 onClick={handleCreateClass}
-                className="flex-1 py-2 bg-blue-600 text-white rounded-lg"
+                className="min-h-[44px] flex-1 py-2 bg-blue-600 text-white rounded-lg"
               >
                 Create
               </button>
               <button
                 type="button"
                 onClick={() => setShowCreateClass(false)}
-                className="flex-1 py-2 bg-gray-300 dark:bg-gray-600 rounded-lg"
+                className="min-h-[44px] flex-1 py-2 bg-gray-300 dark:bg-gray-600 rounded-lg"
               >
                 Cancel
               </button>
@@ -653,7 +728,7 @@ const TeacherDashboard = () => {
 
       {showCreateAssignment && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-xl p-6 w-full max-w-md">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-4 dark:bg-gray-800 sm:p-6">
             <h3 className="text-xl font-bold mb-4 text-gray-800 dark:text-white">Create Assignment</h3>
             <div className="space-y-3">
               <select
@@ -699,18 +774,18 @@ const TeacherDashboard = () => {
                 ))}
               </select>
             </div>
-            <div className="flex gap-2 mt-4">
+            <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row">
               <button
                 type="button"
                 onClick={handleCreateAssignment}
-                className="flex-1 py-2 bg-blue-600 text-white rounded-lg"
+                className="min-h-[44px] flex-1 py-2 bg-blue-600 text-white rounded-lg"
               >
                 Create
               </button>
               <button
                 type="button"
                 onClick={() => setShowCreateAssignment(false)}
-                className="flex-1 py-2 bg-gray-300 dark:bg-gray-600 rounded-lg"
+                className="min-h-[44px] flex-1 py-2 bg-gray-300 dark:bg-gray-600 rounded-lg"
               >
                 Cancel
               </button>

@@ -90,7 +90,7 @@ const NumbersHome = () => {
             </div>
             <Link
               to="/numbers/mastery"
-              className="ml-auto inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/80 dark:bg-gray-700/80 text-gray-700 dark:text-gray-200 text-sm font-semibold hover:bg-white dark:hover:bg-gray-600 transition-colors"
+              className="ml-auto inline-flex min-h-[44px] items-center gap-2 px-4 py-2 rounded-xl bg-white/80 dark:bg-gray-700/80 text-gray-700 dark:text-gray-200 text-sm font-semibold hover:bg-white dark:hover:bg-gray-600 transition-colors"
             >
               <FaTrophy className="text-yellow-500" />
               Mastery dashboard
@@ -124,7 +124,7 @@ const NumbersHome = () => {
             <motion.button
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white font-bold shadow-soft hover:bg-primary-dark transition-colors"
+              className="inline-flex min-h-[44px] items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white font-bold shadow-soft hover:bg-primary-dark transition-colors"
             >
               <FaPlay /> Continue
             </motion.button>
@@ -147,7 +147,7 @@ const NumbersHome = () => {
         </div>
         <button
           onClick={() => setShowFavorites(!showFavorites)}
-          className={`px-4 py-3 rounded-xl font-medium transition-all duration-300 flex items-center justify-center gap-2 ${
+          className={`min-h-[44px] px-4 py-3 rounded-xl font-medium transition-all duration-300 flex items-center justify-center gap-2 ${
             showFavorites
               ? 'bg-yellow-500 text-white'
               : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700'

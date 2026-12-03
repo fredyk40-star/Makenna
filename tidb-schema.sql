@@ -112,6 +112,26 @@ CREATE TABLE IF NOT EXISTS developer_trash (
   deleted_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
 );
 
+CREATE TABLE IF NOT EXISTS learning_videos (
+  id CHAR(36) NOT NULL PRIMARY KEY,
+  title VARCHAR(120) NOT NULL,
+  description VARCHAR(500) NOT NULL DEFAULT '',
+  category VARCHAR(40) NOT NULL DEFAULT 'General',
+  source_type VARCHAR(16) NOT NULL,
+  video_url TEXT NOT NULL,
+  storage_path VARCHAR(512) NULL,
+  captions_url TEXT NULL,
+  published TINYINT(1) NOT NULL DEFAULT 1,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+);
+
+ALTER TABLE learning_videos
+  ADD COLUMN IF NOT EXISTS captions_url TEXT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_learning_videos_published_created
+  ON learning_videos (published, created_at);
+
 CREATE INDEX IF NOT EXISTS idx_developer_trash_deleted_at
   ON developer_trash (deleted_at DESC);
 

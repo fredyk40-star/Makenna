@@ -83,7 +83,7 @@ const ScienceLab = () => {
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ delay: index * 0.1 }}
                 whileHover={{ scale: activity.status === 'coming-soon' ? 1 : 1.05, y: activity.status === 'coming-soon' ? 0 : -5 }}
-                className={`relative bg-gradient-to-br ${activity.color} rounded-2xl p-6 shadow-soft text-white h-full flex flex-col justify-between ${
+                className={`relative bg-gradient-to-br ${activity.color} rounded-2xl p-4 sm:p-6 shadow-soft text-white h-full flex flex-col justify-between ${
                   isCompleted ? 'ring-2 ring-green-400' : ''
                 }`}
               >
@@ -115,7 +115,7 @@ const ScienceLab = () => {
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-soft"
+        className="bg-white dark:bg-gray-800 rounded-2xl p-4 sm:p-6 shadow-soft"
       >
         <h3 className="font-baloo text-xl font-bold text-gray-800 dark:text-white mb-4 flex items-center gap-2">
           <FaBook /> Science Facts Journal
@@ -123,7 +123,7 @@ const ScienceLab = () => {
         {collectedFacts.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-64 overflow-y-auto">
             {collectedFacts.map((fact) => (
-              <div key={fact.id} className="p-3 bg-blue-50 dark:bg-blue-900/30 rounded-lg text-sm">
+              <div key={fact.id} className="p-4 bg-blue-50 dark:bg-blue-900/30 rounded-lg text-sm">
                 📚 {fact.text}
               </div>
             ))}

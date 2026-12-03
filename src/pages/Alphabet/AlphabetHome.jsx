@@ -143,7 +143,7 @@ const AlphabetHome = () => {
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             onClick={() => setSelectedCategory(category.id)}
-            className={`px-4 py-2 rounded-xl font-semibold text-sm whitespace-nowrap transition-all duration-300 ${
+            className={`min-h-[44px] px-4 py-2 rounded-xl font-semibold text-sm whitespace-nowrap transition-all duration-300 ${
               selectedCategory === category.id
                 ? 'bg-primary text-white shadow-glow'
                 : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'

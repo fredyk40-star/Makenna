@@ -18,7 +18,7 @@ const BottomNav = () => {
 
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 z-40 px-2 pb-4 pt-2"
+      className="fixed bottom-0 left-0 right-0 z-40 px-2 pb-4 pt-2 safe-area-padding"
       role="navigation"
       aria-label="Main navigation"
     >
@@ -49,7 +49,7 @@ const BottomNav = () => {
                     aria-hidden="true"
                   />
 
-                  <span className={`text-[10px] font-medium mt-0.5 transition-colors duration-200 ${
+                  <span className={`text-[11px] leading-tight font-medium mt-0.5 transition-colors duration-200 ${
                     isActive
                       ? 'text-primary dark:text-blue-400'
                       : 'text-gray-400 dark:text-gray-500'
@@ -92,7 +92,7 @@ const BottomNav = () => {
                   aria-hidden="true"
                 />
 
-                <span className={`text-[10px] font-medium mt-0.5 transition-colors duration-200 ${
+                <span className={`text-[11px] leading-tight font-medium mt-0.5 transition-colors duration-200 ${
                   isActiveRoute(location.pathname, ROUTES.TEACHER)
                     ? 'text-primary dark:text-blue-400'
                     : 'text-gray-400 dark:text-gray-500'

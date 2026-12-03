@@ -22,10 +22,10 @@ const AnswerButton = ({ option, onClick, selected, isCorrect, variant = '' }) =>
       type="button"
       onClick={onClick}
       aria-label={option.label}
-      className={`flex flex-col items-center justify-center gap-2 p-4 min-h-[96px] border-2 rounded-2xl shadow-soft transition-all duration-200 hover:scale-105 ${stateClass} ${variant}`}
+      className={`flex flex-col items-center justify-center gap-2 p-3 sm:p-4 min-h-[72px] sm:min-h-[96px] border-2 rounded-2xl shadow-soft transition-all duration-200 hover:scale-105 ${stateClass} ${variant}`}
     >
       <span
-        className="text-4xl leading-none"
+        className="text-3xl leading-none sm:text-4xl"
         style={option.colorHex ? { color: option.colorHex } : undefined}
         aria-hidden="true"
       >
@@ -81,7 +81,7 @@ const ChoiceGame = ({ data, onFinish }) => {
   };
 
   const variantClass = data.variant === 'bubble'
-    ? 'rounded-full aspect-square min-h-[100px] bg-gradient-to-br from-sky-300 to-blue-500 text-white border-white/40'
+    ? 'rounded-full aspect-square min-h-[80px] sm:min-h-[100px] bg-gradient-to-br from-sky-300 to-blue-500 text-white border-white/40'
     : data.variant === 'shadow'
       ? 'shadow-inner'
       : '';
@@ -158,7 +158,7 @@ const MemoryGame = ({ data, onFinish }) => {
       <p className="text-center text-sm text-gray-500 dark:text-gray-400">
         Pairs: {matched.length}/{data.pairs.length} · Attempts: {attempts}
       </p>
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-3 gap-2 min-[400px]:grid-cols-4 sm:gap-3">
         {cards.map((card) => {
           const isFlipped = flipped.includes(card.key) || matched.includes(card.matchKey);
           return (
@@ -167,7 +167,7 @@ const MemoryGame = ({ data, onFinish }) => {
               key={card.key}
               onClick={() => handleFlip(card)}
               aria-label={isFlipped ? card.label : 'Hidden card'}
-              className={`flex items-center justify-center min-h-[80px] rounded-2xl border-2 text-3xl shadow-soft transition-all duration-200 ${
+              className={`flex items-center justify-center min-h-[64px] sm:min-h-[80px] rounded-2xl border-2 text-2xl sm:text-3xl shadow-soft transition-all duration-200 ${
                 isFlipped
                   ? 'bg-white dark:bg-gray-700 border-primary'
                   : 'bg-gradient-to-br from-purple-400 to-pink-400 border-white/40 text-white hover:scale-105'
@@ -219,7 +219,7 @@ const SequenceGame = ({ data, onFinish }) => {
             key={item.id}
             onClick={() => handleTap(item)}
             aria-label={`Step ${itemIndex + 1}: ${item.label}`}
-            className={`min-w-[64px] min-h-[64px] rounded-2xl border-2 text-2xl font-bold shadow-soft transition-all hover:scale-105 ${
+            className={`min-w-[48px] min-h-[48px] px-2 sm:min-w-[64px] sm:min-h-[64px] rounded-2xl border-2 text-xl sm:text-2xl font-bold shadow-soft transition-all hover:scale-105 ${
               itemIndex < position
                 ? 'bg-green-100 dark:bg-green-900/40 border-green-500 text-green-700 dark:text-green-300'
                 : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-800 dark:text-white'
@@ -272,7 +272,7 @@ const SortGame = ({ data, onFinish }) => {
             key={item.id}
             onClick={() => setActiveItem(item.id)}
             aria-pressed={activeItem === item.id}
-            className={`min-w-[64px] min-h-[64px] rounded-2xl border-2 text-xl font-bold transition-all hover:scale-105 ${
+            className={`min-w-[48px] min-h-[48px] px-2 sm:min-w-[64px] sm:min-h-[64px] rounded-2xl border-2 text-lg sm:text-xl font-bold transition-all hover:scale-105 ${
               placed[item.id]
                 ? 'bg-green-100 dark:bg-green-900/40 border-green-500 text-green-700 dark:text-green-300 opacity-70'
                 : activeItem === item.id
@@ -291,7 +291,7 @@ const SortGame = ({ data, onFinish }) => {
             key={bin.id}
             onClick={() => handleBin(bin)}
             disabled={!activeItem}
-            className="px-6 py-3 rounded-2xl bg-blue-100 dark:bg-blue-900/40 border-2 border-blue-400 text-blue-800 dark:text-blue-200 font-semibold disabled:opacity-50"
+            className="min-h-[48px] max-w-full px-3 py-3 sm:px-6 rounded-2xl bg-blue-100 dark:bg-blue-900/40 border-2 border-blue-400 text-blue-800 dark:text-blue-200 font-semibold disabled:opacity-50"
           >
             {bin.visual} {bin.label}
           </button>
@@ -345,7 +345,7 @@ const BingoGame = ({ data, onFinish }) => {
             key={letter}
             onClick={() => handleSquare(letter)}
             aria-label={`Letter ${letter}`}
-            className={`min-h-[72px] rounded-2xl border-2 text-3xl font-bold shadow-soft transition-all hover:scale-105 ${
+            className={`min-h-[56px] sm:min-h-[72px] rounded-2xl border-2 text-2xl sm:text-3xl font-bold shadow-soft transition-all hover:scale-105 ${
               marked.includes(letter)
                 ? 'bg-green-100 dark:bg-green-900/40 border-green-500 text-green-700 dark:text-green-300'
                 : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-800 dark:text-white'
@@ -391,14 +391,14 @@ const HuntGame = ({ data, onFinish }) => {
           Found: {found.length}/{data.targets.length}
         </p>
       </div>
-      <div className="grid grid-cols-4 sm:grid-cols-6 gap-3">
+      <div className="grid grid-cols-3 min-[400px]:grid-cols-4 sm:grid-cols-6 gap-2 sm:gap-3">
         {data.grid.map((item) => (
           <button
             type="button"
             key={item.id}
             onClick={() => handlePick(item)}
             aria-label={item.id}
-            className={`min-h-[64px] rounded-2xl border-2 text-2xl font-bold shadow-soft transition-all hover:scale-105 ${
+            className={`min-h-[56px] sm:min-h-[64px] rounded-2xl border-2 text-xl sm:text-2xl font-bold shadow-soft transition-all hover:scale-105 ${
               found.includes(item.id)
                 ? 'bg-green-100 dark:bg-green-900/40 border-green-500 text-green-700 dark:text-green-300'
                 : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-800 dark:text-white'
@@ -495,7 +495,7 @@ const ArcadeGame = ({ game }) => {
         ref={gameAreaRef}
         role="group"
         aria-label={`${game.title} answers. Use arrow keys to move and Enter to choose.`}
-        className="bg-white dark:bg-gray-800 rounded-2xl shadow-soft p-4 md:p-6 min-h-[360px]"
+        className="bg-white dark:bg-gray-800 rounded-2xl shadow-soft p-3 sm:p-4 md:p-6 min-h-[280px] sm:min-h-[360px]"
       >
         <Mechanic key={session} data={game.data} onFinish={handleFinish} />
       </div>
@@ -512,7 +512,7 @@ const ArcadeGame = ({ game }) => {
               initial={{ scale: 0.8, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="max-w-md w-full mx-4 bg-white dark:bg-gray-800 rounded-3xl p-8 text-center shadow-soft"
+              className="max-w-md w-full mx-4 bg-white dark:bg-gray-800 rounded-3xl p-4 sm:p-8 text-center shadow-soft"
             >
               <div className="text-7xl mb-4 animate-bounce" aria-hidden="true">🎉</div>
               <h2 className="font-baloo text-2xl font-bold text-gray-800 dark:text-white">Great Job!</h2>
@@ -527,17 +527,17 @@ const ArcadeGame = ({ game }) => {
                   />
                 ))}
               </div>
-              <div className="flex gap-3 mt-6 justify-center">
+              <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center sm:gap-3">
                 <Link
                   to={game.backPath}
-                  className="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-xl font-medium"
+                  className="min-h-[44px] px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-xl font-medium"
                 >
                   Back to Games
                 </Link>
                 <button
                   type="button"
                   onClick={restart}
-                  className="px-4 py-2 btn-primary"
+                  className="min-h-[44px] px-4 py-2 btn-primary"
                 >
                   Play Again
                 </button>

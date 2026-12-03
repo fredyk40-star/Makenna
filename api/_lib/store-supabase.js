@@ -173,6 +173,23 @@ export function createSupabaseStore(client = null) {
     deleteDeveloperTrash: async (childId) => {
       unwrap(await activeClient().from('developer_trash').delete().eq('child_id', childId));
     },
+
+    // Child-facing video library content
+    findLearningVideo: async (id) => unwrap(await activeClient()
+      .from('learning_videos')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle()),
+    listLearningVideos: async () => (unwrap(await activeClient()
+      .from('learning_videos')
+      .select('*')
+      .order('created_at', { ascending: false })) || []),
+    upsertLearningVideo: async (row) => {
+      unwrap(await activeClient().from('learning_videos').upsert(row, { onConflict: 'id' }));
+    },
+    deleteLearningVideo: async (id) => {
+      unwrap(await activeClient().from('learning_videos').delete().eq('id', id));
+    },
   };
 }
 

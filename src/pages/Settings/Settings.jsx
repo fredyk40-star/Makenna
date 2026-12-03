@@ -34,7 +34,7 @@ const Settings = () => {
       variants={containerVariants}
       initial="hidden"
       animate="visible"
-      className="space-y-6 pb-20"
+      className="space-y-4 pb-20 sm:space-y-6"
     >
       <motion.div variants={itemVariants} className="flex items-center justify-between">
         <h1 className="font-baloo text-3xl md:text-4xl font-bold text-gray-800 dark:text-white flex items-center gap-3">
@@ -54,7 +54,7 @@ const Settings = () => {
 
       <motion.div
         variants={itemVariants}
-        className="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft"
+        className="p-4 sm:p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft"
       >
         <div className="flex items-center gap-3 mb-4">
           <FaLanguage className="text-2xl text-purple-500" />
@@ -94,7 +94,7 @@ const Settings = () => {
 
       <motion.div
         variants={itemVariants}
-        className="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft"
+        className="p-4 sm:p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft"
       >
         <div className="flex items-center gap-3 mb-4">
           <FaMobileAlt className="text-2xl text-blue-500" />
@@ -122,7 +122,7 @@ const Settings = () => {
           <motion.div
             initial={{ scale: 0.9, y: 20 }}
             animate={{ scale: 1, y: 0 }}
-            className="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-xl max-w-md w-full max-h-[80vh] overflow-y-auto"
+            className="bg-white dark:bg-gray-800 rounded-2xl p-4 sm:p-6 shadow-xl max-w-md w-full max-h-[90dvh] overflow-y-auto"
           >
             <PWAGuidance autoPlay={true} context="settings" />
             <div className="mt-4 flex justify-center">
@@ -130,7 +130,7 @@ const Settings = () => {
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 onClick={() => setShowPWAGuidance(false)}
-                className="px-6 py-2 rounded-xl bg-gray-100 dark:bg-gray-700 font-semibold"
+                className="min-h-[44px] px-6 py-2 rounded-xl bg-gray-100 dark:bg-gray-700 font-semibold"
               >
                 Close Guide
               </motion.button>
@@ -141,14 +141,14 @@ const Settings = () => {
 
       <motion.div
         variants={itemVariants}
-        className="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft"
+        className="p-4 sm:p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft"
       >
         <AudioSettings />
       </motion.div>
 
       <motion.div
         variants={itemVariants}
-        className="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft"
+        className="p-4 sm:p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft"
       >
         <AccessibilitySettings />
       </motion.div>
@@ -159,7 +159,7 @@ const Settings = () => {
 
       <motion.div
         variants={itemVariants}
-        className="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft"
+        className="p-4 sm:p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft"
       >
         <div className="flex items-center gap-3 mb-4">
           <FaInfoCircle className="text-2xl text-green-500" />
