@@ -9,6 +9,7 @@ import SyncCenter from '../Sync/SyncCenter';
 import PrivacyPanel from '../privacy/PrivacyPanel';
 import SessionTimeoutSettings from '../session/SessionTimeoutSettings';
 import CurriculumTutorSettings from './CurriculumTutorSettings';
+import AlphabetPronunciationSettings from './AlphabetPronunciationSettings';
 import CredentialChangeSettings from './CredentialChangeSettings';
 
 const Section = ({ title, children }) => (
@@ -46,6 +47,10 @@ const ParentSettingsPanel = () => {
 
         <Section title="AI tutor (curriculum only)">
           <CurriculumTutorSettings />
+        </Section>
+
+        <Section title="Alphabet pronunciation practice">
+          <AlphabetPronunciationSettings />
         </Section>
 
         <Section title="Sync & offline data">

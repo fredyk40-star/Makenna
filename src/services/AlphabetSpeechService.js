@@ -7,6 +7,14 @@
  * reflects what the child actually heard.
  */
 import { isBenignSpeechError } from '../utils/speech';
+import { ProfileService } from './ProfileService';
+
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+const settingValue = (settings, key, fallback) => {
+  const value = Number(settings?.[key]);
+  return Number.isFinite(value) ? value : fallback;
+};
 
 export class AlphabetSpeechService {
   constructor() {
@@ -92,12 +100,22 @@ export class AlphabetSpeechService {
   _speak(content, options = {}) {
     if (!content || !this.isSupported()) return Promise.resolve(false);
 
+    const savedSettings = ProfileService.getActiveProfile()?.progress?.audio_settings || {};
+    if (savedSettings.voiceEnabled === false || savedSettings.mute === true) {
+      return Promise.resolve(false);
+    }
+
     const {
       rate = 0.85,
       pitch = 1.05,
       volume = 1,
       lang = 'en-US',
     } = options;
+    const playbackRate = clamp(settingValue(savedSettings, 'playbackSpeed', 1), 0.5, 2);
+    const masterVolume = clamp(settingValue(savedSettings, 'masterVolume', 1), 0, 1);
+    const voiceVolume = clamp(settingValue(savedSettings, 'voiceVolume', 1), 0, 1);
+    const effectiveVolume = clamp(volume * masterVolume * voiceVolume, 0, 1);
+    if (effectiveVolume === 0) return Promise.resolve(false);
 
     return new Promise((resolve) => {
       let active;
@@ -110,9 +128,9 @@ export class AlphabetSpeechService {
         }
         const utterance = new Utterance(content);
 
-        utterance.rate = rate;
+        utterance.rate = clamp(rate * playbackRate, 0.1, 10);
         utterance.pitch = pitch;
-        utterance.volume = volume;
+        utterance.volume = effectiveVolume;
         utterance.lang = lang;
         const voice = this.getVoice();
         if (voice) utterance.voice = voice;

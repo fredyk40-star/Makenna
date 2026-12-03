@@ -34,7 +34,8 @@ describe('DailyMissionService', () => {
     expect(claim.streak).toBe(1);
     expect(GamificationService.getState(childId).stars).toBe(before + REWARD_STARS);
     expect(DailyMissionService.claimReward(childId, date).success).toBe(false);
-    expect(DailyMissionService.getStreak(childId)).toBe(1);
+    expect(DailyMissionService.getStreak(childId, date)).toBe(1);
+    expect(DailyMissionService.getStreak(childId, '2026-12-10')).toBe(0);
   });
 
   it('records an activity only for a matching subject', () => {

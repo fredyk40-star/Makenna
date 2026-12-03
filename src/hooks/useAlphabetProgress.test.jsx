@@ -46,4 +46,33 @@ describe('useAlphabetProgress', () => {
     }));
     expect(result.current.isSkillComplete('a', 'wordWithSound')).toBe(true);
   });
+
+  it('does not count an unsuccessful attempt as a completed skill', () => {
+    const { result } = renderHook(() => useAlphabetProgress());
+
+    act(() => {
+      result.current.markSkill('a', 'sound', { completed: false, accuracy: 0 });
+    });
+
+    expect(result.current.progress.skills.a.sound).toEqual(expect.objectContaining({
+      completed: false,
+      attempts: 1,
+    }));
+    expect(result.current.isSkillComplete('a', 'sound')).toBe(false);
+  });
+
+  it('saves example activity separately from mastery skills', () => {
+    const { result } = renderHook(() => useAlphabetProgress());
+
+    act(() => {
+      result.current.markExampleAction('a', 'Apple', 'viewed');
+      result.current.markExampleAction('a', 'Apple', 'pronunciationAttempt');
+    });
+
+    expect(result.current.progress.examples.a.apple).toEqual(expect.objectContaining({
+      viewed: true,
+      pronunciationAttempts: 1,
+    }));
+    expect(result.current.isLetterMastered('a')).toBe(false);
+  });
 });

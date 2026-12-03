@@ -55,7 +55,7 @@ const AlphabetGrid = memo(({ letters }) => {
                   {letter.letter}
                 </div>
                 <div className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1">
-                  {letter.lowercase} · {letter.phonetic}
+                  {letter.lowercase} · {letter.category === 'vowels' ? 'vowel' : 'consonant'}
                 </div>
               </div>
 

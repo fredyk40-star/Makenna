@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   FaArrowLeft,
   FaBookOpen,
@@ -10,6 +10,8 @@ import {
   FaVolumeUp,
 } from 'react-icons/fa';
 import { AIAssistantService } from '../../services/AIAssistantService';
+import { AlphabetTutorService } from '../../services/AlphabetTutorService';
+import { getLetterById } from '../../data/alphabetData';
 import { CurriculumTutorService } from '../../services/CurriculumTutorService';
 import { GeminiTutorService } from '../../services/GeminiTutorService';
 import { useChildAccount } from '../../context/ChildAccountContext';
@@ -24,19 +26,57 @@ const LANGUAGES = [
 
 const firstName = (fullName) => (fullName ? String(fullName).trim().split(/\s+/)[0] : 'Friend');
 
+// Browser speech recognition only reliably supports the English curriculum.
+// Sending Twi/Ewe/Ga/Fante speech to an English recognizer produced nonsense
+// transcripts, so the mic is limited to English and the UI explains why.
+const VOICE_RECOGNITION_LANGUAGES = {
+  english: 'en-US',
+};
+
+const STOP_WORDS = new Set([
+  'about', 'after', 'again', 'also', 'and', 'are', 'because', 'been', 'before',
+  'but', 'can', 'could', 'does', 'each', 'for', 'from', 'have', 'into', 'learn',
+  'like', 'more', 'most', 'much', 'must', 'our', 'out', 'should', 'some', 'such',
+  'than', 'that', 'the', 'their', 'them', 'then', 'there', 'these', 'they',
+  'this', 'those', 'through', 'was', 'were', 'what', 'when', 'where', 'which',
+  'while', 'will', 'with', 'would', 'your',
+]);
+
+const firstSentenceOf = (content) => String(content || '')
+  .split(/(?<=[.!?])\s+/)
+  .map(sentence => sentence.trim())
+  .filter(Boolean)[0] || String(content || '').trim();
+
+const keyTopicWords = (unit) => {
+  const words = `${unit?.title || ''} ${unit?.content || ''}`
+    .toLowerCase()
+    .match(/[a-z]+/g) || [];
+  return [...new Set(words.filter(word => word.length > 3 && !STOP_WORDS.has(word)))].slice(0, 4);
+};
+
 const localTaskAnswer = (task, unit, fullName) => {
   const name = firstName(fullName);
   const title = unit?.title || 'this lesson';
-  const content = unit?.content || '';
+  const content = String(unit?.content || '').trim();
+  const sentence = firstSentenceOf(content);
+  const topics = keyTopicWords(unit);
+  const topic = topics[0] || title.toLowerCase();
+  const lessonNumbers = (content.match(/\d+/g) || []).map(Number).filter(Number.isFinite);
+  const startingCount = Math.min(10, Math.max(2, lessonNumbers[0] ?? 3));
+
   const summaries = {
-    practice: `${name}, let's practise ${title}. ${content} Try three little questions from the lesson.`,
-    story: `${name}, here is a short ${title} story: ${content} Keep the story kind and simple.`,
-    pronunciation: `${name}, let's say the words in ${title} slowly. ${content} Clap each sound as you say it.`,
-    math: `${name}, let's count with ${title}. ${content} Try a small market problem with cedis.`,
-    why: `${name}, ${title} matters because it helps you learn step by step. ${content}`,
-    translate: `${name}, ${title} means: ${content} Say it in your own words.`,
+    practice: `${name}, here are three practice questions about ${title}:\n1. What did you learn about ${topic}?\n2. Can you explain "${sentence}" in your own words?\n3. Find one example of ${title.toLowerCase()} at home or in class.`,
+    story: `${name}, here is a short story about ${title}:\nOnce, a learner wanted to understand ${topic}. ${sentence} They practised a little every day, and soon they could explain it to a friend. The end.`,
+    pronunciation: `${name}, let's say the important words slowly.\n${topics.length > 0
+      ? topics.map(word => `• ${word} — say it slowly, one sound at a time.`).join('\n')
+      : `• ${title} — say it slowly, one sound at a time.`}\nClap once for each sound you hear in ${topic}.`,
+    math: lessonNumbers.length > 0
+      ? `${name}, try this ${title} problem:\nAma has ${startingCount} mangoes. She buys ${Math.min(10, startingCount)} more. How many mangoes does she have now? Count them aloud.`
+      : `${name}, let's count with ${title}. ${sentence} Try counting the chairs in your room.`,
+    why: `${name}, ${title} matters because it helps you understand ${topic} step by step. ${sentence}`,
+    translate: `${name}, here is ${title} in simple words: ${sentence} That means you can explain ${topic} to a friend.`,
   };
-  return summaries[task] || `${name}, let's learn about ${title}. ${content}`;
+  return summaries[task] || `${name}, let's learn about ${title}. ${sentence}`;
 };
 
 const QUICK_ACTIONS = [
@@ -73,10 +113,13 @@ const QUICK_ACTIONS = [
 ];
 
 const TutorPage = () => {
+  const location = useLocation();
   const navigate = useNavigate();
   const { activeChild } = useChildAccount();
   const childId = activeChild?.childId;
   const childName = activeChild?.fullName;
+  const alphabetLetterId = location.state?.alphabetLetterId || null;
+  const alphabetLetter = alphabetLetterId ? getLetterById(alphabetLetterId) : null;
 
   const [messages, setMessages] = useState([]);
   const [inputText, setInputText] = useState('');
@@ -104,6 +147,14 @@ const TutorPage = () => {
   const transcriptRef = useRef('');
   const messagesEndRef = useRef(null);
   const handleVoiceInputRef = useRef(null);
+  const messageIdRef = useRef(0);
+
+  const nextMessageId = useCallback(() => {
+    messageIdRef.current += 1;
+    return `${Date.now()}-${messageIdRef.current}`;
+  }, []);
+
+  const recognitionLanguage = VOICE_RECOGNITION_LANGUAGES[tutorLanguage] || null;
 
   // Keep fixed app chrome from covering the full-screen chat.
   useEffect(() => {
@@ -164,13 +215,21 @@ const TutorPage = () => {
 
     setMessages(previous => [
       ...previous,
-      { id: Date.now(), text: cleanQuestion, sender: 'user' },
+      { id: nextMessageId(), text: cleanQuestion, sender: 'user' },
     ]);
     setOnlineNotice('');
 
     // Match the child's words to a real curriculum unit. Quick actions use the
     // lesson selected in the toolbar because their text is task-only.
-    const localAnswer = CurriculumTutorService.answer(childId, cleanQuestion, childName);
+    const localAnswer = alphabetLetter
+      ? AlphabetTutorService.answer({
+        letterId: alphabetLetter.id,
+        query: cleanQuestion,
+        task,
+        progress: activeChild?.progress?.alphabet_progress || {},
+        fullName: childName,
+      })
+      : CurriculumTutorService.answer(childId, cleanQuestion, childName);
     const matchedUnit = localAnswer?.matched ? localAnswer.unit : null;
     // Quick actions describe their text as task-only, so they use the lesson
     // picked in the toolbar. A typed question must match a real lesson before
@@ -190,25 +249,27 @@ const TutorPage = () => {
         text: localAnswer?.text || 'Choose a lesson first, then ask me about it.',
       };
 
-    if (matchedUnit) setSelectedUnitKey(matchedUnit.source);
+    if (matchedUnit && !alphabetLetter) setSelectedUnitKey(matchedUnit.source);
 
     setMood('thinking');
-    const result = await GeminiTutorService.answer(
-      childId,
-      cleanQuestion,
-      localResult,
-      childName,
-      allowOnlineAI,
-      task,
-      language,
-    );
+    const result = alphabetLetter
+      ? localResult
+      : await GeminiTutorService.answer(
+        childId,
+        cleanQuestion,
+        localResult,
+        childName,
+        allowOnlineAI,
+        task,
+        language,
+      );
 
     const response = result?.text || localResult.text;
     if (result?.onlineError) setOnlineNotice(result.onlineError);
     setMessages(previous => [
       ...previous,
       {
-        id: Date.now() + 1,
+        id: nextMessageId(),
         text: response,
         sender: 'assistant',
         unit: result?.unit || null,
@@ -228,9 +289,12 @@ const TutorPage = () => {
     });
   }, [
     activeUnit,
+    activeChild?.progress?.alphabet_progress,
+    alphabetLetter,
     allowOnlineAI,
     childId,
     childName,
+    nextMessageId,
     speak,
     tutorEnabled,
     tutorLanguage,
@@ -250,19 +314,31 @@ const TutorPage = () => {
     if (
       tutorEnabled
       && allowVoice
+      && recognitionLanguage
       && ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)
     ) {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       recognitionRef.current = new SpeechRecognition();
       recognitionRef.current.continuous = false;
       recognitionRef.current.interimResults = true;
-      recognitionRef.current.lang = 'en-US';
+      recognitionRef.current.lang = recognitionLanguage;
 
       recognitionRef.current.onresult = (event) => {
-        const recognizedText = Array.from(event.results)
-          .map(result => result[0]?.transcript || '')
-          .join('');
-        transcriptRef.current = recognizedText.trim();
+        const results = Array.from(event.results || []);
+        const transcriptFor = (result) => result?.[0]?.transcript || '';
+        const finalText = results
+          .filter(result => result.isFinal)
+          .map(transcriptFor)
+          .join(' ')
+          .trim();
+        const interimText = results
+          .filter(result => !result.isFinal)
+          .map(transcriptFor)
+          .join(' ')
+          .trim();
+        // Prefer settled words; fall back to the live interim transcript so a
+        // child who stops quickly is not left with an empty question.
+        transcriptRef.current = (finalText || interimText).replace(/\s+/g, ' ').trim();
       };
 
       recognitionRef.current.onend = () => {
@@ -295,6 +371,7 @@ const TutorPage = () => {
     return () => {
       if (recognitionRef.current && recognitionActiveRef.current) {
         recognitionActiveRef.current = false;
+        setIsListening(false);
         try {
           recognitionRef.current.abort();
         } catch (error) {
@@ -303,24 +380,42 @@ const TutorPage = () => {
       }
       recognitionRef.current = null;
     };
-  }, [allowVoice, tutorEnabled]);
+  }, [allowVoice, recognitionLanguage, tutorEnabled]);
+
+  // A different child must never inherit the previous conversation.
+  const conversationChildRef = useRef(childId);
+  useEffect(() => {
+    if (conversationChildRef.current === childId) return;
+    conversationChildRef.current = childId;
+    setMessages([]);
+    setVoiceError('');
+    setOnlineNotice('');
+  }, [childId]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
       if (!childId || !tutorEnabled) return;
       const suggestion = CurriculumTutorService.getSuggestion(childId, childName);
-      const greeting = suggestion?.text || AIAssistantService.getGreeting(childId, childName);
-      setMessages([{
-        id: Date.now(),
-        text: greeting,
-        sender: 'assistant',
-        unit: null,
-        matched: false,
-      }]);
+      const greeting = alphabetLetter
+        ? `${firstName(childName)}, let us learn letter ${alphabetLetter.letter}. This lesson context stays on this device.`
+        : suggestion?.text || AIAssistantService.getGreeting(childId, childName);
+      // Never wipe a conversation the child has already started while the
+      // greeting was waiting on its two-second timer.
+      setMessages(previous => (
+        previous.length > 0
+          ? previous
+          : [{
+            id: nextMessageId(),
+            text: greeting,
+            sender: 'assistant',
+            unit: null,
+            matched: false,
+          }]
+      ));
     }, 2000);
 
     return () => clearTimeout(timer);
-  }, [childId, childName, tutorEnabled]);
+  }, [alphabetLetter, childId, childName, nextMessageId, tutorEnabled]);
 
   useEffect(() => {
     if (typeof messagesEndRef.current?.scrollIntoView === 'function') {
@@ -329,7 +424,15 @@ const TutorPage = () => {
   }, [messages]);
 
   const startListening = () => {
-    if (!tutorEnabled || !allowVoice || !recognitionRef.current || !childId) return;
+    if (!tutorEnabled || !allowVoice || !childId) return;
+    if (!recognitionLanguage) {
+      setVoiceError('Voice questions currently work in English. Please switch the tutor language to English or type your question.');
+      return;
+    }
+    if (!recognitionRef.current) {
+      setVoiceError('Voice input is not ready here. Please type your question instead.');
+      return;
+    }
     transcriptRef.current = '';
     setVoiceError('');
     try {
@@ -364,6 +467,12 @@ const TutorPage = () => {
   };
 
   const isSpeechSupported = 'webkitSpeechRecognition' in window || 'SpeechRecognition' in window;
+  const canUseVoice = isSpeechSupported && Boolean(recognitionLanguage);
+  const voiceButtonLabel = !allowVoice
+    ? 'Voice questions are off in parent settings'
+    : (!recognitionLanguage
+      ? 'Voice questions work in English only'
+      : 'Ask with your voice');
 
   return (
     <div className="min-h-dvh h-[100dvh] flex flex-col overflow-hidden bg-gradient-to-br from-blue-50 via-white to-purple-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 text-gray-800 dark:text-white">
@@ -414,6 +523,12 @@ const TutorPage = () => {
               className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800 dark:bg-blue-900/30 dark:text-blue-200"
             >
               {voiceError}
+            </p>
+          )}
+          {alphabetLetter && (
+            <p className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800 dark:bg-blue-900/30 dark:text-blue-200">
+              Local letter context: {alphabetLetter.letter}. Letter progress stays on this device
+              and is not sent to Gemini.
             </p>
           )}
           {!tutorEnabled ? (
@@ -546,14 +661,18 @@ const TutorPage = () => {
               type="button"
               onClick={isListening ? stopListening : startListening}
               disabled={!childId || !tutorEnabled || !allowVoice}
-              title={allowVoice ? 'Ask with your voice' : 'Voice questions are off in parent settings'}
-              aria-label={allowVoice ? 'Ask with your voice' : 'Voice questions are off in parent settings'}
+              title={voiceButtonLabel}
+              aria-label={voiceButtonLabel}
+              aria-pressed={isListening}
               className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-white disabled:opacity-50 ${
                 isListening ? 'bg-red-500 hover:bg-red-600' : 'bg-purple-500 hover:bg-purple-600'
               }`}
             >
               {isListening ? <FaMicrophoneSlash /> : <FaMicrophone />}
             </button>
+          )}
+          {isSpeechSupported && !canUseVoice && allowVoice && tutorEnabled && (
+            <span className="sr-only">Voice questions work in English only</span>
           )}
         </div>
       </form>

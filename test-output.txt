@@ -1,0 +1,45 @@
+
+> makenna-learning-lab@1.0.0 test
+> vitest run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90mC:/Users/ADDAI FREDERICK/Desktop/Makenna[39m
+
+ [32m✓[39m src/pages/Tutor/TutorPage.test.jsx [2m([22m[2m5 tests[22m[2m)[22m[33m 2601[2mms[22m[39m
+   [32m✓[39m Makenna Tutor page [2m(5)[22m
+     [33m[2m✓[22m[39m keeps the active recognizer through transcript updates and submits the final text[33m 555[2mms[22m[39m
+     [33m[2m✓[22m[39m renders a compact single-row composer[33m 1139[2mms[22m[39m
+     [33m[2m✓[22m[39m opens the curriculum lesson matched to the question[33m 463[2mms[22m[39m
+stderr | src/components/phonics/PhonicsPlayer.test.jsx
+Web Audio API not supported: TypeError: (window.AudioContext || window.webkitAudioContext) is not a constructor
+    at AudioService.initAudioContext (C:/Users/ADDAI FREDERICK/Desktop/Makenna/src/services/AudioService.js:35:29)
+    at new AudioService (C:/Users/ADDAI FREDERICK/Desktop/Makenna/src/services/AudioService.js:26:10)
+    at C:/Users/ADDAI FREDERICK/Desktop/Makenna/src/services/AudioService.js:441:22
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async VitestModuleEvaluator._runInlinedModule (file:///C:/Users/ADDAI%20FREDERICK/Desktop/Makenna/node_modules/vitest/dist/module-evaluator.js:261:4)
+    at async VitestModuleRunner.directRequest (file:///C:/Users/ADDAI%20FREDERICK/Desktop/Makenna/node_modules/vite/dist/node/module-runner.js:1581:64)
+    at async VitestModuleRunner.cachedRequest (file:///C:/Users/ADDAI%20FREDERICK/Desktop/Makenna/node_modules/vite/dist/node/module-runner.js:1492:73)
+    at async C:/Users/ADDAI FREDERICK/Desktop/Makenna/src/components/audio/Waveform.jsx:3:1
+    at async VitestModuleEvaluator._runInlinedModule (file:///C:/Users/ADDAI%20FREDERICK/Desktop/Makenna/node_modules/vitest/dist/module-evaluator.js:261:4)
+    at async VitestModuleRunner.directRequest (file:///C:/Users/ADDAI%20FREDERICK/Desktop/Makenna/node_modules/vite/dist/node/module-runner.js:1581:64)
+
+ [32m✓[39m src/pages/Home/components/NavigationCards.test.jsx [2m([22m[2m1 test[22m[2m)[22m[33m 1081[2mms[22m[39m
+   [32m✓[39m NavigationCards [2m(1)[22m
+     [33m[2m✓[22m[39m navigates the Music card to the music library[33m 1071[2mms[22m[39m
+stderr | src/components/phonics/PhonicsPlayer.test.jsx > PhonicsPlayer > keeps the stop control enabled while speech is playing
+Warning: An update to PhonicsPlayer inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://reactjs.org/link/wrap-tests-with-act
+    at PhonicsPlayer (C:/Users/ADDAI FREDERICK/Desktop/Makenna/src/components/phonics/PhonicsPlayer.jsx:51:26)
+
+ [32m✓[39m src/components/phonics/PhonicsPlayer.test.jsx [2m([22m[2m4 tests[22m[2m)[22m[33m 2676[2mms[22m[39m
+   [32m✓[39m PhonicsPlayer [2m(4)[22m
+     [33m[2m✓[22m[39m plays the selected word and reports the practiced mode[33m 1600[2mms[22m[39m
+     [33m[2m✓[22m[39m keeps the stop control enabled while speech is playing[33m 500[2mms[22m[39m

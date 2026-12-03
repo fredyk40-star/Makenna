@@ -49,13 +49,17 @@ export const usePhonics = () => {
     return run(() => alphabetSpeech.speak(letter.letter, { rate: 0.75, pitch: 1.15 }));
   }, [run]);
 
-  /** Say the letter sound using speakable phonics, never IPA symbols. */
+  /** Model the letter in a familiar word instead of asking TTS to read a phonetic hint. */
   const playLetterSound = useCallback(async (letterId) => {
     const letter = findLetter(letterId);
     if (!letter) return false;
 
+    const example = findWord(letter, 0);
     setCurrentLetter(letter);
-    return run(() => alphabetSpeech.speak(letter.phonetic || letter.sound, { rate: 0.65, pitch: 1.1 }));
+    return run(() => alphabetSpeech.speakSequence([
+      { text: `Listen to a word that starts with ${letter.letter}.`, rate: 0.72, pitch: 1.08 },
+      { text: example.word, rate: 0.62, pitch: 1.08 },
+    ], { gap: 350 }));
   }, [run]);
 
   /** Pronounce a vocabulary word twice: slowly, then naturally. */
@@ -79,7 +83,7 @@ export const usePhonics = () => {
     setCurrentWord(word);
 
     return run(() => alphabetSpeech.speakSequence([
-      { text: letter.phonetic || letter.sound, rate: 0.62, pitch: 1.1 },
+      { text: `Listen for ${letter.letter} at the start of ${word.word}.`, rate: 0.7, pitch: 1.08 },
       { text: word.word, rate: 0.85, pitch: 1.05 },
     ], { gap: 420 }));
   }, [run]);
@@ -109,7 +113,7 @@ export const usePhonics = () => {
 
     setCurrentLetter(letter);
     return run(() => alphabetSpeech.speakSequence([
-      { text: letter.phonetic || letter.sound, rate: 0.62, pitch: 1.1 },
+      { text: `These words start with ${letter.letter}.`, rate: 0.72, pitch: 1.08 },
       ...letter.words.slice(0, 3).map(word => ({ text: word.word, rate: 0.8, pitch: 1.05 })),
     ], { gap: 420 }));
   }, [run]);

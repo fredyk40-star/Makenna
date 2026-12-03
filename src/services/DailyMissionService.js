@@ -231,9 +231,29 @@ export class DailyMissionService {
     return { success: true, stars: REWARD_STARS, xp: REWARD_XP, streak };
   }
 
-  static getStreak(childId) {
-    const mission = this.getMission(childId);
-    return mission?.streak || 0;
+  /**
+   * Current streak of consecutive days with a claimed mission reward. The
+   * streak may end today or yesterday (while today's mission is still open),
+   * instead of only reading today's mission and reporting 0 overnight.
+   */
+  static getStreak(childId, date = todayKey()) {
+    if (!childId) return 0;
+    const store = readStore();
+    const missions = store[childId];
+    if (!missions || typeof missions !== 'object') return 0;
+
+    let cursor = date;
+    if (!missions[cursor]?.rewardClaimed) {
+      cursor = previousDayKey(date);
+      if (!missions[cursor]?.rewardClaimed) return 0;
+    }
+
+    let streak = 0;
+    while (missions[cursor]?.rewardClaimed) {
+      streak += 1;
+      cursor = previousDayKey(cursor);
+    }
+    return streak;
   }
 }
 

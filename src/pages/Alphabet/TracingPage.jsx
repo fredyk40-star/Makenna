@@ -144,8 +144,8 @@ const TracingPage = () => {
             </p>
           </div>
           <VoiceButton
-            text={`${letter.letter} says ${letter.phonetic || letter.sound}`}
-            label={`Hear letter ${letter.letter}`}
+            text={`Listen for the first sound in ${letter.words[0].word}.`}
+            label={`Hear ${letter.letter} in ${letter.words[0].word}`}
           />
           {traceComplete && (
             <span className="flex items-center gap-1 text-xs font-semibold text-green-600 dark:text-green-400 bg-green-100 dark:bg-green-900/30 px-2 py-1 rounded-full">

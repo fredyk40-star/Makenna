@@ -6,6 +6,7 @@ import { useAudio } from '../../hooks/useAudio';
 import { useAdaptiveInput } from '../../hooks/useAdaptiveInput';
 import { announceToScreenReader } from '../../utils/accessibility';
 import gameProgressService from '../../services/GameProgressService';
+import { AnalyticsService } from '../../services/AnalyticsService';
 import { resultFor } from '../../utils/gameScoring';
 import CoOpGame from './CoOpGame';
 
@@ -431,8 +432,17 @@ const ArcadeGame = ({ game }) => {
       completed: true,
       gameId: game.id,
     });
+    // Games were missing from the parent dashboard because only the separate
+    // game store was updated; record the shared analytics event too.
+    AnalyticsService.track('game_complete', {
+      gameId: game.id,
+      subject: game.subject || 'games',
+      score: outcome.score,
+      stars: outcome.stars,
+      duration: 0,
+    });
     announceToScreenReader(`Game complete! You scored ${outcome.score} percent`);
-  }, [game.id]);
+  }, [game.id, game.subject]);
 
   const restart = useCallback(() => {
     setResult(null);

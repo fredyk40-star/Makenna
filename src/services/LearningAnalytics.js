@@ -7,13 +7,26 @@ import { GamificationService } from './GamificationService';
 
 const ANALYTICS_KEY = 'makenna_analytics_events';
 
+// Events restored from an older build or a partial cloud merge can miss a
+// timestamp or data object. Normalise once so every chart can read them
+// without throwing.
+const normaliseEvent = (event) => {
+  if (!event || typeof event !== 'object') return null;
+  return {
+    ...event,
+    timestamp: typeof event.timestamp === 'string' ? event.timestamp : '',
+    data: event.data && typeof event.data === 'object' && !Array.isArray(event.data)
+      ? event.data
+      : {},
+  };
+};
+
 export class LearningAnalytics {
   /**
    * Get daily graph data (last 7 days)
    */
   static getDailyGraph(childId, days = 7) {
-    const events = StorageService.get(ANALYTICS_KEY, []);
-    const childEvents = events.filter(e => e.childId === childId);
+    const childEvents = this.getChildEvents(childId);
     const graph = [];
     const now = new Date();
     
@@ -49,8 +62,7 @@ export class LearningAnalytics {
    * Get weekly graph data (last 4 weeks)
    */
   static getWeeklyGraph(childId, weeks = 4) {
-    const events = StorageService.get(ANALYTICS_KEY, []);
-    const childEvents = events.filter(e => e.childId === childId);
+    const childEvents = this.getChildEvents(childId);
     const graph = [];
     
     for (let i = weeks - 1; i >= 0; i--) {
@@ -88,8 +100,7 @@ export class LearningAnalytics {
    * Get monthly graph data (last 12 months)
    */
   static getMonthlyGraph(childId, months = 12) {
-    const events = StorageService.get(ANALYTICS_KEY, []);
-    const childEvents = events.filter(e => e.childId === childId);
+    const childEvents = this.getChildEvents(childId);
     const graph = [];
     
     for (let i = months - 1; i >= 0; i--) {
@@ -121,8 +132,7 @@ export class LearningAnalytics {
   }
 
   static getReadingSpeedMetrics(childId) {
-    const events = StorageService.get(ANALYTICS_KEY, []);
-    const childEvents = events.filter(e => e.childId === childId);
+    const childEvents = this.getChildEvents(childId);
     const readingEvents = childEvents.filter(e => 
       e.type === 'lesson_complete' && e.data.subject === 'Reading'
     );
@@ -139,8 +149,7 @@ export class LearningAnalytics {
   }
 
   static getMathAccuracy(childId) {
-    const events = StorageService.get(ANALYTICS_KEY, []);
-    const childEvents = events.filter(e => e.childId === childId);
+    const childEvents = this.getChildEvents(childId);
     const mathEvents = childEvents.filter(e => 
       e.type === 'lesson_complete' && e.data.subject === 'Maths'
     );
@@ -158,8 +167,7 @@ export class LearningAnalytics {
   }
 
   static getFavoriteSubjects(childId, limit = 5) {
-    const events = StorageService.get(ANALYTICS_KEY, []);
-    const childEvents = events.filter(e => e.childId === childId);
+    const childEvents = this.getChildEvents(childId);
     const subjectTime = {};
     
     childEvents.forEach(e => {
@@ -176,8 +184,7 @@ export class LearningAnalytics {
   }
 
   static getWeakSubjects(childId, limit = 3) {
-    const events = StorageService.get(ANALYTICS_KEY, []);
-    const childEvents = events.filter(e => e.childId === childId);
+    const childEvents = this.getChildEvents(childId);
     const subjectAccuracy = {};
     const subjectCounts = {};
     
@@ -199,8 +206,7 @@ export class LearningAnalytics {
   }
 
   static getLearningTrends(childId, days = 30) {
-    const events = StorageService.get(ANALYTICS_KEY, []);
-    const childEvents = events.filter(e => e.childId === childId);
+    const childEvents = this.getChildEvents(childId);
     const trends = [];
     
     for (let i = days - 1; i >= 0; i--) {
@@ -239,7 +245,11 @@ export class LearningAnalytics {
     const answers = events.filter(event => event.type === 'answer');
     const lessons = events.filter(event => event.type === 'lesson_complete');
     const games = events.filter(event => event.type === 'game_complete' || event.type === 'game_played');
-    const activeDays = new Set(events.map(event => String(event.timestamp || '').slice(0, 10)));
+    const activeDays = new Set(
+      events
+        .map(event => String(event.timestamp || '').slice(0, 10))
+        .filter(Boolean),
+    );
 
     return {
       childId,
@@ -264,7 +274,10 @@ export class LearningAnalytics {
   static getChildEvents(childId) {
     const events = StorageService.get(ANALYTICS_KEY, []);
     return Array.isArray(events)
-      ? events.filter(event => event.childId === childId)
+      ? events
+        .filter(event => event && event.childId === childId)
+        .map(normaliseEvent)
+        .filter(Boolean)
       : [];
   }
 

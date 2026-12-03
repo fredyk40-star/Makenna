@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   CORE_ALPHABET_SKILLS,
+  getLetterExampleProgress,
   getLetterSkillCount,
   getSkillCompletionPercentage,
   isLetterMastered,
   isSkillComplete,
   markSkillInProgress,
+  markWordExampleAction,
   normalizeAlphabetProgress,
   readStoredAlphabetProgress,
   toSkillName,
@@ -45,6 +47,23 @@ describe('AlphabetProgressService', () => {
     }));
   });
 
+  it('keeps failed attempts incomplete while preserving legacy attempt-only records', () => {
+    const failed = markSkillInProgress(undefined, 'a', 'listening', {
+      completed: false,
+      accuracy: 0,
+    });
+    const legacy = normalizeAlphabetProgress({
+      skills: { b: { sound: { attempts: 2 } } },
+    });
+
+    expect(failed.skills.a.listening).toEqual(expect.objectContaining({
+      completed: false,
+      attempts: 1,
+    }));
+    expect(isSkillComplete(failed, 'a', 'listening')).toBe(false);
+    expect(isSkillComplete(legacy, 'b', 'sound')).toBe(true);
+  });
+
   it('completes a letter once all core skills are practiced', () => {
     let progress = normalizeAlphabetProgress();
     CORE_ALPHABET_SKILLS.forEach(skill => {
@@ -65,6 +84,25 @@ describe('AlphabetProgressService', () => {
     expect(isSkillComplete(progress, 'c', 'listening')).toBe(true);
     expect(isLetterMastered(progress, 'c')).toBe(false);
     expect(withCoreCompletion(progress, 'c').completed).toEqual([]);
+  });
+
+  it('tracks word exposure and speech attempts without marking a skill complete', () => {
+    let progress = markWordExampleAction(undefined, 'a', 'Apple', 'viewed');
+    progress = markWordExampleAction(progress, 'a', 'Apple', 'heard');
+    progress = markWordExampleAction(progress, 'a', 'Apple', 'pronunciationAttempt');
+
+    expect(progress.examples.a.apple).toEqual(expect.objectContaining({
+      viewed: true,
+      heardCount: 1,
+      pronunciationAttempts: 1,
+    }));
+    expect(getLetterExampleProgress(progress, 'a')).toEqual({
+      viewed: 1,
+      heard: 1,
+      pronunciationAttempts: 1,
+    });
+    expect(isLetterMastered(progress, 'a')).toBe(false);
+    expect(normalizeAlphabetProgress(progress).examples).toEqual(progress.examples);
   });
 
   it('maps phonics mode names to progress skills', () => {

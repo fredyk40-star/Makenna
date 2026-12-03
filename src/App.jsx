@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AnimatePresence, MotionConfig } from 'framer-motion';
 
@@ -150,16 +150,9 @@ const AssistantGate = () => {
 const AppContent = () => {
   const { isAuthenticated, loading } = useChildAccount();
 
-  useEffect(() => {
-    const savedTheme = localStorage.getItem('theme');
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    
-    if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-  }, []);
+  // Theme application lives in ThemeProvider. A second copy here ignored the
+  // saved "auto" mode and could remove the dark class right after Settings
+  // applied it, so a device in dark mode still showed a light app.
 
   if (loading) {
     return <LoadingSpinner />;

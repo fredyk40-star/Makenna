@@ -17,6 +17,12 @@ const withOnlineNotice = (result, message) => ({ ...result, onlineError: message
 
 export class GeminiTutorService {
   static async answer(childId, question, localResult, fullName = '', allowOnlineAI = false, task = 'answer', language = 'english') {
+    if (
+      localResult?.unit?.subject === 'alphabet'
+      || localResult?.unit?.source?.startsWith('alphabet:')
+    ) {
+      return localResult;
+    }
     if (!allowOnlineAI) {
       return localResult || { text: 'Ask a grown-up to turn on online AI for this activity.', unit: localResult?.unit || null };
     }

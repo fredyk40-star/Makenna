@@ -12,6 +12,8 @@ class AudioService {
     this.isPlaying = false;
     this.isPaused = false;
     this.volume = 1;
+    this.voiceVolume = 1;
+    this.voiceEnabled = true;
     this.muted = false;
     this.playbackRate = 1;
     this.currentSource = null;
@@ -158,6 +160,8 @@ class AudioService {
       onError = null
     } = options;
 
+    if (!this.voiceEnabled) return false;
+
     if (!('speechSynthesis' in window)) {
       console.warn('Speech synthesis not supported');
       if (onError) onError(new Error('Speech synthesis not supported'));
@@ -177,7 +181,7 @@ class AudioService {
     const utterance = new Utterance(text);
     utterance.rate = rate;
     utterance.pitch = pitch;
-    utterance.volume = this.muted ? 0 : volume;
+    utterance.volume = this.muted ? 0 : Math.max(0, Math.min(1, volume * this.voiceVolume));
 
     // Try to find a kid-friendly voice
     const voices = window.speechSynthesis.getVoices();
@@ -367,6 +371,19 @@ class AudioService {
     if (this.currentSource) {
       this.currentSource.playbackRate.value = this.playbackRate;
     }
+  }
+
+  /** Enable or disable spoken prompts without muting effects and music. */
+  setVoiceEnabled(enabled) {
+    this.voiceEnabled = Boolean(enabled);
+    if (!this.voiceEnabled) this.cancelSpeech();
+    return this.voiceEnabled;
+  }
+
+  /** Voice prompts have their own volume, separate from master volume. */
+  setVoiceVolume(volume) {
+    this.voiceVolume = Math.max(0, Math.min(1, Number(volume) || 0));
+    return this.voiceVolume;
   }
 
   /**

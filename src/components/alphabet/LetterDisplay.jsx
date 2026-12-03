@@ -6,8 +6,7 @@ import FavoriteButton from './FavoriteButton';
 const LetterDisplay = memo(({
   letter,
   lowercase,
-  sound,
-  phonetic,
+  soundExample,
   description,
   isFavorited,
   onFavoriteToggle,
@@ -36,19 +35,18 @@ const LetterDisplay = memo(({
           </div>
           <div className="mt-2 flex flex-wrap items-center justify-center md:justify-start gap-3">
             <span className="text-base sm:text-lg font-semibold text-gray-700 dark:text-gray-200">
-              Sounds like: {sound}
-              {phonetic && <span className="ml-2 font-mono text-sm text-gray-500">({phonetic})</span>}
+              Listen for the first sound in {soundExample.word}.
             </span>
             <VoiceButton
-              text={`${letter} says ${sound}`}
-              label={`Pronounce letter ${letter}`}
-              onPracticed={() => onPracticed?.('letter')}
+              text={letter}
+              label={`Hear letter name ${letter}`}
+              onPracticed={detail => onPracticed?.('letter', detail)}
             />
             <VoiceButton
-              text={sound}
-              label={`Hear the ${letter} sound`}
+              text={soundExample.word}
+              label={`Hear the first sound in ${soundExample.word}`}
               slow
-              onPracticed={() => onPracticed?.('sound')}
+              onPracticed={detail => onPracticed?.('sound', detail)}
             />
           </div>
         </div>
@@ -57,7 +55,7 @@ const LetterDisplay = memo(({
             text={description}
             label={`Hear description of letter ${letter}`}
             className="btn-primary flex items-center gap-2"
-            onPracticed={() => onPracticed?.('letter')}
+            onPracticed={detail => onPracticed?.('letter', detail)}
           />
         </div>
       </div>

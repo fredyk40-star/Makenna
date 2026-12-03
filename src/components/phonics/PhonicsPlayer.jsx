@@ -18,10 +18,10 @@ const MODES = [
 
 const MODE_TEXT = {
   letter: 'Play Letter Name',
-  sound: 'Play Letter Sound',
+  sound: 'Hear Starting Sound',
   word: 'Pronounce Word',
   sentence: 'Read Sentence',
-  'word-with-sound': 'Play Sound + Word',
+  'word-with-sound': 'Hear Letter in Word',
 };
 
 const PhonicsPlayer = ({
@@ -56,10 +56,10 @@ const PhonicsPlayer = ({
     if (!letter) return '';
     switch (activeMode) {
       case 'letter': return letter.letter;
-      case 'sound': return letter.phonetic || letter.sound;
+      case 'sound': return `Starting sound in ${letter.words[0]?.word || ''}`;
       case 'word': return word?.word || '';
       case 'sentence': return word?.sentence || '';
-      case 'word-with-sound': return `${letter.phonetic || letter.sound} → ${word?.word || ''}`;
+      case 'word-with-sound': return `${letter.letter} at start → ${word?.word || ''}`;
       default: return '';
     }
   }, [activeMode, letter, word]);

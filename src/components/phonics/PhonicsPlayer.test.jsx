@@ -53,7 +53,7 @@ describe('PhonicsPlayer', () => {
 
     await user.click(screen.getByRole('button', { name: 'Word + Sound' }));
 
-    expect(screen.getByText('ah → Alligator')).toBeInTheDocument();
+    expect(screen.getByText('A at start → Alligator')).toBeInTheDocument();
   });
 
   it('stops audio when switching modes', async () => {

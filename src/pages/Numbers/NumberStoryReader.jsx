@@ -10,6 +10,7 @@ import { getStoryById } from '../../data/numbersStoriesData';
 import { useAudio } from '../../hooks/useAudio';
 import { useNumbersProgress } from '../../hooks/useNumbersProgress';
 import readingAnalyticsService from '../../services/ReadingAnalyticsService';
+import { AnalyticsService } from '../../services/AnalyticsService';
 import { announceToScreenReader } from '../../utils/accessibility';
 
 const NumberStoryReader = () => {
@@ -114,6 +115,11 @@ const NumberStoryReader = () => {
         setShowCelebration(true);
         completeStory(story.id, story.number);
         readingAnalyticsService.recordStoryCompletion(storyId);
+        AnalyticsService.track('story_complete', {
+          storyId,
+          subject: 'Reading',
+          score: 100,
+        });
         announceToScreenReader('Story complete! Great reading!');
       }
       return;

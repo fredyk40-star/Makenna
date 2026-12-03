@@ -2,8 +2,9 @@
  * Alphabet Adventure - Complete Alphabet Data
  * Phase 2.1: Alphabet Core
  */
+import { getExtraAlphabetWords } from './alphabetExtraWords';
 
-export const ALPHABET_DATA = [
+const BASE_ALPHABET_DATA = [
   {
     id: 'a',
     letter: 'A',
@@ -1060,7 +1061,7 @@ export const ALPHABET_DATA = [
       },
       {
         word: 'Rainbow',
-        image: '',
+        image: '🌈',
         pronunciation: '/ˈreɪn.bəʊ/',
         sentence: 'The rainbow has many colors.',
         description: 'A colorful arch in the sky after rain.'
@@ -1577,6 +1578,21 @@ export const ALPHABET_DATA = [
     ]
   }
 ];
+
+const getLetterPosition = (word, letterId) => {
+  const index = word.toLowerCase().indexOf(letterId);
+  if (index === 0) return 'beginning';
+  if (index === word.length - 1) return 'end';
+  return 'middle';
+};
+
+export const ALPHABET_DATA = BASE_ALPHABET_DATA.map((letter) => ({
+  ...letter,
+  words: [...letter.words, ...getExtraAlphabetWords(letter.id)].map((word) => ({
+    ...word,
+    letterPosition: getLetterPosition(word.word, letter.id),
+  })),
+}));
 
 /**
  * Get letter by ID

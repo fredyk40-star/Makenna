@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import storyEngine from '../services/StoryEngine';
 import readingAnalyticsService from '../services/ReadingAnalyticsService';
+import { AnalyticsService } from '../services/AnalyticsService';
 import { reportSpeechError } from '../utils/speech';
 
 export const useStory = (storyId = null) => {
@@ -80,6 +81,11 @@ export const useStory = (storyId = null) => {
       setIsComplete(storyEngine.isStoryComplete());
       if (storyEngine.isStoryComplete()) {
         readingAnalyticsService.recordStoryCompletion(story.id);
+        AnalyticsService.track('story_complete', {
+          storyId: story.id,
+          subject: 'Reading',
+          score: 100,
+        });
       }
       return true;
     }
@@ -184,6 +190,11 @@ export const useStory = (storyId = null) => {
           }
           if (storyEngine.isStoryComplete()) {
             readingAnalyticsService.recordStoryCompletion(story?.id);
+            AnalyticsService.track('story_complete', {
+              storyId: story?.id || null,
+              subject: 'Reading',
+              score: 100,
+            });
           }
         }
       }

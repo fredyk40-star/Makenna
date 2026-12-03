@@ -42,4 +42,19 @@ describe('usePhonics speech controls', () => {
     });
     expect(result.current.isPlaying).toBe(false);
   });
+
+  it('models a letter sound with a real example word instead of reading phonetic notation', async () => {
+    mocks.speakSequence.mockResolvedValue(true);
+    const { result } = renderHook(() => usePhonics());
+
+    await act(async () => {
+      await result.current.playLetterSound('b');
+    });
+
+    expect(mocks.speakSequence).toHaveBeenCalledWith([
+      { text: 'Listen to a word that starts with B.', rate: 0.72, pitch: 1.08 },
+      { text: 'Ball', rate: 0.62, pitch: 1.08 },
+    ], { gap: 350 });
+    expect(mocks.speak).not.toHaveBeenCalled();
+  });
 });

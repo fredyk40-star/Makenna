@@ -33,6 +33,7 @@ const TracingCanvas = ({
     startTrace,
     continueTrace,
     endTrace,
+    canvasEngine,
     traceResult,
     clearTrace,
     undoLast,
@@ -89,11 +90,13 @@ const TracingCanvas = ({
     setShowCelebration(false);
 
     if (mode === 'trace') {
-      startTrace(coords.x, coords.y, coords.nx, coords.ny);
+      startTrace(coords.x, coords.y, coords.nx, coords.ny, {
+        append: canvasEngine?.strokes?.length > 0,
+      });
     } else {
       startDrawing(coords.x, coords.y);
     }
-  }, [mode, startTrace, startDrawing, getCoordinates]);
+  }, [mode, startTrace, startDrawing, getCoordinates, canvasEngine]);
 
   const handlePointerMove = useCallback((e) => {
     e.preventDefault();

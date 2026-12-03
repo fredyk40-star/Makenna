@@ -3,15 +3,41 @@ import { motion } from 'framer-motion';
 import { useAlphabetProgress } from '../../hooks/useAlphabetProgress';
 import VoiceButton from './VoiceButton';
 import FavoriteButton from './FavoriteButton';
+import PronunciationPractice from './PronunciationPractice';
 
-const VocabularyCard = memo(({ word, letter, letterId, onPracticed = null }) => {
+const VocabularyCard = memo(({
+  word,
+  letter,
+  letterId,
+  onPracticed = null,
+  onPronunciationAttempt = null,
+}) => {
   const { isWordFavorited, toggleFavoriteWord } = useAlphabetProgress();
   const [isFlipped, setIsFlipped] = useState(false);
 
   const isFavorited = isWordFavorited(word.word, letterId);
+  const letterIndex = word.word.toLowerCase().indexOf(letterId.toLowerCase());
+  const letterPosition = word.letterPosition === 'middle'
+    ? `Has ${letter} in the middle`
+    : word.letterPosition === 'end'
+      ? `Ends with ${letter}`
+      : `Starts with ${letter}`;
 
   const handleFavoriteToggle = () => {
     toggleFavoriteWord(word.word, letterId);
+  };
+
+  const renderHighlightedWord = () => {
+    if (letterIndex < 0) return word.word;
+    return (
+      <>
+        {word.word.slice(0, letterIndex)}
+        <mark className="rounded bg-yellow-200 px-0.5 text-gray-900 dark:bg-yellow-300">
+          {word.word[letterIndex]}
+        </mark>
+        {word.word.slice(letterIndex + 1)}
+      </>
+    );
   };
 
   return (
@@ -27,11 +53,11 @@ const VocabularyCard = memo(({ word, letter, letterId, onPracticed = null }) => 
                 {word.image}
               </span>
               <div className="min-w-0">
-                <h3 className="font-baloo text-2xl md:text-3xl font-bold text-gray-800 dark:text-white truncate">
-                  {word.word}
+                <h3 className="font-baloo text-2xl md:text-3xl font-bold text-gray-800 dark:text-white">
+                  {renderHighlightedWord()}
                 </h3>
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  Sounds like: <span className="font-mono">{word.pronunciation}</span>
+                <p className="text-xs font-semibold text-blue-700 dark:text-blue-300">
+                  {letterPosition}
                 </p>
               </div>
             </div>
@@ -40,13 +66,13 @@ const VocabularyCard = memo(({ word, letter, letterId, onPracticed = null }) => 
             <VoiceButton
               text={word.word}
               label={`Pronounce ${word.word}`}
-              onPracticed={() => onPracticed?.('word')}
+              onPracticed={detail => onPracticed?.('word', detail)}
             />
             <VoiceButton
               text={word.word}
               label={`Say ${word.word} slowly`}
               slow
-              onPracticed={() => onPracticed?.('word')}
+              onPracticed={detail => onPracticed?.('word', detail)}
             />
             <FavoriteButton
               isFavorited={isFavorited}
@@ -64,13 +90,27 @@ const VocabularyCard = memo(({ word, letter, letterId, onPracticed = null }) => 
             <VoiceButton
               text={word.sentence}
               label="Read the sentence"
-              onPracticed={() => onPracticed?.('sentence')}
+              onPracticed={detail => onPracticed?.('sentence', detail)}
             />
           </div>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            {word.description}
+          <div className="flex flex-wrap items-start gap-2">
+            <p className="flex-1 text-sm text-gray-600 dark:text-gray-300">
+              <span className="font-semibold">Means:</span> {word.description}
+            </p>
+            <VoiceButton
+              text={word.description}
+              label={`Read the meaning of ${word.word}`}
+            />
+          </div>
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            Tap a speaker to hear the word, sentence, or meaning.
           </p>
         </div>
+
+        <PronunciationPractice
+          word={word.word}
+          onAttempt={onPronunciationAttempt}
+        />
 
         <button
           onClick={() => setIsFlipped(prev => !prev)}

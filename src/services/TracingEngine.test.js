@@ -26,8 +26,14 @@ describe('TracingEngine', () => {
 
   it('accepts a faithful trace and rejects a random scribble', () => {
     const path = tracingEngine.getLetterPath('A', 'uppercase');
-    const faithful = path.strokes.flatMap(stroke => stroke.points).filter((_, index) => index % 2 === 0);
-    const result = tracingEngine.validateTrace(faithful, 'A', 'uppercase', { tolerance: 13 });
+    const strokes = path.strokes.map(stroke => (
+      stroke.points.filter((_, index) => index % 2 === 0)
+    ));
+    const faithful = strokes.flat();
+    const result = tracingEngine.validateTrace(faithful, 'A', 'uppercase', {
+      tolerance: 13,
+      strokes,
+    });
 
     expect(result.valid).toBe(true);
     expect(result.score).toBeGreaterThan(0.6);
@@ -38,6 +44,42 @@ describe('TracingEngine', () => {
       { x: 10, y: 10 }, { x: 90, y: 90 }, { x: 20, y: 20 }, { x: 80, y: 80 },
     ];
     expect(tracingEngine.validateTrace(scribble, 'A', 'uppercase', { tolerance: 13 }).valid).toBe(false);
+  });
+
+  it('accepts all guided traces but rejects reversed or out-of-order strokes', () => {
+    for (const letter of LETTERS) {
+      for (const caseType of ['uppercase', 'lowercase']) {
+        const displayLetter = caseType === 'uppercase' ? letter : letter.toLowerCase();
+        const path = tracingEngine.getLetterPath(displayLetter, caseType);
+        const strokes = path.strokes.map(stroke => stroke.points);
+        const faithful = tracingEngine.validateTrace(strokes.flat(), displayLetter, caseType, {
+          strokes,
+        });
+        const reversed = strokes.map(stroke => [...stroke].reverse());
+        const reverseResult = tracingEngine.validateTrace(
+          reversed.flat(),
+          displayLetter,
+          caseType,
+          { strokes: reversed },
+        );
+
+        expect(faithful.valid).toBe(true);
+        expect(reverseResult.valid).toBe(false);
+        expect(reverseResult.directionCorrect).toBe(false);
+
+        if (strokes.length > 1) {
+          const outOfOrder = [...strokes].reverse();
+          const orderResult = tracingEngine.validateTrace(
+            outOfOrder.flat(),
+            displayLetter,
+            caseType,
+            { strokes: outOfOrder },
+          );
+          expect(orderResult.valid).toBe(false);
+          expect(orderResult.orderCorrect).toBe(false);
+        }
+      }
+    }
   });
 
   it('gives different letters different guides', () => {

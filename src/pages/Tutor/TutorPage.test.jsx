@@ -25,6 +25,7 @@ const countingUnit = {
 
 const mockState = vi.hoisted(() => ({
   child: { childId: 'kid12345678', fullName: 'Ama Mensah' },
+  allowOnlineAI: false,
   localAnswer: {
     matched: true,
     text: 'A vowel is a letter sound.',
@@ -50,7 +51,11 @@ vi.mock('../../context/ChildAccountContext', () => ({
 vi.mock('../../services/CurriculumTutorService', () => ({
   CurriculumTutorService: {
     isEnabled: () => true,
-    getSettings: () => ({ enabled: true, allowVoice: true, allowOnlineAI: false }),
+    getSettings: () => ({
+      enabled: true,
+      allowVoice: true,
+      allowOnlineAI: mockState.allowOnlineAI,
+    }),
     subscribe: () => () => {},
     getUnits: () => ([
       mockState.localAnswer.unit,
@@ -112,6 +117,7 @@ describe('Makenna Tutor page', () => {
   afterEach(() => {
     delete window.SpeechRecognition;
     vi.clearAllMocks();
+    mockState.allowOnlineAI = false;
     mockState.curriculumAnswer.mockReset();
     mockState.geminiAnswer.mockReset();
     if (originalScrollIntoView) {
@@ -176,6 +182,26 @@ describe('Makenna Tutor page', () => {
       'shrink-0',
     );
     expect(screen.getByRole('combobox', { name: 'Tutor lesson' })).toBeInTheDocument();
+  });
+
+  it('keeps active alphabet lesson context local when Gemini is enabled', async () => {
+    mockState.allowOnlineAI = true;
+    renderTutorPage([{
+      pathname: '/tutor',
+      state: { alphabetLetterId: 'a' },
+    }]);
+
+    expect(screen.getByText(/Local letter context: A/)).toBeInTheDocument();
+
+    const input = screen.getByPlaceholderText('Ask about your lessons...');
+    fireEvent.change(input, { target: { value: 'Is A a vowel?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send question' }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/A is a vowel/)).toBeInTheDocument();
+    });
+    expect(mockState.geminiAnswer).not.toHaveBeenCalled();
+    expect(mockState.curriculumAnswer).not.toHaveBeenCalled();
   });
 
   it('opens the curriculum lesson matched to the question', async () => {

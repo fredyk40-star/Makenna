@@ -9,6 +9,7 @@ import {
 import { useStory } from '../../hooks/useStory';
 import { useComprehension } from '../../hooks/useComprehension';
 import readingAnalyticsService from '../../services/ReadingAnalyticsService';
+import { AnalyticsService } from '../../services/AnalyticsService';
 import PageTurn from './PageTurn';
 import WordHighlighter from './WordHighlighter';
 import VocabularyPopup from './VocabularyPopup';
@@ -119,7 +120,15 @@ const BookReader = ({ storyId, onClose = null }) => {
 
   // Comprehension handlers
   const handleQuizAnswer = (answerIndex) => {
-    comprehensionQuiz.submitAnswer(answerIndex);
+    const result = comprehensionQuiz.submitAnswer(answerIndex);
+    if (result) {
+      readingAnalyticsService.recordQuestionAnswer(result.isCorrect);
+      AnalyticsService.trackAnswer(
+        `${story?.id || 'story'}:q${comprehensionQuiz.currentQuestionIndex}`,
+        result.isCorrect,
+        'Reading',
+      );
+    }
   };
 
   // Sequencing handlers
@@ -146,9 +155,8 @@ const BookReader = ({ storyId, onClose = null }) => {
     if (!story?.sequencing) return;
     const isCorrect = sequenceItems.every((item, i) => item === story.sequencing[i]);
     setSequenceCorrect(isCorrect);
-    if (isCorrect) {
-      readingAnalyticsService.recordQuestionAnswer(true);
-    }
+    readingAnalyticsService.recordQuestionAnswer(isCorrect);
+    AnalyticsService.trackAnswer(`${story?.id || 'story'}:sequence`, isCorrect, 'Reading');
   };
 
   const handlePostStoryNext = () => {

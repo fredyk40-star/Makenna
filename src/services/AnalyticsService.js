@@ -47,7 +47,8 @@ export class AnalyticsService {
       const config = StorageService.get(ANALYTICS_CONFIG_KEY, {});
       if (config.enabled === false) return;
 
-      const events = this.getEvents();
+      const stored = this.getEvents();
+      const events = Array.isArray(stored) ? [...stored] : [];
       const event = {
         id: `evt_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
         type: eventType,
@@ -75,7 +76,8 @@ export class AnalyticsService {
    * Get all tracked events
    */
   static getEvents() {
-    return StorageService.get(ANALYTICS_KEY, []);
+    const events = StorageService.get(ANALYTICS_KEY, []);
+    return Array.isArray(events) ? events : [];
   }
 
   /**
@@ -243,42 +245,37 @@ export class AnalyticsService {
     const loginDays = new Set();
 
     childEvents.filter(e => e.type === 'login').forEach(e => {
-      const day = new Date(e.timestamp).toISOString().split('T')[0];
-      loginDays.add(day);
+      const time = new Date(e.timestamp || '').getTime();
+      if (!Number.isFinite(time)) return;
+      loginDays.add(new Date(time).toISOString().split('T')[0]);
     });
 
     const sortedDays = Array.from(loginDays).sort();
-    let currentStreak = 0;
-    let longestStreak = 0;
+    const dayMs = 1000 * 60 * 60 * 24;
     const today = new Date().toISOString().split('T')[0];
+    const todayTime = new Date(`${today}T00:00:00.000Z`).getTime();
 
-    // Calculate current streak
-    for (let i = sortedDays.length - 1; i >= 0; i--) {
-      const day = sortedDays[i];
-      const expected = new Date();
-      expected.setDate(expected.getDate() - (sortedDays.length - 1 - i));
-      const expectedDay = expected.toISOString().split('T')[0];
-      if (day === expectedDay) {
-        currentStreak++;
-      } else {
-        break;
-      }
+    // Current streak must end today, or yesterday while today's session is
+    // still open. Calculate by walking real calendar days, not array position.
+    let currentStreak = 0;
+    let cursor = loginDays.has(today) ? todayTime : todayTime - dayMs;
+    while (loginDays.has(new Date(cursor).toISOString().split('T')[0])) {
+      currentStreak += 1;
+      cursor -= dayMs;
     }
 
-    // Calculate longest streak
-    let tempStreak = 1;
-    for (let i = 1; i < sortedDays.length; i++) {
-      const prev = new Date(sortedDays[i - 1]);
-      const curr = new Date(sortedDays[i]);
-      const diffDays = (curr - prev) / (1000 * 60 * 60 * 24);
-      if (diffDays === 1) {
-        tempStreak++;
-      } else {
-        longestStreak = Math.max(longestStreak, tempStreak);
-        tempStreak = 1;
-      }
-    }
-    longestStreak = Math.max(longestStreak, tempStreak);
+    // Longest streak: consecutive ISO days in the sorted unique list.
+    let longestStreak = 0;
+    let tempStreak = 0;
+    let previousTime = null;
+    sortedDays.forEach(day => {
+      const time = new Date(`${day}T00:00:00.000Z`).getTime();
+      tempStreak = previousTime !== null && time - previousTime === dayMs
+        ? tempStreak + 1
+        : 1;
+      longestStreak = Math.max(longestStreak, tempStreak);
+      previousTime = time;
+    });
 
     return {
       currentStreak,

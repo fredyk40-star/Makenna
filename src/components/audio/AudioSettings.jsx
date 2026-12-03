@@ -1,41 +1,63 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { FaVolumeUp, FaMusic, FaMicrophone, FaPlay, FaTachometerAlt, FaToggleOn, FaToggleOff } from 'react-icons/fa';
 import audioService from '../../services/AudioService';
-import { useProfiles } from '../../context/ProfileContext';
+import { StorageService } from '../../services/StorageService';
+import { ProfileService } from '../../services/ProfileService';
+
+const STORAGE_KEY = 'makenna_audio_settings_v1';
+const LEGACY_PROFILE_KEY = 'audio_settings';
+
+const DEFAULT_SETTINGS = {
+  masterVolume: 1,
+  musicVolume: 0.7,
+  effectsVolume: 0.8,
+  voiceVolume: 1,
+  playbackSpeed: 1,
+  mute: false,
+  voiceEnabled: true,
+};
+
+const readStoredSettings = () => {
+  const stored = StorageService.get(STORAGE_KEY, null);
+  if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
+    return { ...DEFAULT_SETTINGS, ...stored };
+  }
+
+  // Older builds stored audio preferences on whichever profile was active, so
+  // they silently disappeared when no profile had been created. Copy them in
+  // once, then keep using the device-wide key.
+  const legacy = ProfileService.getActiveProfile()?.progress?.[LEGACY_PROFILE_KEY];
+  if (legacy && typeof legacy === 'object' && !Array.isArray(legacy)) {
+    const merged = { ...DEFAULT_SETTINGS, ...legacy };
+    StorageService.set(STORAGE_KEY, merged);
+    return merged;
+  }
+
+  return { ...DEFAULT_SETTINGS };
+};
 
 const AudioSettings = ({ className = '' }) => {
-  const { getProfileData, setProfileData } = useProfiles();
-  const [settings, setSettings] = useState({
-    masterVolume: 1,
-    musicVolume: 0.7,
-    effectsVolume: 0.8,
-    voiceVolume: 1,
-    playbackSpeed: 1,
-    mute: false,
-    voiceEnabled: true,
-  });
+  const [settings, setSettings] = useState(readStoredSettings);
 
-  const STORAGE_KEY = 'audio_settings';
-
-  useEffect(() => {
-    // Load saved settings
-    const saved = getProfileData(STORAGE_KEY);
-    if (saved) {
-      setSettings(prev => ({ ...prev, ...saved }));
-      applySettings(saved);
-    }
-  }, [getProfileData]);
-
-  const applySettings = (newSettings) => {
-    audioService.setVolume(newSettings.masterVolume * newSettings.voiceVolume);
+  const applySettings = useCallback((newSettings) => {
+    audioService.setVolume(newSettings.masterVolume);
     audioService.setMuted(!!newSettings.mute);
-  };
+    audioService.setPlaybackRate(newSettings.playbackSpeed);
+    audioService.setVoiceEnabled(newSettings.voiceEnabled);
+    audioService.setVoiceVolume(newSettings.voiceVolume);
+  }, []);
+
+  // Apply the saved values on first render, not only when the child moves a
+  // slider, so a reload keeps the chosen volume and mute state.
+  useEffect(() => {
+    applySettings(settings);
+  }, [applySettings, settings]);
 
   const updateSetting = (key, value) => {
     const newSettings = { ...settings, [key]: value };
     setSettings(newSettings);
-    setProfileData(STORAGE_KEY, newSettings);
+    StorageService.set(STORAGE_KEY, newSettings);
     applySettings(newSettings);
   };
 
@@ -171,17 +193,9 @@ const AudioSettings = ({ className = '' }) => {
         whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.95 }}
         onClick={() => {
-          const defaults = {
-            masterVolume: 1,
-            musicVolume: 0.7,
-            effectsVolume: 0.8,
-            voiceVolume: 1,
-            playbackSpeed: 1,
-            mute: false,
-            voiceEnabled: true,
-          };
+          const defaults = { ...DEFAULT_SETTINGS };
           setSettings(defaults);
-          setProfileData(STORAGE_KEY, defaults);
+          StorageService.set(STORAGE_KEY, defaults);
           applySettings(defaults);
         }}
         className="w-full py-3 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-xl font-semibold hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"

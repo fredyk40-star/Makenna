@@ -112,4 +112,31 @@ describe('GeminiTutorService', () => {
     )).resolves.toBe(localResult);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
+
+  it('keeps alphabet lesson context local even when online answers are enabled', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const alphabetResult = {
+      matched: true,
+      localOnly: true,
+      text: 'Local letter A answer',
+      unit: {
+        id: 'letter-a',
+        title: 'Letter A',
+        content: 'Capital A and lowercase a.',
+        level: 'Alphabet',
+        subject: 'alphabet',
+        source: 'alphabet:a',
+        path: '/alphabet/lesson/a',
+      },
+    };
+
+    await expect(GeminiTutorService.answer(
+      'kid12345678',
+      'How many words have I heard?',
+      alphabetResult,
+      '',
+      true,
+    )).resolves.toBe(alphabetResult);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
 });

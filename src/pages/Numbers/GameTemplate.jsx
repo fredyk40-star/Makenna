@@ -5,6 +5,7 @@ import { FaArrowLeft, FaHeart, FaRegHeart } from 'react-icons/fa';
 import { getGameById } from '../../data/numbersGamesData';
 import { useNumbersProgress } from '../../hooks/useNumbersProgress';
 import gameProgressService from '../../services/GameProgressService';
+import { AnalyticsService } from '../../services/AnalyticsService';
 import adaptiveLearningService from '../../services/AdaptiveLearningService';
 import { resultFor } from '../../utils/gameScoring';
 import { announceToScreenReader } from '../../utils/accessibility';
@@ -107,6 +108,13 @@ const GameTemplate = () => {
       time: timeSpent,
       completed: true,
       gameId: gameId
+    });
+    AnalyticsService.track('game_complete', {
+      gameId,
+      subject: 'numbers',
+      score: graded.score,
+      stars: graded.stars,
+      duration: timeSpent,
     });
 
     // Game results are kept separate from number lesson progress so game ids

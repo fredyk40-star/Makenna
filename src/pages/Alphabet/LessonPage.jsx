@@ -2,13 +2,14 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  FaArrowLeft, FaArrowRight, FaCheck, FaHeadphones, FaPenFancy
+  FaArrowLeft, FaArrowRight, FaCheck, FaHeadphones, FaPenFancy, FaRobot
 } from 'react-icons/fa';
 import { ALPHABET_DATA, getLetterById } from '../../data/alphabetData';
 import { useAlphabetProgress } from '../../hooks/useAlphabetProgress';
 import { toSkillName } from '../../services/AlphabetProgressService';
 
 import LetterDisplay from '../../components/alphabet/LetterDisplay';
+import LetterCoach from '../../components/alphabet/LetterCoach';
 import VocabularyCard from '../../components/alphabet/VocabularyCard';
 import SoundPracticeCard from '../../components/alphabet/SoundPracticeCard';
 import NavigationButtons from '../../components/alphabet/NavigationButtons';
@@ -23,18 +24,19 @@ const LessonPage = () => {
   const navigate = useNavigate();
   const {
     markOpened,
-    markCompleted,
     markSkill,
+    markExampleAction,
     addTimeSpent,
     isLetterCompleted,
     isLetterFavorited,
     isSkillComplete,
     getLetterSkillPercent,
+    getLetterExampleProgress,
     toggleFavoriteLetter,
   } = useAlphabetProgress();
 
   const [letter, setLetter] = useState(null);
-  const [currentWordIndex, setCurrentWordIndex] = useState(0);
+  const [batchIndex, setBatchIndex] = useState(0);
   const [showListeningActivity, setShowListeningActivity] = useState(false);
   const markOpenedRef = useRef(markOpened);
   const addTimeSpentRef = useRef(addTimeSpent);
@@ -48,7 +50,7 @@ const LessonPage = () => {
     const foundLetter = getLetterById(letterId);
     if (foundLetter) {
       setLetter(foundLetter);
-      setCurrentWordIndex(0);
+      setBatchIndex(0);
       setShowListeningActivity(false);
       markOpenedRef.current(letterId);
     } else {
@@ -65,10 +67,33 @@ const LessonPage = () => {
     };
   }, [letterId]);
 
+  useEffect(() => {
+    if (!letter) return;
+    const firstWordIndex = batchIndex * 5;
+    letter.words
+      .slice(firstWordIndex, firstWordIndex + 5)
+      .forEach(word => markExampleAction(letterId, word.word, 'viewed'));
+  }, [batchIndex, letterId, letter, markExampleAction]);
+
   const handlePracticed = useCallback((mode, detail) => {
     const skill = toSkillName(mode);
-    if (skill) markSkill(letterId, skill, detail);
+    if (skill) {
+      markSkill(letterId, skill, {
+        ...detail,
+        completed: detail?.spoken !== false,
+      });
+    }
   }, [letterId, markSkill]);
+
+  const handleWordPracticed = useCallback((word, mode, detail) => {
+    if (mode === 'word' && detail?.spoken) {
+      markExampleAction(letterId, word.word, 'heard');
+    }
+    handlePracticed(mode, {
+      ...detail,
+      wordIndex: letter?.words.findIndex(item => item.word === word.word) ?? 0,
+    });
+  }, [handlePracticed, letter, letterId, markExampleAction]);
 
   const handleListeningComplete = useCallback((summary) => {
     markSkill(letterId, 'listening', {
@@ -95,11 +120,15 @@ const LessonPage = () => {
     );
   }
 
+  const batchSize = 5;
+  const totalWords = letter.words.length;
+  const totalBatches = Math.ceil(totalWords / batchSize);
+  const firstWordIndex = batchIndex * batchSize;
+  const wordsInBatch = letter.words.slice(firstWordIndex, firstWordIndex + batchSize);
+  const exampleProgress = getLetterExampleProgress(letterId);
+  const isLastBatch = batchIndex >= totalBatches - 1;
   const isCompleted = isLetterCompleted(letterId);
   const isFavorited = isLetterFavorited(letterId);
-  const currentWord = letter.words[currentWordIndex];
-  const totalWords = letter.words.length;
-  const isLastWord = currentWordIndex === totalWords - 1;
   const skillPercent = getLetterSkillPercent(letterId);
   const currentIndex = ALPHABET_DATA.findIndex(item => item.id === letterId);
   const completedSkills = {
@@ -111,22 +140,14 @@ const LessonPage = () => {
   };
 
   const handleNextWord = () => {
-    if (isLastWord) {
-      markCompleted(letterId);
-      navigate('/alphabet');
-    } else {
-      setCurrentWordIndex(prev => prev + 1);
-    }
+    if (!isLastBatch) setBatchIndex(prev => prev + 1);
   };
 
   const handlePrevWord = () => {
-    if (currentWordIndex > 0) {
-      setCurrentWordIndex(prev => prev - 1);
-    }
+    if (batchIndex > 0) setBatchIndex(prev => prev - 1);
   };
 
   const handleComplete = () => {
-    markCompleted(letterId);
     navigate('/alphabet');
   };
 
@@ -174,6 +195,15 @@ const LessonPage = () => {
           >
             <FaPenFancy className="text-xl" />
           </Link>
+          <Link
+            to="/tutor"
+            state={{ alphabetLetterId: letterId }}
+            className="inline-flex items-center gap-2 rounded-full bg-purple-100 px-3 py-2 text-sm font-semibold text-purple-700 hover:bg-purple-200 dark:bg-purple-900/30 dark:text-purple-300 dark:hover:bg-purple-900/50"
+            aria-label={`Ask the local tutor about letter ${letter.letter}`}
+          >
+            <FaRobot aria-hidden="true" />
+            <span className="hidden sm:inline">Ask tutor</span>
+          </Link>
           <button
             onClick={() => setShowListeningActivity(prev => !prev)}
             className={`p-2 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 ${
@@ -205,18 +235,19 @@ const LessonPage = () => {
       <LetterDisplay
         letter={letter.letter}
         lowercase={letter.lowercase}
-        sound={letter.phonetic || letter.sound}
-        phonetic={letter.phonetic ? letter.sound : null}
+        soundExample={letter.words[0]}
         description={letter.description}
         isFavorited={isFavorited}
         onFavoriteToggle={() => toggleFavoriteLetter(letterId)}
         onPracticed={handlePracticed}
       />
 
+      <LetterCoach letter={letter} />
+
       {/* Phonics practice: letter, sound, word, sentence, word + sound */}
       <PhonicsPlayer
         letterId={letterId}
-        wordIndex={currentWordIndex}
+        wordIndex={firstWordIndex}
         completedSkills={completedSkills}
         onPracticed={handlePracticed}
       />
@@ -243,38 +274,48 @@ const LessonPage = () => {
 
       {/* Progress Indicator */}
       <ProgressIndicator
-        current={currentWordIndex + 1}
-        total={totalWords}
-        label={`Word ${currentWordIndex + 1} of ${totalWords}`}
+        current={batchIndex + 1}
+        total={totalBatches}
+        label={`Examples ${firstWordIndex + 1}-${Math.min(firstWordIndex + batchSize, totalWords)} of ${totalWords}`}
       />
 
-      {/* Vocabulary Cards */}
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={currentWordIndex}
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -20 }}
-          transition={{ duration: 0.3 }}
-        >
+      <div className="rounded-xl bg-blue-50 p-4 text-sm dark:bg-blue-900/20">
+        <p className="font-semibold text-gray-800 dark:text-white">
+          Word activity: {exampleProgress.viewed} of {totalWords} shown, {exampleProgress.heard} heard
+        </p>
+        <p className="mt-1 text-gray-600 dark:text-gray-300">
+          Speaking tries: {exampleProgress.pronunciationAttempts}. These are practice hints, not a score.
+        </p>
+      </div>
+
+      <div className="grid gap-4">
+        {wordsInBatch.map((word, index) => (
+          <motion.div
+            key={word.word}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2, delay: index * 0.04 }}
+          >
           <VocabularyCard
-            word={currentWord}
+            word={word}
             letter={letter.letter}
             letterId={letter.id}
-            onPracticed={handlePracticed}
+            onPracticed={(mode, detail) => handleWordPracticed(word, mode, detail)}
+            onPronunciationAttempt={() => markExampleAction(letterId, word.word, 'pronunciationAttempt')}
           />
-        </motion.div>
-      </AnimatePresence>
+          </motion.div>
+        ))}
+      </div>
 
       <NavigationButtons
         onPrevious={handlePrevWord}
         onNext={handleNextWord}
         onComplete={handleComplete}
-        isFirst={currentWordIndex === 0}
-        isLast={isLastWord}
-        previousLabel="Previous Word"
-        nextLabel={isLastWord ? 'Complete Lesson' : 'Next Word'}
-        completeLabel="Back to Alphabet"
+        isFirst={batchIndex === 0}
+        isLast={isLastBatch}
+        previousLabel="Previous 5"
+        nextLabel="Next 5 examples"
+        completeLabel="Back to letters"
       />
 
       {/* Letter Navigation */}

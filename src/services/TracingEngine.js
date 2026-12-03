@@ -204,18 +204,25 @@ export class TracingEngine {
     const completion = this.calculateCompletion(points, path, tolerance);
     const coverage = this.getStrokeCoverage(points, path, tolerance);
     const minCoverage = coverage.length ? Math.min(...coverage) : 0;
-    const directionCorrect = this.checkDirection(points, path);
-    const orderCorrect = this.checkOrder(points, path);
+    const strokes = Array.isArray(options.strokes) && options.strokes.length > 0
+      ? options.strokes
+      : [points];
+    const directionCorrect = this.checkDirection(strokes, path);
+    const orderCorrect = this.checkOrder(strokes, path);
     const score = clamp(completion * 0.55 + accuracy * 0.45, 0, 1);
 
     return {
-      valid: score >= 0.62 && completion >= 0.55 && minCoverage >= 0.3,
+      valid: score >= 0.62
+        && completion >= 0.55
+        && minCoverage >= 0.3
+        && directionCorrect
+        && orderCorrect,
       score,
       accuracy,
       completion,
       directionCorrect,
       orderCorrect,
-      errors: this.generateErrors(accuracy, completion),
+      errors: this.generateErrors(accuracy, completion, directionCorrect, orderCorrect),
     };
   }
 
@@ -266,46 +273,84 @@ export class TracingEngine {
     return coverage.reduce((sum, value) => sum + value, 0) / coverage.length;
   }
 
-  checkDirection(tracePoints, path) {
-    if (tracePoints.length < 2) return false;
-
-    const coveredStroke = path.strokes.reduce((best, stroke, index) => {
-      const covered = stroke.points.filter(point => (
-        tracePoints.some(tracePoint => this.distance(tracePoint, point) <= 14)
-      )).length;
-      return covered > best.covered ? { covered, index } : best;
-    }, { covered: -1, index: 0 });
-
-    const strokeDirectionAngle = this.getDirection(path.strokes[coveredStroke.index]?.points || []);
-    const angleDiff = Math.abs(this.getDirection(tracePoints) - strokeDirectionAngle);
-    return Math.min(angleDiff, Math.PI * 2 - angleDiff) < Math.PI / 2;
+  getTraceStrokes(traceStrokes) {
+    if (!Array.isArray(traceStrokes)) return [];
+    return Array.isArray(traceStrokes[0]) ? traceStrokes : [traceStrokes];
   }
 
-  checkOrder(tracePoints, path) {
-    if (tracePoints.length < 2) return true;
+  matchTraceStroke(tracePoints, path) {
+    if (tracePoints.length === 0 || path.strokes.length === 0) return null;
 
-    let previous = -1;
-    let inOrder = 0;
-
-    for (const tracePoint of tracePoints) {
-      let nearest = 0;
+    const pointCounts = path.strokes.map(() => 0);
+    tracePoints.forEach((tracePoint) => {
+      let nearestStroke = 0;
       let minDistance = Infinity;
 
       path.strokes.forEach((stroke, index) => {
-        for (const point of stroke.points) {
+        stroke.points.forEach((point) => {
           const distance = this.distance(tracePoint, point);
           if (distance < minDistance) {
             minDistance = distance;
-            nearest = index;
+            nearestStroke = index;
           }
-        }
+        });
       });
 
-      if (nearest >= previous) inOrder += 1;
-      previous = nearest;
+      pointCounts[nearestStroke] += 1;
+    });
+
+    const index = pointCounts.indexOf(Math.max(...pointCounts));
+    return {
+      index,
+      matchRatio: pointCounts[index] / tracePoints.length,
+    };
+  }
+
+  checkDirection(traceStrokes, path) {
+    const strokes = this.getTraceStrokes(traceStrokes).filter(stroke => stroke.length >= 2);
+    if (!strokes.length) return false;
+
+    return strokes.every((traceStroke) => {
+      const match = this.matchTraceStroke(traceStroke, path);
+      const guide = path.strokes[match?.index]?.points;
+      if (!guide || match.matchRatio < 0.5) return false;
+
+      const guideIndices = traceStroke.map((tracePoint) => {
+        let nearestIndex = 0;
+        let minDistance = Infinity;
+        guide.forEach((point, index) => {
+          const distance = this.distance(tracePoint, point);
+          if (distance < minDistance) {
+            minDistance = distance;
+            nearestIndex = index;
+          }
+        });
+        return nearestIndex;
+      });
+
+      let directionScore = 0;
+      for (let index = 1; index < guideIndices.length; index += 1) {
+        const change = guideIndices[index] - guideIndices[index - 1];
+        if (change > 0) directionScore += 1;
+        else if (change === 0) directionScore += 0.5;
+      }
+
+      return directionScore / (guideIndices.length - 1) >= 0.7;
+    });
+  }
+
+  checkOrder(traceStrokes, path) {
+    const strokes = this.getTraceStrokes(traceStrokes).filter(stroke => stroke.length >= 2);
+    if (strokes.length < 2) return true;
+
+    const matchedStrokes = strokes.map(stroke => this.matchTraceStroke(stroke, path));
+    let previous = -1;
+    for (const match of matchedStrokes) {
+      if (!match || match.matchRatio < 0.5 || match.index < previous) return false;
+      previous = match.index;
     }
 
-    return inOrder / tracePoints.length >= 0.6;
+    return true;
   }
 
   getDirection(points) {
@@ -319,10 +364,12 @@ export class TracingEngine {
     return Math.hypot(p2.x - p1.x, p2.y - p1.y);
   }
 
-  generateErrors(accuracy, completion) {
+  generateErrors(accuracy, completion, directionCorrect = true, orderCorrect = true) {
     const errors = [];
     if (accuracy < 0.5) errors.push('Try to stay on the line');
     if (completion < 0.55) errors.push('Trace the whole letter');
+    if (!directionCorrect) errors.push('Follow the arrows to trace each stroke');
+    if (!orderCorrect) errors.push('Trace the strokes in order');
     return errors;
   }
 

@@ -13,12 +13,14 @@ export const useTracing = (letter, caseType = 'uppercase', canvasRef) => {
   const [settings, setSettings] = useState(tracingEngine.getDifficultySettings('medium'));
 
   const normalizedPointsRef = useRef([]);
+  const normalizedStrokesRef = useRef([]);
   const rawPointsRef = useRef([]);
   const lastProgressUpdateRef = useRef(0);
   const isTracingRef = useRef(false);
 
   useEffect(() => {
     normalizedPointsRef.current = [];
+    normalizedStrokesRef.current = [];
     rawPointsRef.current = [];
     setTraceResult(null);
     setLiveProgress(0);
@@ -37,11 +39,14 @@ export const useTracing = (letter, caseType = 'uppercase', canvasRef) => {
 
   const startTrace = useCallback((x, y, nx, ny, { append = false } = {}) => {
     if (!canvasEngine) return;
+    const point = { x: nx, y: ny };
     if (append) {
-      normalizedPointsRef.current.push({ x: nx, y: ny });
+      normalizedPointsRef.current.push(point);
+      normalizedStrokesRef.current.push([point]);
       rawPointsRef.current.push({ x, y });
     } else {
-      normalizedPointsRef.current = [{ x: nx, y: ny }];
+      normalizedPointsRef.current = [point];
+      normalizedStrokesRef.current = [[point]];
       rawPointsRef.current = [{ x, y }];
     }
     lastProgressUpdateRef.current = 0;
@@ -55,8 +60,12 @@ export const useTracing = (letter, caseType = 'uppercase', canvasRef) => {
   const continueTrace = useCallback((x, y, nx, ny) => {
     if (!canvasEngine || !isTracingRef.current) return;
     canvasEngine.draw(x, y);
-    rawPointsRef.current.push({ x, y });
-    normalizedPointsRef.current.push({ x: nx, y: ny });
+    const rawPoint = { x, y };
+    const normalizedPoint = { x: nx, y: ny };
+    rawPointsRef.current.push(rawPoint);
+    normalizedPointsRef.current.push(normalizedPoint);
+    const currentStroke = normalizedStrokesRef.current[normalizedStrokesRef.current.length - 1];
+    if (currentStroke) currentStroke.push(normalizedPoint);
 
     // Throttle progress updates so pointer moves don't re-render the page.
     const now = Date.now();
@@ -74,6 +83,7 @@ export const useTracing = (letter, caseType = 'uppercase', canvasRef) => {
 
     const result = tracingEngine.validateTrace(points, letter, caseType, {
       tolerance: settings.tolerance,
+      strokes: normalizedStrokesRef.current,
     });
     setTraceResult(result);
     setLiveProgress(result.completion);
@@ -103,11 +113,13 @@ export const useTracing = (letter, caseType = 'uppercase', canvasRef) => {
     const rect = canvas.getBoundingClientRect();
     const width = rect.width || canvas.width;
     const height = rect.height || canvas.height;
-    const points = engine.strokes.flatMap(stroke => stroke.points.map(point => ({
+    const strokes = engine.strokes.map(stroke => stroke.points.map(point => ({
       x: (point.x / width) * 100,
       y: (point.y / height) * 100,
     })));
 
+    normalizedStrokesRef.current = strokes;
+    const points = strokes.flat();
     normalizedPointsRef.current = points;
     rawPointsRef.current = engine.strokes.flatMap(stroke => stroke.points);
     setTraceResult(null);
@@ -117,6 +129,7 @@ export const useTracing = (letter, caseType = 'uppercase', canvasRef) => {
   const clearTrace = useCallback(() => {
     if (canvasEngine) canvasEngine.clear();
     normalizedPointsRef.current = [];
+    normalizedStrokesRef.current = [];
     rawPointsRef.current = [];
     isTracingRef.current = false;
     setIsTracing(false);

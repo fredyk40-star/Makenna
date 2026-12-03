@@ -5,12 +5,14 @@ import { AnalyticsService } from '../services/AnalyticsService';
 import { ALPHABET_DATA } from '../data/alphabetData';
 import {
   ALPHABET_PROGRESS_KEY,
+  getLetterExampleProgress,
   getLetterSkillCount,
   getLetterSkillPercent,
   getSkillCompletionPercentage,
   isLetterMastered,
   isSkillComplete,
   markSkillInProgress,
+  markWordExampleAction,
   normalizeAlphabetProgress,
   withCoreCompletion,
 } from '../services/AlphabetProgressService';
@@ -69,7 +71,11 @@ export const useAlphabetProgress = () => {
   }, [childId, activeChild?.progress?.[ALPHABET_PROGRESS_KEY]]);
 
   const update = useCallback((updater) => {
-    const base = readCurrentProgress(childIdRef.current || ChildAccountService.getActiveChildId());
+    // Base sequential writes on the latest in-memory progress. Re-reading the
+    // account here can lose an earlier write made in the same event loop tick
+    // (for example a lesson completion plus a skill result), which made
+    // progress appear to reset.
+    const base = normalizeAlphabetProgress(progressRef.current);
     const next = typeof updater === 'function' ? updater(base) : updater;
     return applyProgress(next);
   }, [applyProgress]);
@@ -111,6 +117,10 @@ export const useAlphabetProgress = () => {
     AnalyticsService.trackAnswer(`${id}:${skill}`, correct, 'alphabet');
   }, [update]);
 
+  const markExampleAction = useCallback((id, word, action) => {
+    update(prev => markWordExampleAction(prev, id, word, action));
+  }, [update]);
+
   const toggleFavoriteLetter = useCallback((id) => {
     update(prev => {
       const favorites = prev.favorites.letters.includes(id)
@@ -150,6 +160,7 @@ export const useAlphabetProgress = () => {
     markOpened,
     markCompleted,
     markSkill,
+    markExampleAction,
     toggleFavoriteLetter,
     toggleFavoriteWord,
     addTimeSpent,
@@ -161,6 +172,7 @@ export const useAlphabetProgress = () => {
     isSkillComplete: (id, skill) => isSkillComplete(progress, id, skill),
     getLetterSkillCount: id => getLetterSkillCount(progress, id),
     getLetterSkillPercent: id => getLetterSkillPercent(progress, id),
+    getLetterExampleProgress: id => getLetterExampleProgress(progress, id),
     isLetterMastered: id => isLetterMastered(progress, id),
     getProgress: () => progress,
     getCompletionPercentage: () => (
