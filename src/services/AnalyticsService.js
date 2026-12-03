@@ -75,10 +75,13 @@ export class AnalyticsService {
           notifyLearningProgressUpdated(childId);
         }
         if (childId && data.subject
-          && (eventType === 'lesson_complete' || eventType === 'game_complete')) {
+          && (eventType === 'lesson_complete' || eventType === 'game_complete'
+            || eventType === 'practice_complete')) {
           DailyMissionService.recordActivity(childId, {
             subject: data.subject,
-            type: eventType === 'game_complete' ? 'game' : 'lesson',
+            type: eventType === 'game_complete'
+              ? 'game'
+              : (eventType === 'practice_complete' ? 'practice' : 'lesson'),
           });
         }
       }

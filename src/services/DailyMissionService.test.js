@@ -8,11 +8,16 @@ const childId = 'mission-child';
 const date = '2026-11-27';
 
 describe('DailyMissionService', () => {
-  it('builds a stable four-step mission with real routes', () => {
+  it('builds a stable four-activity mission with real routes', () => {
     const first = DailyMissionService.getMission(childId, date);
     const second = DailyMissionService.getMission(childId, date);
 
-    expect(first.steps.map(step => step.id)).toEqual(['review', 'lesson', 'game', 'reward']);
+    expect(first.steps.map(step => step.id)).toEqual(['review', 'lesson', 'practice', 'game', 'reward']);
+    expect(DailyMissionService.getSummary(childId, date).total).toBe(4);
+    expect(first.steps.find(step => step.id === 'practice')).toMatchObject({
+      subject: 'Alphabet',
+      path: expect.stringMatching(/^\/alphabet\/trace\/[a-z]$/),
+    });
     expect(second.steps).toEqual(first.steps);
     expect(first.steps.filter(step => step.id !== 'reward').every(step => step.path?.startsWith('/'))).toBe(true);
   });
@@ -23,7 +28,9 @@ describe('DailyMissionService', () => {
   });
 
   it('awards the reward once and keeps the streak', () => {
-    ['review', 'lesson', 'game'].forEach(step => DailyMissionService.completeStep(childId, step, date));
+    ['review', 'lesson', 'practice', 'game'].forEach(step => (
+      DailyMissionService.completeStep(childId, step, date)
+    ));
 
     const summary = DailyMissionService.getSummary(childId, date);
     expect(summary.percent).toBe(100);
@@ -63,10 +70,12 @@ describe('DailyMissionService', () => {
     const subject = mission.steps.find(step => step.id === 'lesson').subject.toLowerCase();
 
     AnalyticsService.track('lesson_complete', { subject, score: 100 });
+    const practiceSubject = mission.steps.find(step => step.id === 'practice').subject.toLowerCase();
+    AnalyticsService.track('practice_complete', { subject: practiceSubject, lessonId: 'practice-id' });
     AnalyticsService.track('game_complete', { subject, score: 100 });
 
     expect(DailyMissionService.getMission(childId).completed)
-      .toEqual(expect.arrayContaining(['lesson', 'game']));
+      .toEqual(expect.arrayContaining(['lesson', 'practice', 'game']));
   });
 
   it('uses a matching review destination for a weak non-alphabet subject', () => {
@@ -87,8 +96,54 @@ describe('DailyMissionService', () => {
     StorageService.set('makenna_daily_missions', 'not-a-mission-map');
 
     const mission = DailyMissionService.getMission('recovery-child', otherDate);
-    expect(mission.steps.map(step => step.id)).toEqual(['review', 'lesson', 'game', 'reward']);
+    expect(mission.steps.map(step => step.id)).toEqual(['review', 'lesson', 'practice', 'game', 'reward']);
     expect(mission.completed).toEqual([]);
+  });
+
+  it('adds tracing to an existing mission without resetting earned progress', () => {
+    const oldMissionDate = '2026-11-22';
+    const oldMission = {
+      date: oldMissionDate,
+      steps: [
+        { id: 'review', subject: 'Alphabet', path: '/alphabet' },
+        { id: 'lesson', subject: 'Alphabet', path: '/alphabet' },
+        { id: 'game', subject: 'Alphabet', path: '/games/alphabet/letter-hunt' },
+        { id: 'reward', subject: 'Reward', path: null },
+      ],
+      completed: ['review', 'lesson'],
+      rewardClaimed: false,
+    };
+    StorageService.set('makenna_daily_missions', {
+      'migration-child': { [oldMissionDate]: oldMission },
+    });
+
+    const mission = DailyMissionService.getMission('migration-child', oldMissionDate);
+    expect(mission.steps.map(step => step.id))
+      .toEqual(['review', 'lesson', 'practice', 'game', 'reward']);
+    expect(mission.completed).toEqual(['review', 'lesson']);
+  });
+
+  it('does not reopen a mission whose reward was already claimed during migration', () => {
+    const oldMissionDate = '2026-11-21';
+    const oldMission = {
+      date: oldMissionDate,
+      steps: [
+        { id: 'review', subject: 'Alphabet', path: '/alphabet' },
+        { id: 'lesson', subject: 'Alphabet', path: '/alphabet' },
+        { id: 'game', subject: 'Alphabet', path: '/games/alphabet/letter-hunt' },
+        { id: 'reward', subject: 'Reward', path: null },
+      ],
+      completed: ['review', 'lesson', 'game', 'reward'],
+      rewardClaimed: true,
+    };
+    StorageService.set('makenna_daily_missions', {
+      'claimed-child': { [oldMissionDate]: oldMission },
+    });
+
+    const summary = DailyMissionService.getSummary('claimed-child', oldMissionDate);
+    expect(summary.completed).toBe(4);
+    expect(summary.rewardClaimed).toBe(true);
+    expect(summary.canClaim).toBe(false);
   });
 
   it('notifies the home summary when mission progress changes', () => {

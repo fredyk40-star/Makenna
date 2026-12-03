@@ -7,6 +7,7 @@ vi.mock('../context/useChildAccount', () => ({
 
 import { useChildAccount } from '../context/useChildAccount';
 import { ChildAccountService } from '../services/ChildAccountService';
+import { AnalyticsService } from '../services/AnalyticsService';
 import { useNumbersProgress } from './useNumbersProgress';
 
 describe('useNumbersProgress', () => {
@@ -61,5 +62,20 @@ describe('useNumbersProgress', () => {
     expect(written.stories).toContain('story-6');
     expect(written.completed).toEqual([]);
     expect(result.current.isSkillComplete('6', 'story')).toBe(true);
+  });
+
+  it('records completed number writing as a daily mission practice activity', () => {
+    const track = vi.spyOn(AnalyticsService, 'track').mockImplementation(() => {});
+    const { result } = renderHook(() => useNumbersProgress());
+
+    act(() => {
+      result.current.markSkill('4', 'writing', { completed: true });
+    });
+
+    expect(track).toHaveBeenCalledWith('practice_complete', {
+      subject: 'numbers',
+      lessonId: '4',
+    });
+    track.mockRestore();
   });
 });

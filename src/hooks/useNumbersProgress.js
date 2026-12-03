@@ -137,6 +137,9 @@ export const useNumbersProgress = () => {
       return withMasteryCompletion(withCoreCompletion(withSkill, id), id);
     });
     AnalyticsService.trackAnswer(`${id}:${skill}`, correct, 'numbers');
+    if (skill === 'writing' && correct) {
+      AnalyticsService.track('practice_complete', { subject: 'numbers', lessonId: String(id) });
+    }
   }, [update]);
 
   const toggleFavorite = useCallback((id) => {

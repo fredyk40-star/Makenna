@@ -5,7 +5,7 @@ import { FaCheck, FaArrowRight, FaStar, FaFire, FaGift } from 'react-icons/fa';
 import { useChildAccount } from '../../context/useChildAccount';
 import DailyMissionService, { REWARD_STARS } from '../../services/DailyMissionService';
 
-const STEPS_LABEL = ['Review', 'Lesson', 'Game'];
+const STEPS_LABEL = ['Review', 'Lesson', 'Practice', 'Game'];
 
 const formatMissionDate = (dateKey) => {
   const [year, month, day] = dateKey.split('-').map(Number);
@@ -39,16 +39,17 @@ const MissionPage = () => {
     refresh();
   }, [activeChild?.childId, refresh]);
 
+  const activityTotal = summary?.total ?? 4;
   const handleClaim = useCallback(() => {
     if (!activeChild?.childId) return;
     const result = DailyMissionService.claimReward(activeChild.childId);
     setMessage(result.success
       ? `You earned ${result.stars} stars! ${result.streak} day streak!`
       : result.reason === 'Finish the mission first'
-        ? 'Finish all three activities first!'
+        ? `Finish all ${activityTotal} activities first!`
         : result.reason || 'Could not claim your reward.');
     refresh();
-  }, [activeChild?.childId, refresh]);
+  }, [activeChild?.childId, activityTotal, refresh]);
 
   if (!activeChild?.childId || !summary) {
     return (
@@ -124,7 +125,7 @@ const MissionPage = () => {
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold uppercase text-gray-500 dark:text-gray-400">
-                      {isReward ? 'Step 4' : `Step ${index + 1} · ${step.minutes} min`}
+                      {`Step ${index + 1} · ${step.minutes} min`}
                     </span>
                     {done && <FaCheck className="text-green-500" aria-label="Completed" />}
                   </div>
@@ -152,7 +153,7 @@ const MissionPage = () => {
                         Mark review complete
                       </button>
                     )}
-                    {(step.id === 'lesson' || step.id === 'game') && !done && (
+                    {(step.id === 'lesson' || step.id === 'practice' || step.id === 'game') && !done && (
                       <p className="basis-full text-sm text-gray-500 dark:text-gray-400">
                         Finish this activity to mark it complete.
                       </p>

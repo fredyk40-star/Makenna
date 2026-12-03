@@ -22,7 +22,7 @@ const DailyChallenge = () => {
   }, [activeChild?.childId]);
 
   const completed = summary?.completed || 0;
-  const total = summary?.total || 3;
+  const total = summary?.total ?? 4;
   const percent = summary?.percent || 0;
 
   return (

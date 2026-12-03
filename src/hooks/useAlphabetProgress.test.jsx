@@ -7,6 +7,7 @@ vi.mock('../context/useChildAccount', () => ({
 
 import { useChildAccount } from '../context/useChildAccount';
 import { ChildAccountService } from '../services/ChildAccountService';
+import { AnalyticsService } from '../services/AnalyticsService';
 import { useAlphabetProgress } from './useAlphabetProgress';
 
 describe('useAlphabetProgress', () => {
@@ -59,6 +60,33 @@ describe('useAlphabetProgress', () => {
       attempts: 1,
     }));
     expect(result.current.isSkillComplete('a', 'sound')).toBe(false);
+  });
+
+  it('records a completed letter trace as a daily mission practice activity', () => {
+    const track = vi.spyOn(AnalyticsService, 'track').mockImplementation(() => {});
+    const { result } = renderHook(() => useAlphabetProgress());
+
+    act(() => {
+      result.current.markSkill('a', 'trace', { accuracy: 90 });
+    });
+
+    expect(track).toHaveBeenCalledWith('practice_complete', {
+      subject: 'alphabet',
+      lessonId: 'a',
+    });
+    track.mockRestore();
+  });
+
+  it('does not count an unsuccessful letter trace as mission practice', () => {
+    const track = vi.spyOn(AnalyticsService, 'track').mockImplementation(() => {});
+    const { result } = renderHook(() => useAlphabetProgress());
+
+    act(() => {
+      result.current.markSkill('a', 'trace', { completed: false, accuracy: 10 });
+    });
+
+    expect(track).not.toHaveBeenCalledWith('practice_complete', expect.anything());
+    track.mockRestore();
   });
 
   it('saves example activity separately from mastery skills', () => {

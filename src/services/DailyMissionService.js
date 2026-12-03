@@ -1,7 +1,7 @@
 /**
- * Daily Mission Service - a guided 10-15 minute learning path.
+ * Daily Mission Service - a guided 15-20 minute learning path.
  *
- * Each day gets a stable mission: review -> lesson -> game -> reward.
+ * Each day gets a stable mission: review -> lesson -> practice -> game -> reward.
  * Steps are chosen from real progress data and point at real routes.
  */
 import { StorageService } from './StorageService';
@@ -102,6 +102,23 @@ const makeMission = (childId, date) => ({
   rewardClaimed: false,
 });
 
+const buildPracticeStep = (childId, dateKey, focus) => {
+  const isNumbers = focus === 'Numbers';
+  const letter = ALPHABET[seedIndex(`${childId}-${dateKey}-practice-letter`, ALPHABET.length)];
+  const number = (seedIndex(`${childId}-${dateKey}-practice-number`, 10)) + 1;
+
+  return {
+    id: 'practice',
+    title: isNumbers ? `Trace Number ${number}` : `Trace Letter ${letter}`,
+    subtitle: 'Use your finger to follow the path.',
+    icon: '✍️',
+    minutes: 3,
+    subject: isNumbers ? 'Numbers' : 'Alphabet',
+    path: isNumbers ? `/numbers/trace/${number}` : `/alphabet/trace/${letter.toLowerCase()}`,
+    reason: 'Careful tracing builds confident writing.',
+  };
+};
+
 const buildSteps = (childId, dateKey) => {
   const stats = LearningAnalytics.getStats(childId);
   const weak = Object.entries(stats.mastery || {})
@@ -113,6 +130,7 @@ const buildSteps = (childId, dateKey) => {
   const number = (seedIndex(`${childId}-${dateKey}-number`, 10)) + 1;
   const due = RevisionPlanner.getDueForRepetition(childId);
   const reviewItem = due[seedIndex(`${childId}-${dateKey}-review`, Math.max(due.length, 1))];
+  const practiceStep = buildPracticeStep(childId, dateKey, focus);
 
   return [
     {
@@ -141,6 +159,7 @@ const buildSteps = (childId, dateKey) => {
         : (SUBJECT_PATHS[focus] || SUBJECT_PATHS.Alphabet),
       reason: weak.length > 0 ? 'This is a great area to grow' : 'Try a new activity',
     },
+    practiceStep,
     {
       id: 'game',
       title: 'Play a Game',
@@ -186,6 +205,23 @@ export class DailyMissionService {
       return store[childId][date];
     }
 
+    if (!mission.steps.some(step => step.id === 'practice')) {
+      const lessonSubject = mission.steps.find(step => step.id === 'lesson')?.subject || 'Alphabet';
+      const steps = [...mission.steps];
+      const insertAt = steps.findIndex(step => step.id === 'game');
+      steps.splice(insertAt < 0 ? steps.length : insertAt, 0, buildPracticeStep(childId, date, lessonSubject));
+      const completed = mission.rewardClaimed || mission.completed.includes('reward')
+        ? [...new Set([...mission.completed, 'practice'])]
+        : mission.completed;
+      const migratedMission = { ...mission, steps, completed };
+      store[childId][date] = migratedMission;
+      if (!writeStore(store)) {
+        console.warn('Could not update today’s mission with the tracing activity.');
+        return mission;
+      }
+      return migratedMission;
+    }
+
     return mission;
   }
 
@@ -219,7 +255,7 @@ export class DailyMissionService {
     const normalisedSubject = normaliseSubject(subject);
 
     const stepId = type === 'game' ? 'game'
-      : (type === 'review' ? 'review' : 'lesson');
+      : (type === 'review' ? 'review' : (type === 'practice' ? 'practice' : 'lesson'));
     const step = mission.steps.find(item => item.id === stepId);
     if (!step || step.subject !== normalisedSubject) return { success: false, reason: 'No matching step' };
 

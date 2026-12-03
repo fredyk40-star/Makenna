@@ -116,6 +116,9 @@ export const useAlphabetProgress = () => {
       id,
     ));
     AnalyticsService.trackAnswer(`${id}:${skill}`, correct, 'alphabet');
+    if (skill === 'trace' && correct) {
+      AnalyticsService.track('practice_complete', { subject: 'alphabet', lessonId: id });
+    }
   }, [update]);
 
   const markExampleAction = useCallback((id, word, action) => {
