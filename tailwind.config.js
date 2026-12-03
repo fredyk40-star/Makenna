@@ -23,8 +23,8 @@ export default {
         }
       },
       fontFamily: {
-        'nunito': ['Nunito', 'sans-serif'],
-        'baloo': ['Baloo 2', 'cursive'],
+        'nunito': ['Trebuchet MS', 'Arial Rounded MT Bold', 'sans-serif'],
+        'baloo': ['Trebuchet MS', 'Comic Sans MS', 'cursive'],
         'dyslexia': ['OpenDyslexic', 'Comic Sans MS', 'Trebuchet MS', 'sans-serif'],
       },
       borderRadius: {

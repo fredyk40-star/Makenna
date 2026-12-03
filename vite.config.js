@@ -17,14 +17,6 @@ export default defineConfig({
       // App registration is handled in src/pwa/register.js; avoid registering
       // the worker twice from the generated script.
       injectRegister: null,
-      includeAssets: [
-        'favicon.ico',
-        'apple-touch-icon.png',
-        'maskable-icon.png',
-        'splash-screen.png',
-        'brand-logo.png',
-        'brand-badge.png'
-      ],
       manifest: false, 
       workbox: {
         clientsClaim: true,
@@ -32,28 +24,19 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,mp3,ogg,wav,m4a}'],
         // Device startup images are large and only used by iOS at launch.
-        globIgnores: ['**/*landscape.png', '**/*portrait.png'],
+        // Full songs are cached only after playback is requested.
+        globIgnores: ['**/*landscape.png', '**/*portrait.png', '**/audio/music/**'],
         runtimeCaching: [
           {
-            urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
+            urlPattern: /\/audio\/music\/.*\.(?:mp3|m4a|ogg|wav)$/i,
             handler: 'CacheFirst',
             options: {
-              cacheName: 'google-fonts-cache',
+              cacheName: 'learning-music-cache',
               expiration: {
                 maxEntries: 10,
-                maxAgeSeconds: 60 * 60 * 24 * 365
-              }
-            }
-          },
-          {
-            urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'google-fonts-cache',
-              expiration: {
-                maxEntries: 10,
-                maxAgeSeconds: 60 * 60 * 24 * 365
-              }
+                maxAgeSeconds: 60 * 60 * 24 * 30
+              },
+              rangeRequests: true
             }
           }
         ]

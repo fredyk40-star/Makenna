@@ -484,7 +484,7 @@ const SongPlayer = () => {
       </div>
 
       {song?.audioUrl && (
-    <audio ref={audioRef} src={song.audioUrl} preload="metadata" className="hidden">
+    <audio ref={audioRef} src={song.audioUrl} preload="none" className="hidden">
       <track kind="captions" />
     </audio>
   )}
