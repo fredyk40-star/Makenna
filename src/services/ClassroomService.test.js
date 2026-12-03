@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import ClassroomService from './ClassroomService';
-import { TeacherService } from './TeacherService';
 import { StorageService } from './StorageService';
 import { GamificationService } from './GamificationService';
 
-const childId = 'classroom-child';
+const childId = 'kid00000001';
+const classId = 'classroom-class';
 
 const createClassWithStudent = () => {
+  StorageService.set('makenna_active_child_id', childId);
   StorageService.set('makenna_child_accounts_v2', [{
     childId,
     fullName: 'Ama Mensah',
@@ -25,8 +26,12 @@ const createClassWithStudent = () => {
     { type: 'answer', childId, timestamp, data: { correct: true } },
   ]);
 
-  const classId = TeacherService.createClass({ name: 'KG1 A', description: 'Morning class' });
-  TeacherService.addStudentToClass(classId, childId);
+  StorageService.set(`makenna_classes_v1_${childId}`, [{
+    id: classId,
+    name: 'KG1 A',
+    description: 'Morning class',
+    studentIds: [childId],
+  }]);
   return classId;
 };
 
@@ -67,13 +72,16 @@ describe('ClassroomService', () => {
 
   it('tracks assignment submissions and grades per student', () => {
     const classId = createClassWithStudent();
-    const assignmentId = TeacherService.createAssignment({
+    StorageService.set(`makenna_assignments_v1_${childId}`, [{
+      id: 'assignment-one',
       classId,
       title: 'Count to ten',
       dueDate: '2026-12-01',
-    });
-    TeacherService.submitAssignment(assignmentId, childId, { answer: '1 to 10' });
-    TeacherService.gradeAssignment(assignmentId, childId, 90, 'Well done');
+      status: 'active',
+      submissions: {
+        [childId]: { answer: '1 to 10', submittedAt: new Date().toISOString(), grade: 90 },
+      },
+    }]);
 
     const progress = ClassroomService.getAssignmentProgress(classId);
 

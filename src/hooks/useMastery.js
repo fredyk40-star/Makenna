@@ -9,6 +9,39 @@ import {
 import { useProfiles } from '../context/useProfiles';
 import { useChildAccount } from '../context/useChildAccount';
 
+const readStoredProgress = (key) => {
+  if (!key) return {};
+  try {
+    const value = JSON.parse(localStorage.getItem(key) || '{}');
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  } catch (error) {
+    console.warn(`Failed to load progress from ${key}:`, error);
+    return {};
+  }
+};
+
+export const readChildLegacyProgress = (childId) => {
+  if (!childId) return { games: {}, reading: {} };
+  const childKey = String(childId).toLowerCase();
+  return {
+    games: readStoredProgress(`game_progress_${childKey}`),
+    reading: readStoredProgress(`reading_progress_${childKey}`),
+  };
+};
+
+export const getLetterTracingProgress = (
+  childId,
+  canonicalProgress,
+  profileProgress,
+  letterId,
+) => {
+  if (!childId) return profileProgress?.[letterId] || {};
+  const trace = canonicalProgress.skills?.[letterId]?.trace;
+  return trace
+    ? { completed: trace.completed, accuracy: trace.accuracy }
+    : {};
+};
+
 export const calculateLetterMastery = (progress = {}, tracing = {}, games = {}, reading = {}) => {
   let score = 0;
 
@@ -63,8 +96,10 @@ export const useMastery = () => {
       const canonicalProgress = normalizeAlphabetProgress(
         childId ? ChildAccountService.getChild(childId)?.progress?.alphabet_progress : null
       );
-      const legacyProgress = getProfileData('alphabet_progress', {});
-      const tracingProgress = getProfileData('tracing_progress', {});
+      const legacyProgress = childId ? {} : getProfileData('alphabet_progress', {});
+      const profileTracingProgress = childId ? {} : getProfileData('tracing_progress', {});
+      const { games: childGameProgress, reading: childReadingProgress } =
+        readChildLegacyProgress(childId);
 
       for (const letter of ALPHABET_DATA) {
         const id = letter.id;
@@ -74,14 +109,15 @@ export const useMastery = () => {
           completed: canonicalProgress.completed.includes(id) || legacyProgress.completed?.includes(id),
         };
 
-        const tracing = tracingProgress[id] || {};
+        const tracing = getLetterTracingProgress(
+          childId,
+          canonicalProgress,
+          profileTracingProgress,
+          id,
+        );
 
-        // Game progress is stored by game ID, not by letter ID. Keep legacy
-        // per-letter keys as a fallback for older devices.
-        const gameProgress = JSON.parse(localStorage.getItem('game_progress') || '{}');
-        const legacyGames = JSON.parse(localStorage.getItem(`game_progress_${id}`) || '{}');
-        const games = gameProgress[id] || gameProgress[letter.letter] || legacyGames;
-        const reading = JSON.parse(localStorage.getItem(`reading_progress_${id}`) || '{}');
+        const games = childGameProgress[id] || childGameProgress[letter.letter] || {};
+        const reading = childReadingProgress[id] || {};
 
         data[id] = {
           letter: letter.letter,

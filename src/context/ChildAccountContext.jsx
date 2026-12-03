@@ -5,6 +5,7 @@ import { AnalyticsService } from '../services/AnalyticsService';
 import { GamificationService } from '../services/GamificationService';
 import { CloudSyncService } from '../services/CloudSyncService';
 import { NotificationBellService } from '../services/NotificationBellService';
+import TeacherAuthService from '../services/TeacherAuthService';
 import { ChildAccountContext } from './useChildAccount';
 
 export const ChildAccountProvider = ({ children }) => {
@@ -142,6 +143,7 @@ export const ChildAccountProvider = ({ children }) => {
     if (childId) {
       AnalyticsService.trackLogout();
     }
+    TeacherAuthService.clear();
     ChildAccountService.logoutChild();
     setActiveChild(null);
     setError(null);

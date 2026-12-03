@@ -4,16 +4,26 @@
  */
 import { ChildAccountService } from './ChildAccountService';
 
-const TOKEN_KEY = 'makenna_teacher_session';
-const EXP_KEY = 'makenna_teacher_session_exp';
+const TOKEN_PREFIX = 'makenna_teacher_session';
+const EXP_PREFIX = 'makenna_teacher_session_exp';
 
 const now = () => Date.now();
+const sessionKeys = (childId) => {
+  const suffix = String(childId || '').trim().toLowerCase();
+  return {
+    token: `${TOKEN_PREFIX}_${suffix}`,
+    expiry: `${EXP_PREFIX}_${suffix}`,
+  };
+};
 
 export const TeacherAuthService = {
   getToken() {
     try {
-      const token = localStorage.getItem(TOKEN_KEY);
-      const exp = Number(localStorage.getItem(EXP_KEY) || 0);
+      const childId = ChildAccountService.getActiveChildId();
+      if (!childId) return null;
+      const keys = sessionKeys(childId);
+      const token = localStorage.getItem(keys.token);
+      const exp = Number(localStorage.getItem(keys.expiry) || 0);
       if (!token || !exp || now() > exp - 30_000) return null;
       return token;
     } catch {
@@ -23,12 +33,19 @@ export const TeacherAuthService = {
 
   clear() {
     try {
-      localStorage.removeItem(TOKEN_KEY);
-      localStorage.removeItem(EXP_KEY);
+      Object.keys(localStorage)
+        .filter(key => key.startsWith(`${TOKEN_PREFIX}_`) || key.startsWith(`${EXP_PREFIX}_`))
+        .forEach(key => localStorage.removeItem(key));
+      localStorage.removeItem(TOKEN_PREFIX);
+      localStorage.removeItem(EXP_PREFIX);
     } catch { /* ignore */ }
   },
 
   async ensureSession() {
+    const childId = ChildAccountService.getActiveChildId();
+    if (!childId) {
+      throw new Error('Sign in is required before teacher actions.');
+    }
     const existing = this.getToken();
     if (existing) return existing;
 
@@ -47,8 +64,9 @@ export const TeacherAuthService = {
       throw new Error(data?.error || 'Teacher authorization failed.');
     }
     try {
-      localStorage.setItem(TOKEN_KEY, data.token);
-      localStorage.setItem(EXP_KEY, String(now() + (Number(data.expiresIn || 1800) * 1000)));
+      const keys = sessionKeys(childId);
+      localStorage.setItem(keys.token, data.token);
+      localStorage.setItem(keys.expiry, String(now() + (Number(data.expiresIn || 1800) * 1000)));
     } catch { /* ignore */ }
     return data.token;
   },

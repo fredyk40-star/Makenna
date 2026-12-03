@@ -5,6 +5,7 @@
 import { ChildAccountService } from './ChildAccountService';
 
 const LEGACY_KEY = 'reading_analytics';
+const LEGACY_MIGRATION_KEY = 'reading_analytics_legacy_migrated_v1';
 
 export class ReadingAnalyticsService {
   constructor(childId = null) {
@@ -64,13 +65,15 @@ export class ReadingAnalyticsService {
     try {
       const key = this.storageKey();
       let data = localStorage.getItem(key);
-      if (!data && this.childId) {
-        // One-time migration from legacy global key
-        const legacy = localStorage.getItem(LEGACY_KEY);
-        if (legacy) {
-          data = legacy;
-          localStorage.setItem(key, legacy);
+      if (this.childId && !localStorage.getItem(LEGACY_MIGRATION_KEY)) {
+        if (!data) {
+          const legacy = localStorage.getItem(LEGACY_KEY);
+          if (legacy) {
+            data = legacy;
+            localStorage.setItem(key, legacy);
+          }
         }
+        localStorage.setItem(LEGACY_MIGRATION_KEY, this.childId);
       }
       if (data) {
         const savedStats = JSON.parse(data);

@@ -1,8 +1,9 @@
 import crypto from 'node:crypto';
-import { verifyChildToken } from './child-auth.js';
+import { requireActiveChild, verifyChildToken } from './child-auth.js';
 import { HttpError } from './http.js';
 
 const TEACHER_TTL_SECONDS = 30 * 60;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 function getSecret() {
   const secret = process.env.TEACHER_JWT_SECRET || process.env.DEVELOPER_JWT_SECRET;
@@ -47,11 +48,22 @@ export function verifyTeacherSessionToken(token) {
   }
 }
 
+export function getTeacherOwnerId(email) {
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  if (!EMAIL_PATTERN.test(normalizedEmail)) {
+    throw new HttpError(401, 'A verified parent email is required for teacher access.');
+  }
+  return crypto.createHash('sha256')
+    .update(`makenna-teacher-owner:${normalizedEmail}`)
+    .digest('hex');
+}
+
 export function requireTeacherSession(req) {
   const header = String(req.headers?.authorization || '');
   const token = header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : '';
   const session = verifyTeacherSessionToken(token);
   if (!session) throw new HttpError(401, 'Teacher session required.');
+  getTeacherOwnerId(session.email);
   return session;
 }
 
@@ -60,12 +72,15 @@ export function requireTeacherSession(req) {
  * This ensures the caller is an authenticated account-holder on the device.
  * UI-level ParentGate remains the UX gate; this is server-side authorization.
  */
-export function issueTeacherSessionFromChildToken(childToken) {
-  const child = verifyChildToken(childToken);
-  if (!child?.childId) throw new HttpError(401, 'Valid child session required.');
+export async function issueTeacherSessionFromChildToken(store, childToken) {
+  const childId = verifyChildToken(childToken);
+  if (!childId) throw new HttpError(401, 'Valid child session required.');
+  const { row } = await requireActiveChild(store, childToken, childId);
+  const email = String(row.parent_email || '').trim().toLowerCase();
+  getTeacherOwnerId(email);
   return {
-    token: createTeacherSessionToken({ childId: child.childId, email: child.email }),
-    childId: child.childId,
+    token: createTeacherSessionToken({ childId, email }),
+    childId,
     expiresIn: TEACHER_TTL_SECONDS,
   };
 }

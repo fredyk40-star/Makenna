@@ -12,8 +12,10 @@ import TeacherMode from '../../components/TeacherMode/TeacherMode';
 import ContentEditor from '../../components/ContentEditor/ContentEditor';
 import ContentEditorService from '../../services/ContentEditorService';
 import ParentGate from '../../components/parent/ParentGate';
+import { useChildAccount } from '../../context/useChildAccount';
 
 const TeacherDashboard = () => {
+  const { activeChild } = useChildAccount();
   const [classes, setClasses] = useState([]);
   const [assignments, setAssignments] = useState([]);
   const [activeTab, setActiveTab] = useState('classes');
@@ -38,8 +40,16 @@ const TeacherDashboard = () => {
   const [classProgress, setClassProgress] = useState(null);
   const [assignmentProgress, setAssignmentProgress] = useState(null);
   const [allStudents, setAllStudents] = useState([]);
+  const [teacherError, setTeacherError] = useState('');
 
-  const loadData = useCallback(() => {
+  const loadData = useCallback(async () => {
+    try {
+      await TeacherService.load();
+      setTeacherError('');
+    } catch (error) {
+      setTeacherError(error.message || 'Teacher data could not be loaded.');
+      console.warn('Teacher data load failed:', error);
+    }
     const classList = TeacherService.getClasses();
     setClasses(classList);
     setAssignments(TeacherService.getAllAssignments());
@@ -53,7 +63,7 @@ const TeacherDashboard = () => {
 
   useEffect(() => {
     loadData();
-  }, [loadData]);
+  }, [loadData, activeChild?.childId]);
 
   useEffect(() => {
     if (!printKind || printRequest === 0) return undefined;
@@ -90,32 +100,18 @@ const TeacherDashboard = () => {
     !selectedClass?.studentIds?.includes(account.childId)
   ));
 
-  const authorizeTeacherAction = async (action, payload = {}) => {
-    await TeacherService.authorize();
-    try {
-      await fetch('/api/teacher', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${(await import('../../services/TeacherAuthService')).default.getToken()}`,
-        },
-        body: JSON.stringify({ action, ...payload }),
-      });
-    } catch { /* server audit is best-effort */ }
-  };
-
   const handleCreateClass = async () => {
     if (!newClass.name.trim()) return;
     try {
-      await authorizeTeacherAction('create_class', { name: newClass.name.trim() });
-      TeacherService.createClass({
+      await TeacherService.createClass({
         name: newClass.name.trim(),
         description: newClass.description.trim(),
       });
       setNewClass({ name: '', description: '' });
       setShowCreateClass(false);
-      loadData();
+      await loadData();
     } catch (err) {
+      setTeacherError(err.message || 'Class could not be saved.');
       console.warn('Teacher action failed:', err);
     }
   };
@@ -134,8 +130,7 @@ const TeacherDashboard = () => {
     if (!newAssignment.title.trim() || !newAssignment.classId) return;
     const template = curriculumUnits.find(item => item.id === newAssignment.templateId);
     try {
-      await authorizeTeacherAction('create_assignment', { classId: newAssignment.classId, title: newAssignment.title.trim() });
-      TeacherService.createAssignment({
+      await TeacherService.createAssignment({
         ...newAssignment,
         title: newAssignment.title.trim(),
         description: newAssignment.description.trim(),
@@ -145,8 +140,9 @@ const TeacherDashboard = () => {
       });
       setNewAssignment({ title: '', description: '', dueDate: '', classId: '', templateId: '' });
       setShowCreateAssignment(false);
-      loadData();
+      await loadData();
     } catch (err) {
+      setTeacherError(err.message || 'Assignment could not be saved.');
       console.warn('Teacher action failed:', err);
     }
   };
@@ -154,11 +150,11 @@ const TeacherDashboard = () => {
   const handleAddStudent = async () => {
     if (!classId || !studentToAdd) return;
     try {
-      await authorizeTeacherAction('add_student', { classId, studentId: studentToAdd });
-      TeacherService.addStudentToClass(classId, studentToAdd);
+      await TeacherService.addStudentToClass(classId, studentToAdd);
       setStudentToAdd('');
-      loadData();
+      await loadData();
     } catch (err) {
+      setTeacherError(err.message || 'Student could not be added.');
       console.warn('Teacher action failed:', err);
     }
   };
@@ -166,10 +162,10 @@ const TeacherDashboard = () => {
   const handleRemoveStudent = async (childId) => {
     if (!classId) return;
     try {
-      await authorizeTeacherAction('remove_student', { classId, studentId: childId });
-      TeacherService.removeStudentFromClass(classId, childId);
-      loadData();
+      await TeacherService.removeStudentFromClass(classId, childId);
+      await loadData();
     } catch (err) {
+      setTeacherError(err.message || 'Student could not be removed.');
       console.warn('Teacher action failed:', err);
     }
   };
@@ -214,6 +210,11 @@ const TeacherDashboard = () => {
             </p>
           </div>
         </div>
+        {teacherError && (
+          <div role="alert" className="mb-4 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200">
+            {teacherError}
+          </div>
+        )}
 
         <div className="mb-6 flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
           {tabs.map(tab => (

@@ -106,19 +106,21 @@ const TracingPage = () => {
 
   const handleComplete = (result) => {
     const accuracy = Math.max(0, Math.min(100, Math.round(Number(result?.accuracy) || 0)));
-    const currentProgress = getProfileData('tracing_progress', {});
-    const letterProgress = currentProgress[letter.id] || { attempts: 0 };
+    if (!childId) {
+      const currentProgress = getProfileData('tracing_progress', {});
+      const letterProgress = currentProgress[letter.id] || { attempts: 0 };
 
-    setProfileData('tracing_progress', {
-      ...currentProgress,
-      [letter.id]: {
-        ...letterProgress,
-        completed: true,
-        lastTraced: new Date().toISOString(),
-        attempts: (letterProgress.attempts || 0) + 1,
-        accuracy: Math.max(accuracy, letterProgress.accuracy || 0),
-      },
-    });
+      setProfileData('tracing_progress', {
+        ...currentProgress,
+        [letter.id]: {
+          ...letterProgress,
+          completed: true,
+          lastTraced: new Date().toISOString(),
+          attempts: (letterProgress.attempts || 0) + 1,
+          accuracy: Math.max(accuracy, letterProgress.accuracy || 0),
+        },
+      });
+    }
 
     // The same completion event updates the cloud-synced alphabet progress.
     markSkill(letter.id, 'trace', { accuracy });

@@ -4,10 +4,12 @@
  */
 import { StorageService } from './StorageService';
 import TeacherAuthService from './TeacherAuthService';
+import { ChildAccountService } from './ChildAccountService';
 
 const CLASSES_KEY = 'makenna_classes_v1';
 const ASSIGNMENTS_KEY = 'makenna_assignments_v1';
 const TEACHER_KEY = 'makenna_teacher_v1';
+const LEGACY_IMPORTED_KEY = 'makenna_teacher_legacy_imported_v1';
 
 export class TeacherService {
   static isAuthorized() {
@@ -15,35 +17,83 @@ export class TeacherService {
   }
   static async authorize() {
     await TeacherAuthService.ensureSession();
-    // Optionally notify server of authorized mutation context (no-op if endpoint missing)
-    try {
-      await fetch('/api/teacher', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TeacherAuthService.getToken()}` },
-        body: JSON.stringify({ action: 'ping' }),
-      });
-    } catch { /* server side optional */ }
     return true;
   }
+
+  static activeChildId() {
+    return ChildAccountService.getActiveChildId()?.toLowerCase() || null;
+  }
+
+  static cacheKey(baseKey, childId = this.activeChildId()) {
+    return childId ? `${baseKey}_${childId}` : null;
+  }
+
+  static cacheData(data, childId = this.activeChildId()) {
+    if (!childId || !data) return;
+    const saved = [
+      StorageService.set(this.cacheKey(CLASSES_KEY, childId), Array.isArray(data.classes) ? data.classes : []),
+      StorageService.set(this.cacheKey(ASSIGNMENTS_KEY, childId), Array.isArray(data.assignments) ? data.assignments : []),
+      StorageService.set(this.cacheKey(TEACHER_KEY, childId), data.teacher || null),
+    ];
+    if (saved.some(value => !value)) {
+      console.warn('Teacher data was saved on the server but could not fully update the offline cache.');
+    }
+  }
+
+  static async request(action, payload = {}, childId = this.activeChildId()) {
+    if (!childId) throw new Error('Sign in before using teacher data.');
+    const response = await TeacherAuthService.authorizedFetch('/api/teacher', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, ...payload }),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result?.success) {
+      throw new Error(result?.error || 'Teacher data could not be saved.');
+    }
+    if (result.data) this.cacheData(result.data, childId);
+    return result;
+  }
+
+  static async load() {
+    const childId = this.activeChildId();
+    if (!childId) throw new Error('Sign in before loading teacher data.');
+    const importLegacy = StorageService.get(LEGACY_IMPORTED_KEY, false) !== true;
+    const legacyData = importLegacy
+      ? {
+        classes: StorageService.get(CLASSES_KEY, []),
+        assignments: StorageService.get(ASSIGNMENTS_KEY, []),
+        teacher: StorageService.get(TEACHER_KEY, null),
+      }
+      : undefined;
+    const result = await this.request('load', { legacyData }, childId);
+    if (importLegacy && !StorageService.set(LEGACY_IMPORTED_KEY, true)) {
+      console.warn('Teacher data was imported, but the local migration marker could not be saved.');
+    }
+    return result.data;
+  }
+
   /**
    * Get teacher profile
    */
   static getTeacher() {
-    return StorageService.get(TEACHER_KEY, null);
+    const key = this.cacheKey(TEACHER_KEY);
+    return key ? StorageService.get(key, null) : null;
   }
 
   /**
    * Set teacher profile
    */
-  static setTeacher(teacherData) {
-    StorageService.set(TEACHER_KEY, teacherData);
+  static async setTeacher(teacherData) {
+    await this.request('update_teacher', { teacher: teacherData });
   }
 
   /**
    * Get all classes
    */
   static getClasses() {
-    return StorageService.get(CLASSES_KEY, []);
+    const key = this.cacheKey(CLASSES_KEY);
+    return key ? StorageService.get(key, []) : [];
   }
 
   /**
@@ -61,108 +111,73 @@ export class TeacherService {
     if (!this.isAuthorized()) throw new Error('Teacher authorization required.');
   }
 
-  static createClass(classData) {
-    this.requireAuth();
-    const classes = this.getClasses();
-    const newClass = {
-      id: Date.now().toString(),
-      createdAt: new Date().toISOString(),
-      studentIds: [],
-      ...classData
-    };
-    classes.push(newClass);
-    StorageService.set(CLASSES_KEY, classes);
-    return newClass.id;
+  static async createClass(classData) {
+    const result = await this.request('create_class', { classData });
+    return result.result?.classItem?.id;
+  }
+
+  static async updateClass(classId, classData) {
+    await this.request('update_class', { classId, classData });
+    return true;
+  }
+
+  static async deleteClass(classId) {
+    await this.request('delete_class', { classId });
+    return true;
   }
 
   /**
    * Add student to class
    */
-  static addStudentToClass(classId, childId) {
-    this.requireAuth();
-    const classes = this.getClasses();
-    const classIndex = classes.findIndex(c => c.id === classId);
-    if (classIndex !== -1 && !classes[classIndex].studentIds.includes(childId)) {
-      classes[classIndex].studentIds.push(childId);
-      StorageService.set(CLASSES_KEY, classes);
-      return true;
-    }
-    return false;
+  static async addStudentToClass(classId, childId) {
+    await this.request('add_student', { classId, studentId: childId });
+    return true;
   }
 
   /**
    * Remove student from class
    */
-  static removeStudentFromClass(classId, childId) {
-    this.requireAuth();
-    const classes = this.getClasses();
-    const classIndex = classes.findIndex(c => c.id === classId);
-    if (classIndex !== -1) {
-      classes[classIndex].studentIds = classes[classIndex].studentIds.filter(id => id !== childId);
-      StorageService.set(CLASSES_KEY, classes);
-      return true;
-    }
-    return false;
+  static async removeStudentFromClass(classId, childId) {
+    await this.request('remove_student', { classId, studentId: childId });
+    return true;
   }
 
   /**
    * Get assignments for a class
    */
   static getAssignments(classId) {
-    const assignments = StorageService.get(ASSIGNMENTS_KEY, []);
+    const key = this.cacheKey(ASSIGNMENTS_KEY);
+    const assignments = key ? StorageService.get(key, []) : [];
     return assignments.filter(a => a.classId === classId);
   }
 
   /**
    * Create an assignment
    */
-  static createAssignment(assignmentData) {
-    this.requireAuth();
-    const assignments = StorageService.get(ASSIGNMENTS_KEY, []);
-    const assignment = {
-      id: Date.now().toString(),
-      createdAt: new Date().toISOString(),
-      status: 'active',
-      submissions: {},
-      ...assignmentData
-    };
-    assignments.push(assignment);
-    StorageService.set(ASSIGNMENTS_KEY, assignments);
-    return assignment.id;
+  static async createAssignment(assignmentData) {
+    const result = await this.request('create_assignment', { assignmentData });
+    return result.result?.assignment?.id;
   }
 
   /**
    * Submit assignment
    */
-  static submitAssignment(assignmentId, childId, data) {
-    this.requireAuth();
-    const assignments = StorageService.get(ASSIGNMENTS_KEY, []);
-    const assignment = assignments.find(a => a.id === assignmentId);
-    if (assignment) {
-      assignment.submissions[childId] = {
-        ...data,
-        submittedAt: new Date().toISOString()
-      };
-      StorageService.set(ASSIGNMENTS_KEY, assignments);
-      return true;
-    }
-    return false;
+  static async submitAssignment(assignmentId, childId, submission) {
+    await this.request('submit_assignment', { assignmentId, studentId: childId, submission });
+    return true;
   }
 
   /**
    * Grade assignment
    */
-  static gradeAssignment(assignmentId, childId, grade, feedback) {
-    this.requireAuth();
-    const assignments = StorageService.get(ASSIGNMENTS_KEY, []);
-    const assignment = assignments.find(a => a.id === assignmentId);
-    if (assignment && assignment.submissions[childId]) {
-      assignment.submissions[childId].grade = grade;
-      assignment.submissions[childId].feedback = feedback;
-      StorageService.set(ASSIGNMENTS_KEY, assignments);
-      return true;
-    }
-    return false;
+  static async gradeAssignment(assignmentId, childId, grade, feedback) {
+    await this.request('grade_assignment', {
+      assignmentId,
+      studentId: childId,
+      grade,
+      feedback,
+    });
+    return true;
   }
 
   /**
@@ -198,16 +213,15 @@ export class TeacherService {
    * Get all assignments
    */
   static getAllAssignments() {
-    return StorageService.get(ASSIGNMENTS_KEY, []);
+    const key = this.cacheKey(ASSIGNMENTS_KEY);
+    return key ? StorageService.get(key, []) : [];
   }
 
   /**
    * Delete assignment
    */
-  static deleteAssignment(assignmentId) {
-    this.requireAuth();
-    const assignments = StorageService.get(ASSIGNMENTS_KEY, []);
-    const filtered = assignments.filter(a => a.id !== assignmentId);
-    StorageService.set(ASSIGNMENTS_KEY, filtered);
+  static async deleteAssignment(assignmentId) {
+    await this.request('delete_assignment', { assignmentId });
+    return true;
   }
 }

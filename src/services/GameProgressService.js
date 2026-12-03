@@ -7,6 +7,7 @@ import { ChildAccountService } from './ChildAccountService';
 const LEGACY_PROGRESS = 'game_progress';
 const LEGACY_ACHIEVEMENTS = 'game_achievements';
 const LEGACY_STATS = 'game_stats';
+const LEGACY_MIGRATION_KEY = 'game_progress_legacy_migrated_v1';
 
 export class GameProgressService {
   constructor(childId = null) {
@@ -59,14 +60,17 @@ export class GameProgressService {
       let achievements = localStorage.getItem(achievementsKey);
       let stats = localStorage.getItem(statsKey);
 
-      // One-time migration from legacy global keys
-      if (this.childId && !progress && !achievements && !stats) {
-        progress = localStorage.getItem(LEGACY_PROGRESS);
-        achievements = localStorage.getItem(LEGACY_ACHIEVEMENTS);
-        stats = localStorage.getItem(LEGACY_STATS);
-        if (progress) localStorage.setItem(progressKey, progress);
-        if (achievements) localStorage.setItem(achievementsKey, achievements);
-        if (stats) localStorage.setItem(statsKey, stats);
+      // Attribute legacy shared data to the first child that opens it only.
+      if (this.childId && !localStorage.getItem(LEGACY_MIGRATION_KEY)) {
+        if (!progress && !achievements && !stats) {
+          progress = localStorage.getItem(LEGACY_PROGRESS);
+          achievements = localStorage.getItem(LEGACY_ACHIEVEMENTS);
+          stats = localStorage.getItem(LEGACY_STATS);
+          if (progress) localStorage.setItem(progressKey, progress);
+          if (achievements) localStorage.setItem(achievementsKey, achievements);
+          if (stats) localStorage.setItem(statsKey, stats);
+        }
+        localStorage.setItem(LEGACY_MIGRATION_KEY, this.childId);
       }
 
       if (progress) this.progress = JSON.parse(progress);

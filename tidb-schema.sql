@@ -214,3 +214,17 @@ CREATE TABLE IF NOT EXISTS parent_email_verifications (
 
 CREATE INDEX IF NOT EXISTS idx_parent_email_verifications_expires_at
   ON parent_email_verifications (expires_at);
+
+-- Teacher classrooms are shared by siblings under one authenticated parent.
+-- owner_id is a stable SHA-256 digest of the normalized parent email; no email
+-- address is stored in this table.
+CREATE TABLE IF NOT EXISTS teacher_data (
+  owner_id CHAR(64) NOT NULL PRIMARY KEY,
+  classes JSON NOT NULL,
+  assignments JSON NOT NULL,
+  teacher_profile JSON NULL,
+  updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+);
+
+CREATE INDEX IF NOT EXISTS idx_teacher_data_updated_at
+  ON teacher_data (updated_at);

@@ -1,5 +1,6 @@
 import { withErrors, json, readBody, requirePost } from './_lib/http.js';
 import { issueTeacherSessionFromChildToken } from './_lib/teacher-auth.js';
+import { requireStore } from './_lib/store.js';
 
 const handler = async (req, res) => {
   requirePost(req, res);
@@ -8,7 +9,7 @@ const handler = async (req, res) => {
 
   if (action === 'session') {
     const childToken = String(body.childToken || body.token || '').trim();
-    const session = issueTeacherSessionFromChildToken(childToken);
+    const session = await issueTeacherSessionFromChildToken(requireStore(), childToken);
     return json(res, 200, { success: true, ...session });
   }
 
