@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  FaArrowLeft, FaArrowRight, FaCheck, FaHeadphones, FaPenFancy, FaRobot
+  FaArrowLeft, FaArrowRight, FaCheck, FaHandPointDown, FaHeadphones, FaPenFancy, FaRobot
 } from 'react-icons/fa';
 import { ALPHABET_DATA, getLetterById } from '../../data/alphabetData';
 import { useAlphabetProgress } from '../../hooks/useAlphabetProgress';
@@ -18,6 +18,13 @@ import ProgressIndicator from '../../components/alphabet/ProgressIndicator';
 import PhonicsPlayer from '../../components/phonics/PhonicsPlayer';
 import ListeningActivity from '../../components/phonics/ListeningActivity';
 import { staggerContainer } from '../../utils/constants';
+
+const scrollIntoView = (element, block = 'start') => {
+  if (!element?.scrollIntoView) return;
+  const reduceMotion = typeof window !== 'undefined'
+    && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  element.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block });
+};
 
 const LessonPage = () => {
   const { letterId } = useParams();
@@ -38,6 +45,10 @@ const LessonPage = () => {
   const [letter, setLetter] = useState(null);
   const [batchIndex, setBatchIndex] = useState(0);
   const [showListeningActivity, setShowListeningActivity] = useState(false);
+  const [showSoundHint, setShowSoundHint] = useState(false);
+  const soundPracticeRef = useRef(null);
+  const examplesSectionRef = useRef(null);
+  const pendingExamplesScrollRef = useRef(false);
   const markOpenedRef = useRef(markOpened);
   const addTimeSpentRef = useRef(addTimeSpent);
 
@@ -52,6 +63,7 @@ const LessonPage = () => {
       setLetter(foundLetter);
       setBatchIndex(0);
       setShowListeningActivity(false);
+      setShowSoundHint(false);
       markOpenedRef.current(letterId);
     } else {
       navigate('/alphabet', { replace: true });
@@ -74,6 +86,21 @@ const LessonPage = () => {
       .slice(firstWordIndex, firstWordIndex + 5)
       .forEach(word => markExampleAction(letterId, word.word, 'viewed'));
   }, [batchIndex, letterId, letter, markExampleAction]);
+
+  useEffect(() => {
+    if (!pendingExamplesScrollRef.current) return;
+    pendingExamplesScrollRef.current = false;
+    scrollIntoView(examplesSectionRef.current);
+  }, [batchIndex]);
+
+  const handleSoundFocus = useCallback(() => {
+    setShowSoundHint(true);
+    scrollIntoView(soundPracticeRef.current, 'center');
+  }, []);
+
+  const handleSoundHintDismiss = useCallback(() => {
+    setShowSoundHint(false);
+  }, []);
 
   const handlePracticed = useCallback((mode, detail) => {
     const skill = toSkillName(mode);
@@ -140,11 +167,17 @@ const LessonPage = () => {
   };
 
   const handleNextWord = () => {
-    if (!isLastBatch) setBatchIndex(prev => prev + 1);
+    if (!isLastBatch) {
+      pendingExamplesScrollRef.current = true;
+      setBatchIndex(prev => prev + 1);
+    }
   };
 
   const handlePrevWord = () => {
-    if (batchIndex > 0) setBatchIndex(prev => prev - 1);
+    if (batchIndex > 0) {
+      pendingExamplesScrollRef.current = true;
+      setBatchIndex(prev => prev - 1);
+    }
   };
 
   const handleComplete = () => {
@@ -242,7 +275,7 @@ const LessonPage = () => {
         onPracticed={handlePracticed}
       />
 
-      <LetterCoach letter={letter} />
+      <LetterCoach letter={letter} onSoundFocus={handleSoundFocus} />
 
       {/* Phonics practice: letter, sound, word, sentence, word + sound */}
       <PhonicsPlayer
@@ -252,7 +285,13 @@ const LessonPage = () => {
         onPracticed={handlePracticed}
       />
 
-      <SoundPracticeCard letter={letter} onPracticed={handlePracticed} />
+      <SoundPracticeCard
+        letter={letter}
+        onPracticed={handlePracticed}
+        sectionRef={soundPracticeRef}
+        showSoundHint={showSoundHint}
+        onSoundHintDismiss={handleSoundHintDismiss}
+      />
 
       {/* Listening Activity */}
       <AnimatePresence>
@@ -288,24 +327,36 @@ const LessonPage = () => {
         </p>
       </div>
 
-      <div className="grid gap-4">
-        {wordsInBatch.map((word, index) => (
-          <motion.div
-            key={word.word}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.2, delay: index * 0.04 }}
-          >
-          <VocabularyCard
-            word={word}
-            letter={letter.letter}
-            letterId={letter.id}
-            onPracticed={(mode, detail) => handleWordPracticed(word, mode, detail)}
-            onPronunciationAttempt={() => markExampleAction(letterId, word.word, 'pronunciationAttempt')}
-          />
-          </motion.div>
-        ))}
+      <div ref={examplesSectionRef} className="scroll-mt-20">
+        <h3 className="mb-3 font-baloo text-xl font-bold text-gray-800 dark:text-white">
+          Word examples {firstWordIndex + 1}-{Math.min(firstWordIndex + batchSize, totalWords)}
+        </h3>
+        <div className="grid gap-4">
+          {wordsInBatch.map((word, index) => (
+            <motion.div
+              key={word.word}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2, delay: index * 0.04 }}
+            >
+              <VocabularyCard
+                word={word}
+                letter={letter.letter}
+                letterId={letter.id}
+                onPracticed={(mode, detail) => handleWordPracticed(word, mode, detail)}
+                onPronunciationAttempt={() => markExampleAction(letterId, word.word, 'pronunciationAttempt')}
+              />
+            </motion.div>
+          ))}
+        </div>
       </div>
+
+      {!isLastBatch && (
+        <p className="flex items-center justify-center gap-2 rounded-xl bg-amber-50 px-4 py-3 text-center text-sm font-semibold text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
+          <FaHandPointDown className="shrink-0 animate-bounce motion-reduce:animate-none" aria-hidden="true" />
+          More words are ready! Tap Next 5 examples to see them.
+        </p>
+      )}
 
       <NavigationButtons
         onPrevious={handlePrevWord}

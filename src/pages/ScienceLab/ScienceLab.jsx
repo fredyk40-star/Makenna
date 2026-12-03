@@ -65,13 +65,6 @@ const ScienceLab = () => {
               to={activity.status === 'coming-soon' ? '#' : activity.path}
               key={activity.id}
               className={activity.status === 'coming-soon' ? 'cursor-not-allowed' : ''}
-              onClick={() => {
-                if (activity.status !== 'coming-soon') {
-                  const newCompleted = [...new Set([...completedExperiments, activity.id])];
-                  setCompletedExperiments(newCompleted);
-                  localStorage.setItem('science_completed', JSON.stringify(newCompleted));
-                }
-              }}
             >
               <motion.div
                 initial={{ opacity: 0, scale: 0.9 }}

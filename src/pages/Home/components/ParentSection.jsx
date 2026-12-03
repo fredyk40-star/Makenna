@@ -1,18 +1,22 @@
 import { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { FaLock, FaTimes } from 'react-icons/fa';
+import { FaLock, FaTimes, FaExclamationTriangle } from 'react-icons/fa';
 
 import ParentZonePage from '../../../pages/ParentZone/ParentZone';
+import ParentGateService from '../../../services/ParentGateService';
+import { useChildAccount } from '../../../context/ChildAccountContext';
 
 const ParentSection = () => {
-  const [isLocked, setIsLocked] = useState(true);
+  const { activeChild } = useChildAccount();
+  const [isUnlocked, setIsUnlocked] = useState(() => ParentGateService.isUnlocked());
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [showPinInput, setShowPinInput] = useState(false);
-  const [, ] = useState(0);
   const pinInputRef = useRef(null);
 
-
+  useEffect(() => ParentGateService.subscribe(() => {
+    setIsUnlocked(ParentGateService.isUnlocked());
+  }), []);
 
   useEffect(() => {
     if (showPinInput && pinInputRef.current) {
@@ -20,28 +24,36 @@ const ParentSection = () => {
     }
   }, [showPinInput]);
 
-
-
-  const handlePinKeypad = (digit) => {
-    if (pin.length < 4) {
-      setPin(prev => prev + digit);
-      setError('');
+  const handleUnlock = async () => {
+    setError('');
+    try {
+      const valid = await ParentGateService.verifyChildCredential(
+        activeChild?.childId || '',
+        pin,
+      );
+      if (!valid) {
+        setError(ParentGateService.getLockoutRemaining() > 0
+          ? 'Too many attempts. Please wait five minutes.'
+          : 'Incorrect PIN or password. Please try again.');
+        setPin('');
+        return;
+      }
+      setShowPinInput(false);
+      setPin('');
+    } catch (err) {
+      setError(err?.message || 'Parent verification failed. Please try again.');
     }
   };
 
-  const handlePinClear = () => {
+  const handleLock = () => {
+    ParentGateService.lock();
+    setIsUnlocked(false);
+    setShowPinInput(false);
     setPin('');
     setError('');
   };
 
-  const handlePinBackspace = () => {
-    setPin(prev => prev.slice(0, -1));
-    setError('');
-  };
-
-
-
-  if (isLocked) {
+  if (!isUnlocked) {
     return (
       <section className="mt-4">
         <motion.div
@@ -57,9 +69,9 @@ const ParentSection = () => {
             >
               <FaLock className="text-xl" aria-hidden="true" />
               <span className="font-semibold text-lg">Parent Zone (PIN required)</span>
-               <span className="hidden md:inline text-sm text-gray-500 dark:text-gray-400">
-                 Progress, settings and recovery
-               </span>
+              <span className="hidden md:inline text-sm text-gray-500 dark:text-gray-400">
+                Progress, settings and recovery
+              </span>
             </button>
           ) : (
             <motion.div
@@ -84,7 +96,6 @@ const ParentSection = () => {
                 </button>
               </div>
 
-              {/* PIN Display */}
               <div className="flex justify-center gap-3">
                 {[0, 1, 2, 3].map((index) => (
                   <div
@@ -102,53 +113,36 @@ const ParentSection = () => {
               </div>
 
               {error && (
-                <p className="text-red-500 text-sm text-center font-medium" role="alert">
-                  {error}
+                <p className="text-red-500 text-sm text-center font-medium flex items-center justify-center gap-2" role="alert">
+                  <FaExclamationTriangle /> {error}
                 </p>
               )}
 
-              {/* Number Pad */}
-              <div className="grid grid-cols-3 gap-3 max-w-xs mx-auto">
-                {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
-                  <motion.button
-                    key={num}
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    onClick={() => handlePinKeypad(num.toString())}
-                    className="h-14 rounded-xl bg-gray-100 dark:bg-gray-700 text-2xl font-bold text-gray-800 dark:text-white hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
-                    aria-label={`Enter ${num}`}
-                  >
-                    {num}
-                  </motion.button>
-                ))}
-                <motion.button
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                  onClick={handlePinClear}
-                  className="h-14 rounded-xl bg-gray-100 dark:bg-gray-700 text-sm font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
-                  aria-label="Clear PIN"
-                >
-                  Clear
-                </motion.button>
-                <motion.button
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                  onClick={() => handlePinKeypad('0')}
-                  className="h-14 rounded-xl bg-gray-100 dark:bg-gray-700 text-2xl font-bold text-gray-800 dark:text-white hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
-                  aria-label="Enter 0"
-                >
-                  0
-                </motion.button>
-                <motion.button
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                  onClick={handlePinBackspace}
-                  className="h-14 rounded-xl bg-gray-100 dark:bg-gray-700 text-sm font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
-                  aria-label="Backspace"
-                >
-                  ⌫
-                </motion.button>
-              </div>
+              <input
+                ref={pinInputRef}
+                type="password"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={8}
+                value={pin}
+                onChange={(event) => {
+                  const digits = event.target.value.replace(/\D/g, '');
+                  setPin(digits.slice(0, 8));
+                  setError('');
+                }}
+                placeholder="PIN or password"
+                aria-label="Child PIN or password"
+                className="w-full px-4 py-3 rounded-xl border-2 border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white text-center text-xl tracking-widest focus:border-primary focus:outline-none"
+              />
+
+              <button
+                type="button"
+                onClick={handleUnlock}
+                disabled={pin.length < 4}
+                className="w-full py-3 rounded-xl btn-primary font-semibold disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+              >
+                Unlock Parent Zone
+              </button>
             </motion.div>
           )}
         </motion.div>
@@ -168,7 +162,7 @@ const ParentSection = () => {
           <div className="w-full">
             <ParentZonePage />
             <button
-              onClick={() => setIsLocked(true)}
+              onClick={handleLock}
               className="mt-3 text-sm text-primary dark:text-blue-400 font-semibold hover:underline focus:outline-none focus:ring-2 focus:ring-primary rounded-lg px-2 py-1"
               aria-label="Lock Parent Zone"
             >

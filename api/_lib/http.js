@@ -33,10 +33,13 @@ export const withErrors = (handler) => async (req, res) => {
     return await handler(req, res);
   } catch (error) {
     const status = Number.isInteger(error?.status) ? error.status : 500;
+    const safeMessage = status >= 500
+      ? 'The server could not complete this request. Please try again.'
+      : (error instanceof HttpError ? error.message : 'The request could not be completed. Please try again.');
     if (status >= 500) console.error('API error:', error?.message || error);
     return json(res, status, {
       success: false,
-      error: status >= 500 ? 'The server could not complete this request. Please try again.' : error.message,
+      error: safeMessage,
     });
   }
 };

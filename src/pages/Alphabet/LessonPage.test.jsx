@@ -1,7 +1,14 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import LessonPage from './LessonPage';
+
+const mockSpeech = vi.hoisted(() => ({
+  cancel: vi.fn(),
+  isSupported: vi.fn(() => false),
+  speak: vi.fn(async () => true),
+  speakSequence: vi.fn(async () => true),
+}));
 
 const mockProgress = vi.hoisted(() => ({
   markOpened: vi.fn(),
@@ -23,17 +30,15 @@ const mockProgress = vi.hoisted(() => ({
   toggleFavoriteWord: vi.fn(),
 }));
 
+const originalScrollIntoView = Element.prototype.scrollIntoView;
+const scrollIntoViewMock = vi.fn();
+
 vi.mock('../../hooks/useAlphabetProgress', () => ({
   useAlphabetProgress: () => mockProgress,
 }));
 
 vi.mock('../../services/AlphabetSpeechService', () => ({
-  default: {
-    isSupported: () => false,
-    speak: vi.fn(async () => false),
-    speakSequence: vi.fn(async () => false),
-    cancel: vi.fn(),
-  },
+  default: mockSpeech,
 }));
 
 vi.mock('../../components/alphabet/LetterDisplay', () => ({
@@ -41,7 +46,11 @@ vi.mock('../../components/alphabet/LetterDisplay', () => ({
 }));
 
 vi.mock('../../components/alphabet/SoundPracticeCard', () => ({
-  default: () => null,
+  default: ({ sectionRef, showSoundHint }) => (
+    <div ref={sectionRef} data-testid="sound-practice-card">
+      {showSoundHint && <span>Pointed speaker cue</span>}
+    </div>
+  ),
 }));
 
 vi.mock('../../components/phonics/PhonicsPlayer', () => ({
@@ -72,6 +81,25 @@ describe('Alphabet lesson example batches', () => {
     Object.values(mockProgress).forEach((value) => {
       if (typeof value === 'function' && 'mockClear' in value) value.mockClear();
     });
+    Object.values(mockSpeech).forEach(value => value.mockClear());
+    mockSpeech.isSupported.mockReturnValue(false);
+    mockSpeech.speak.mockResolvedValue(true);
+    scrollIntoViewMock.mockClear();
+    Object.defineProperty(Element.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scrollIntoViewMock,
+    });
+  });
+
+  afterEach(() => {
+    if (originalScrollIntoView) {
+      Object.defineProperty(Element.prototype, 'scrollIntoView', {
+        configurable: true,
+        value: originalScrollIntoView,
+      });
+    } else {
+      delete Element.prototype.scrollIntoView;
+    }
   });
 
   it('reveals five examples at a time and records views without completing mastery', async () => {
@@ -89,5 +117,18 @@ describe('Alphabet lesson example batches', () => {
     expect(screen.getAllByText('Starts with A')).toHaveLength(5);
     expect(mockProgress.markExampleAction).toHaveBeenCalledTimes(10);
     expect(mockProgress.markCompleted).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: 'Word examples 6-10' })).toBeInTheDocument();
+    expect(scrollIntoViewMock).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+  });
+
+  it('scrolls to the sound example and shows its cue after the spoken prompt', async () => {
+    mockSpeech.isSupported.mockReturnValue(true);
+    renderLesson();
+
+    await waitFor(() => expect(mockSpeech.speak).toHaveBeenCalledTimes(2));
+
+    expect(mockSpeech.speak.mock.calls[1][0]).toBe('Listen to the first sound in Apple.');
+    expect(scrollIntoViewMock).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' });
+    expect(screen.getByText('Pointed speaker cue')).toBeInTheDocument();
   });
 });

@@ -296,7 +296,7 @@ const BASE_ALPHABET_DATA = [
       },
       {
         word: 'Eel',
-        image: '🐍',
+        image: '🐟',
         pronunciation: '/iːl/',
         sentence: 'The eel swims in the water.',
         description: 'A long, snakelike fish.'
@@ -519,7 +519,7 @@ const BASE_ALPHABET_DATA = [
       },
       {
         word: 'Igloo',
-        image: '🏠',
+        image: '🏔️',
         pronunciation: '/ˈɪɡ.luː/',
         sentence: 'The igloo is made of ice.',
         description: 'A house made of ice and snow.'
@@ -1014,7 +1014,7 @@ const BASE_ALPHABET_DATA = [
       },
       {
         word: 'Quilt',
-        image: '🧵',
+        image: '🛏️',
         pronunciation: '/kwɪlt/',
         sentence: 'The quilt is warm and cozy.',
         description: 'A warm blanket made of different pieces of cloth.'
@@ -1341,7 +1341,7 @@ const BASE_ALPHABET_DATA = [
       {
         word: 'Voices',
         image: '🗣️',
-        pronunciation: '/vɔɪs/',
+        pronunciation: '/ˈvɔɪ.sɪz/',
         sentence: 'We use our voices to talk.',
         description: 'The sound that comes from your mouth when you speak.'
       }
@@ -1414,13 +1414,13 @@ const BASE_ALPHABET_DATA = [
     lowercase: 'x',
     sound: '/ks/',
     phonetic: 'ks',
-    description: 'X is for Xylophone! X marks the spot!',
+    description: 'X is a letter that can make different sounds. It can sound like /ks/, as in box, or like /z/, as in xylophone!',
     difficulty: 2,
     category: 'consonants',
     words: [
       {
         word: 'Xylophone',
-        image: '🔔',
+        image: '🎼',
         pronunciation: '/ˈzaɪ.lə.fəʊn/',
         sentence: 'I play the xylophone.',
         description: 'A musical instrument with wooden bars you hit with mallets.'
@@ -1542,7 +1542,7 @@ const BASE_ALPHABET_DATA = [
       },
       {
         word: 'Zoo',
-        image: '🏛️',
+        image: '🦁',
         pronunciation: '/zuː/',
         sentence: 'We go to the zoo to see animals.',
         description: 'A place where many animals live for you to see.'

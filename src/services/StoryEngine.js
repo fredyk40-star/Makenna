@@ -11,6 +11,7 @@ export class StoryEngine {
     this.isPaused = false;
     this.highlightedWord = '';
     this.progress = 0;
+    this.isComplete = false;
     this.interactions = [];
     this.comprehensionScores = {};
     this.loadFromStorage();
@@ -52,6 +53,7 @@ export class StoryEngine {
     this.currentStory = story;
     this.currentPage = 0;
     this.progress = 0;
+    this.isComplete = false;
     this.interactions = [];
     this.highlightedWord = '';
     this.saveToStorage();
@@ -102,7 +104,7 @@ export class StoryEngine {
    * Go to specific page
    */
   goToPage(pageNumber) {
-    if (pageNumber >= 0 && pageNumber < this.getTotalPages()) {
+    if (Number.isInteger(pageNumber) && pageNumber >= 0 && pageNumber < this.getTotalPages()) {
       this.currentPage = pageNumber;
       this.updateProgress();
       return this.getCurrentPage();
@@ -114,8 +116,19 @@ export class StoryEngine {
    * Update reading progress
    */
   updateProgress() {
-    this.progress = ((this.currentPage + 1) / this.getTotalPages()) * 100;
+    const totalPages = this.getTotalPages();
+    this.progress = totalPages > 0
+      ? Math.round((this.currentPage / totalPages) * 100)
+      : 0;
     this.saveToStorage();
+  }
+
+  completeStory() {
+    if (!this.currentStory) return false;
+    this.isComplete = true;
+    this.progress = 100;
+    this.saveToStorage();
+    return true;
   }
 
   /**
@@ -208,12 +221,14 @@ export class StoryEngine {
   /**
    * Get reading progress for a story
    */
-  getStoryProgress(___storyId) {
-    // This would be expanded to track per-story progress
+  getStoryProgress(storyId) {
+    if (storyId && this.currentStory?.id !== storyId) {
+      return { completed: false, progress: 0, pagesRead: 0, totalPages: 0 };
+    }
     return {
-      completed: this.progress === 100,
+      completed: this.isComplete,
       progress: this.progress,
-      pagesRead: this.currentPage + 1,
+      pagesRead: this.currentStory ? this.currentPage + 1 : 0,
       totalPages: this.getTotalPages()
     };
   }
@@ -222,7 +237,7 @@ export class StoryEngine {
    * Check if story is complete
    */
   isStoryComplete() {
-    return this.progress === 100;
+    return this.isComplete;
   }
 
   /**
@@ -231,6 +246,7 @@ export class StoryEngine {
   resetStory() {
     this.currentPage = 0;
     this.progress = 0;
+    this.isComplete = false;
     this.highlightedWord = '';
     this.interactions = [];
     this.isPlaying = false;
@@ -288,8 +304,10 @@ export class StoryEngine {
    * Check if story has audio
    */
   hasAudio() {
-    // In production, check if audio files exist
-    return true;
+    return Boolean(
+      this.currentStory?.audioUrl ||
+      this.currentStory?.pages?.some((page) => page.audioUrl)
+    );
   }
 
   /**

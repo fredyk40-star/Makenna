@@ -34,10 +34,10 @@ const Games = () => {
     },
     {
       id: 'music',
-      title: 'Music Learning',
+      title: 'Music Games',
       description: 'Sing and learn with educational songs!',
       icon: '🎵',
-      path: '/music',
+      path: '/music/games',
       color: 'from-pink-500 to-purple-500',
       status: 'available'
     },

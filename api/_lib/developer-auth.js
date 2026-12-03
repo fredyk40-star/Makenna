@@ -19,13 +19,16 @@ export const recordDeveloperFailure = (req, scope, id) => sharedRecordFailure(sc
 export const clearDeveloperFailures = (req, scope, id) => sharedClearFailures(scope, req, id);
 
 function getSecret() {
+  const secret = process.env.DEVELOPER_JWT_SECRET;
+  if (secret) return secret;
   const isProduction = process.env.NODE_ENV === 'production'
     || !!process.env.VERCEL
     || !!process.env.VERCEL_ENV;
-  const secret = process.env.DEVELOPER_JWT_SECRET;
-  if (secret) return secret;
   if (isProduction) {
     throw new Error('DEVELOPER_JWT_SECRET is required in production.');
+  }
+  if (process.env.ALLOW_INSECURE_LOCAL !== '1') {
+    throw new Error('DEVELOPER_JWT_SECRET is required outside local development.');
   }
   return 'makenna-local-development-secret';
 }

@@ -4,7 +4,12 @@
 
 export class ReadingAnalyticsService {
   constructor() {
-    this.stats = {
+    this.stats = this.createDefaultStats();
+    this.loadFromStorage();
+  }
+
+  createDefaultStats() {
+    return {
       storiesCompleted: 0,
       minutesRead: 0,
       wordsLearned: [],
@@ -13,9 +18,10 @@ export class ReadingAnalyticsService {
       readingStreak: 0,
       lastReadDate: null,
       favoriteStories: [],
+      completedStoryIds: [],
+      storyProgress: {},
       readingLevel: 1
     };
-    this.loadFromStorage();
   }
 
   /**
@@ -25,7 +31,19 @@ export class ReadingAnalyticsService {
     try {
       const data = localStorage.getItem('reading_analytics');
       if (data) {
-        this.stats = JSON.parse(data);
+        const savedStats = JSON.parse(data);
+        this.stats = {
+          ...this.createDefaultStats(),
+          ...savedStats,
+          wordsLearned: Array.isArray(savedStats.wordsLearned) ? savedStats.wordsLearned : [],
+          favoriteStories: Array.isArray(savedStats.favoriteStories) ? savedStats.favoriteStories : [],
+          completedStoryIds: Array.isArray(savedStats.completedStoryIds)
+            ? savedStats.completedStoryIds
+            : [],
+          storyProgress: savedStats.storyProgress && typeof savedStats.storyProgress === 'object'
+            ? savedStats.storyProgress
+            : {}
+        };
       }
     } catch (error) {
       console.warn('Failed to load reading analytics:', error);
@@ -46,8 +64,17 @@ export class ReadingAnalyticsService {
   /**
    * Record story completion
    */
-  recordStoryCompletion(___storyId) {
+  recordStoryCompletion(storyId) {
+    if (!storyId || this.stats.completedStoryIds.includes(storyId)) return false;
+
+    this.stats.completedStoryIds.push(storyId);
     this.stats.storiesCompleted++;
+    this.stats.storyProgress[storyId] = {
+      ...(this.stats.storyProgress[storyId] || {}),
+      pageIndex: Math.max(0, (this.stats.storyProgress[storyId]?.totalPages || 1) - 1),
+      progress: 100,
+      completed: true
+    };
 
     // Update streak
     const today = new Date().toDateString();
@@ -68,6 +95,32 @@ export class ReadingAnalyticsService {
     this.stats.readingLevel = Math.floor(this.stats.storiesCompleted / 5) + 1;
 
     this.saveToStorage();
+    return true;
+  }
+
+  recordStoryProgress(storyId, pageIndex, totalPages) {
+    if (!storyId || !Number.isInteger(totalPages) || totalPages < 1) return;
+
+    const safePageIndex = Math.max(0, Math.min(Number(pageIndex) || 0, totalPages - 1));
+    const current = this.stats.storyProgress[storyId];
+    this.stats.storyProgress[storyId] = {
+      pageIndex: current?.completed ? current.pageIndex : safePageIndex,
+      totalPages,
+      progress: current?.completed
+        ? 100
+        : Math.round((safePageIndex / totalPages) * 100),
+      completed: current?.completed || false
+    };
+    this.saveToStorage();
+  }
+
+  getStoryProgress(storyId) {
+    return this.stats.storyProgress[storyId] || {
+      pageIndex: 0,
+      totalPages: 0,
+      progress: 0,
+      completed: false
+    };
   }
 
   /**
@@ -128,7 +181,13 @@ export class ReadingAnalyticsService {
    * Get stats
    */
   getStats() {
-    return { ...this.stats };
+    return {
+      ...this.stats,
+      wordsLearned: [...this.stats.wordsLearned],
+      favoriteStories: [...this.stats.favoriteStories],
+      completedStoryIds: [...this.stats.completedStoryIds],
+      storyProgress: { ...this.stats.storyProgress }
+    };
   }
 
   /**
@@ -192,17 +251,7 @@ export class ReadingAnalyticsService {
    * Reset all data
    */
   resetAll() {
-    this.stats = {
-      storiesCompleted: 0,
-      minutesRead: 0,
-      wordsLearned: [],
-      questionsAnswered: 0,
-      correctAnswers: 0,
-      readingStreak: 0,
-      lastReadDate: null,
-      favoriteStories: [],
-      readingLevel: 1
-    };
+    this.stats = this.createDefaultStats();
     this.saveToStorage();
   }
 }

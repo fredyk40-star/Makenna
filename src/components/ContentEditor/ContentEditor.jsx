@@ -1,31 +1,43 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FaSave, FaUndo, FaRedo, FaBold, FaItalic, FaUnderline, FaListOl, FaListUl, FaHeading, FaImage, FaCode, FaEye, FaEdit } from 'react-icons/fa';
+import ContentEditorService from '../../services/ContentEditorService';
 
-const ContentEditorComponent = ({ initialContent =
-  `<h1>Welcome to the Interactive Content Editor!</h1>
+const DEFAULT_CONTENT = `<h1>Welcome to the Interactive Content Editor!</h1>
 <p>Use this editor to create rich learning content with text, images, and more.</p>
 <p><b>Bold</b>, <i>italic</i>, <u>underline</u>, and lists are all supported.</p>
-<img src="https://via.placeholder.com/150" alt="placeholder"/>
 <p>You can also insert code snippets:</p>
-<pre><code>function greet() {
-  console.log("Hello, Makenna!");
-}</code></pre>
-`,
-  onSave }) => {
-  const [content, setContent] = useState(initialContent);
-  const [history, setHistory] = useState([initialContent]);
+<pre><code>function greet() {\n  console.log("Hello, Makenna!");\n}</code></pre>`;
+
+const ContentEditorComponent = ({ initialContent = DEFAULT_CONTENT, onSave }) => {
+  const [content, setContent] = useState(() => ContentEditorService.sanitizeHtml(initialContent));
+  const [history, setHistory] = useState(() => [ContentEditorService.sanitizeHtml(initialContent)]);
   const [historyIndex, setHistoryIndex] = useState(0);
   const [previewMode, setPreviewMode] = useState(false);
+  const [status, setStatus] = useState({ type: '', message: '' });
+  const [saving, setSaving] = useState(false);
   const editorRef = useRef(null);
+
+  useEffect(() => {
+    if (editorRef.current && !previewMode) {
+      editorRef.current.innerHTML = content;
+    }
+  }, [content, previewMode]);
+
+  const setSanitizedContent = useCallback((html) => {
+    const sanitized = ContentEditorService.sanitizeHtml(html);
+    setContent(sanitized);
+    return sanitized;
+  }, []);
 
   const applyFormat = useCallback((command, value = null) => {
     document.execCommand(command, false, value);
-    setContent(editorRef.current.innerHTML);
-  }, []);
+    if (editorRef.current) setSanitizedContent(editorRef.current.innerHTML);
+  }, [setSanitizedContent]);
 
   const handleInput = useCallback(() => {
-    const newContent = editorRef.current.innerHTML;
+    if (!editorRef.current) return;
+    const newContent = ContentEditorService.sanitizeHtml(editorRef.current.innerHTML);
     if (newContent !== history[historyIndex]) {
       const newHistory = history.slice(0, historyIndex + 1);
       setHistory([...newHistory, newContent]);
@@ -36,25 +48,28 @@ const ContentEditorComponent = ({ initialContent =
 
   const undo = useCallback(() => {
     if (historyIndex > 0) {
-      setContent(history[historyIndex - 1]);
+      const next = history[historyIndex - 1];
+      setContent(next);
       setHistoryIndex(prev => prev - 1);
     }
   }, [history, historyIndex]);
 
   const redo = useCallback(() => {
     if (historyIndex < history.length - 1) {
-      setContent(history[historyIndex + 1]);
+      const next = history[historyIndex + 1];
+      setContent(next);
       setHistoryIndex(prev => prev + 1);
     }
   }, [history, historyIndex]);
 
   const insertHtml = useCallback((html) => {
+    const safeHtml = ContentEditorService.sanitizeHtml(html);
     const selection = window.getSelection();
-    if (selection.getRangeAt && selection.rangeCount) {
+    if (selection?.getRangeAt && selection.rangeCount) {
       const range = selection.getRangeAt(0);
       range.deleteContents();
-      const el = document.createElement("div");
-      el.innerHTML = html;
+      const el = document.createElement('div');
+      el.innerHTML = safeHtml;
       const frag = document.createDocumentFragment();
       let node, lastNode;
       while ((node = el.firstChild)) {
@@ -68,23 +83,42 @@ const ContentEditorComponent = ({ initialContent =
       selection.removeAllRanges();
       selection.addRange(range);
     }
-    handleInput(); // Update content and history
+    handleInput();
   }, [handleInput]);
 
   const insertImage = useCallback(() => {
-    const url = prompt("Enter image URL:");
-    if (url) {
-      applyFormat("insertImage", url);
+    const url = window.prompt('Enter image URL (https://...):');
+    if (!url) return;
+    try {
+      const parsed = new URL(url, window.location.origin);
+      if (!['https:', 'http:'].includes(parsed.protocol)) throw new Error('Invalid protocol');
+      applyFormat('insertImage', parsed.href);
+    } catch {
+      setStatus({ type: 'error', message: 'Please enter a valid http(s) image URL.' });
     }
   }, [applyFormat]);
 
   const insertCodeBlock = useCallback(() => {
-    insertHtml("<pre><code>// Your code here</code></pre>");
+    insertHtml('<pre><code>// Your code here</code></pre>');
   }, [insertHtml]);
 
-  const handleSave = () => {
-    onSave?.(content);
-    alert("Content saved!");
+  const handleSave = async () => {
+    setSaving(true);
+    setStatus({ type: '', message: '' });
+    try {
+      const sanitized = ContentEditorService.sanitizeHtml(editorRef.current?.innerHTML ?? content);
+      setContent(sanitized);
+      if (onSave) {
+        await onSave(sanitized);
+      } else {
+        ContentEditorService.saveContent(sanitized);
+      }
+      setStatus({ type: 'success', message: 'Content saved.' });
+    } catch (error) {
+      setStatus({ type: 'error', message: error?.message || 'Could not save content.' });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -118,8 +152,18 @@ const ContentEditorComponent = ({ initialContent =
         <button onClick={() => setPreviewMode(!previewMode)} className="toolbar-btn" title="Toggle Preview">
           {previewMode ? <FaEdit /> : <FaEye />}
         </button>
-        <button onClick={handleSave} className="toolbar-btn bg-green-500 text-white hover:bg-green-600" title="Save"><FaSave /> Save</button>
+        <button onClick={handleSave} disabled={saving} className="toolbar-btn bg-green-500 text-white hover:bg-green-600 disabled:opacity-60" title="Save"><FaSave /> {saving ? 'Saving...' : 'Save'}</button>
       </div>
+
+      {status.message && (
+        <div
+          className={`mb-4 rounded-lg px-3 py-2 text-sm ${status.type === 'error' ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300' : 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300'}`}
+          role="status"
+          aria-live="polite"
+        >
+          {status.message}
+        </div>
+      )}
 
       {/* Editor Area */}
       <div className="relative">
@@ -131,7 +175,7 @@ const ContentEditorComponent = ({ initialContent =
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
               className="editor-output p-4 border border-gray-300 dark:border-gray-600 rounded-lg min-h-[300px] bg-gray-50 dark:bg-gray-700 prose dark:prose-invert max-w-none"
-              dangerouslySetInnerHTML={{ __html: content }}
+              dangerouslySetInnerHTML={{ __html: ContentEditorService.sanitizeHtml(content) }}
             />
           ) : (
             <motion.div
@@ -143,7 +187,6 @@ const ContentEditorComponent = ({ initialContent =
               contentEditable={true}
               onInput={handleInput}
               className="editor-input p-4 border border-gray-300 dark:border-gray-600 rounded-lg min-h-[300px] focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white dark:bg-gray-700 overflow-y-auto"
-              dangerouslySetInnerHTML={{ __html: content }}
               suppressContentEditableWarning={true}
             />
           )}

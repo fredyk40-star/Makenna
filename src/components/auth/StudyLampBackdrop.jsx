@@ -57,6 +57,21 @@ const StudyLampBackdrop = () => {
 
   return (
     <div className="relative w-full max-w-[640px] mx-auto lg:max-w-none lg:px-0">
+      <motion.button
+        type="button"
+        whileTap={{ scale: 0.9 }}
+        onClick={toggleTheme}
+        aria-label="Toggle study lamp theme"
+        title={isDark ? 'Turn off study lamp' : 'Turn on study lamp'}
+        className="fixed right-3 top-3 z-50 flex h-12 w-12 items-center justify-center rounded-full border-2 border-amber-300 bg-white/95 text-xl shadow-lg transition-transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-amber-400 lg:hidden"
+        style={{
+          top: 'max(0.75rem, env(safe-area-inset-top))',
+          right: 'max(0.75rem, env(safe-area-inset-right))',
+        }}
+      >
+        <span aria-hidden="true">{isDark ? '🌙' : '💡'}</span>
+      </motion.button>
+
       {!reducedMotion && isDark && (
         <motion.div
           initial={{ opacity: 0 }}

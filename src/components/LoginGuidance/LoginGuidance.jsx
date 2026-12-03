@@ -5,7 +5,7 @@ import { loginSteps, registerSteps } from '../../data/loginGuidance';
 
 const LoginGuidance = ({ pageType = 'login', autoPlay = false }) => {
    const [currentStep, setCurrentStep] = useState(0);
-   const [isMinimized, setIsMinimized] = useState(false);
+   const [isMinimized, setIsMinimized] = useState(true);
    const { speak, cancel, isSpeaking, isMuted } = useVoiceGuide();
    
    const steps = pageType === 'login' ? loginSteps : registerSteps;
@@ -54,7 +54,7 @@ const LoginGuidance = ({ pageType = 'login', autoPlay = false }) => {
         <div className="flex items-center gap-2">
           <span className="text-2xl" aria-label="AI Assistant">🤖</span>
           <h2 className="text-lg font-bold text-gray-700 dark:text-gray-300">
-            AI Helper: {pageType === 'login' ? 'How to Log In' : 'How to Create Account'}
+            Need help?
           </h2>
         </div>
         <button

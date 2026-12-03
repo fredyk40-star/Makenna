@@ -33,6 +33,15 @@ const SongPlayer = () => {
   const audioRef = useRef(null);
   const recordingIntervalRef = useRef(null);
   const startTimeRef = useRef(null);
+  const isPlayingRef = useRef(false);
+  const mediaRecorderRef = useRef(null);
+  const audioChunksRef = useRef([]);
+  const recordingUrlRef = useRef(null);
+
+  const setPlaying = useCallback((value) => {
+    isPlayingRef.current = value;
+    setIsPlaying(value);
+  }, []);
 
   useEffect(() => {
     const found = getSongById(songId);
@@ -99,7 +108,7 @@ const SongPlayer = () => {
     }, 100);
 
     return () => clearInterval(interval);
-  }, [isPlaying, song, activeLyricIndex]);
+  }, [isPlaying, song, activeLyricIndex, setPlaying]);
 
   const handleComplete = useCallback(() => {
     markCompleted(songId);
@@ -115,7 +124,7 @@ const SongPlayer = () => {
       if (Number.isFinite(audio.duration)) setDuration(audio.duration);
     };
     const onEnded = () => {
-      setIsPlaying(false);
+      setPlaying(false);
       handleComplete();
     };
 
@@ -132,27 +141,30 @@ const SongPlayer = () => {
       const audio = audioRef.current;
       if (isPlaying) {
         audio.pause();
-        setIsPlaying(false);
+        setPlaying(false);
       } else {
         audio.playbackRate = playbackSpeed;
         audio.volume = isMuted ? 0 : volume;
         audio.play()
-          .then(() => setIsPlaying(true))
+          .then(() => setPlaying(true))
           .catch(() => {
-            setIsPlaying(false);
+            setPlaying(false);
           });
       }
       return;
     }
 
     if (song) {
+      // Start the spoken fallback before scheduling lyric callbacks so the
+      // lyric loop observes a playing state instead of scheduling into the void.
+      setPlaying(true);
       voiceGuide.speak(song.title.split('.')[0] || 'Song starting');
       voiceGuide.queue(`Category: ${song.category.replace('-', ' ')}`, {});
 
       if (song.lyrics) {
         song.lyrics.forEach((line) => {
           setTimeout(() => {
-            if (isPlaying) {
+            if (isPlayingRef.current) {
               voiceGuide.speak(line.words, { rate: playbackSpeed * 0.9 });
             }
           }, line.timing * 4000 / playbackSpeed);
@@ -160,9 +172,8 @@ const SongPlayer = () => {
       }
     }
 
-    setIsPlaying(!isPlaying);
     startTimeRef.current = Date.now();
-  }, [song, isPlaying, playbackSpeed, volume, isMuted]);
+  }, [song, isPlaying, playbackSpeed, volume, isMuted, setPlaying]);
 
   const handleReplay = useCallback(() => {
     if (song?.audioUrl && audioRef.current) {
@@ -170,19 +181,19 @@ const SongPlayer = () => {
       audio.pause();
       audio.currentTime = 0;
       audio.playbackRate = playbackSpeed;
-      audio.play().then(() => setIsPlaying(true)).catch(() => setIsPlaying(false));
+      audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
       setCurrentTime(0);
       setActiveLyricIndex(-1);
       return;
     }
 
-    setIsPlaying(false);
+    setPlaying(false);
     setCurrentTime(0);
     setActiveLyricIndex(-1);
     setTimeout(() => {
       handlePlayPause();
     }, 100);
-  }, [handlePlayPause, song?.audioUrl, playbackSpeed]);
+  }, [handlePlayPause, song?.audioUrl, playbackSpeed, setPlaying]);
 
   const handleStop = useCallback(() => {
     if (song?.audioUrl && audioRef.current) {
@@ -190,7 +201,7 @@ const SongPlayer = () => {
       audio.pause();
       audio.currentTime = 0;
     }
-    setIsPlaying(false);
+    setPlaying(false);
     setCurrentTime(0);
     setActiveLyricIndex(-1);
   }, [song?.audioUrl]);
@@ -214,29 +225,48 @@ const SongPlayer = () => {
     if (audioRef.current) audioRef.current.muted = newMuted;
   };
 
-  const startRecording = () => {
-    setShowRecording(true);
-    setRecordingTime(0);
-    recordingIntervalRef.current = setInterval(() => {
-      setRecordingTime(prev => prev + 1);
-    }, 1000);
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaRecorderRef.current = new MediaRecorder(stream);
+      audioChunksRef.current = [];
 
-    voiceGuide.speak('Recording your beautiful voice!');
+      mediaRecorderRef.current.ondataavailable = (event) => {
+        if (event.data?.size) audioChunksRef.current.push(event.data);
+      };
+      mediaRecorderRef.current.onstop = () => {
+        const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        const url = URL.createObjectURL(blob);
+        recordingUrlRef.current = url;
+        setHasRecorded(true);
+        saveRecording(songId, `recording_${songId}_${Date.now()}`);
+      };
+
+      mediaRecorderRef.current.start();
+      setShowRecording(false);
+      setRecordingTime(0);
+
+      recordingIntervalRef.current = setInterval(() => {
+        setRecordingTime(prev => prev + 1);
+      }, 1000);
+
+      voiceGuide.speak('Recording started! Sing beautifully!');
+    } catch (error) {
+      console.error('Recording failed:', error);
+      setShowRecording(false);
+      voiceGuide.speak('Microphone access is needed to record. Please allow the microphone permission.');
+    }
   };
 
   const stopRecording = () => {
-    setShowRecording(false);
+    if (mediaRecorderRef.current) {
+      mediaRecorderRef.current.stop();
+      mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
+    }
     if (recordingIntervalRef.current) {
       clearInterval(recordingIntervalRef.current);
+      recordingIntervalRef.current = null;
     }
-
-    // Save mock recording ID
-    const recordingId = `recording_${songId}_${Date.now()}`;
-    saveRecording(songId, recordingId);
-    setHasRecorded(true);
-
-    GamificationService.addXP(childId, 15, 'Recorded singing');
-    voiceGuide.speak('Great recording! You can listen to it again anytime.');
   };
 
   const speedOptions = [
@@ -469,7 +499,7 @@ const SongPlayer = () => {
         {song.audioUrl && (
           <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-soft p-4 mb-4">
             <AudioPlayer
-              src={song.audioUrl}
+              source={song.audioUrl}
               title={song.title}
               autoPlay={false}
             />

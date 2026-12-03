@@ -3,6 +3,7 @@
  * Provides a reusable voice guidance system for the learning app
  */
 import { isBenignSpeechError, reportSpeechError } from '../utils/speech';
+import { resolveSpeechLang } from '../utils/speechLocale';
 
 export class VoiceGuideService {
   /**
@@ -74,6 +75,7 @@ export class VoiceGuideService {
       rate = this._rate,
       pitch = this._pitch,
       volume = this._volume,
+      lang = resolveSpeechLang(),
     } = options;
 
     const generation = ++this._speechGeneration;
@@ -94,7 +96,7 @@ export class VoiceGuideService {
     utterance.pitch = pitch;
     utterance.volume = volume;
     if (this._voice) utterance.voice = this._voice;
-    utterance.lang = 'en-US';
+    utterance.lang = lang;
     this.utterance = utterance;
 
     const isCurrent = () =>

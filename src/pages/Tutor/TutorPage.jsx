@@ -197,17 +197,17 @@ const TutorPage = () => {
     utterance.volume = 0.8;
 
     const voices = window.speechSynthesis.getVoices();
-    const kidVoice = voices.find(voice => (
-      voice.name.includes('Female')
-      || voice.name.includes('Samantha')
-      || voice.name.includes('Google UK English Female')
-      || voice.name.includes('Microsoft Zira')
-      || voice.lang.includes('en-')
-    ));
+    const targetLang = String(tutorLanguage || 'en');
+    const targetPrefix = targetLang.toLowerCase().split('-')[0];
+    const englishVoices = voices.filter((voice) => String(voice.lang || '').toLowerCase().startsWith('en'));
+    const pickKidVoice = (prefix) => englishVoices.find((voice) => String(voice.lang || '').toLowerCase().startsWith(prefix)
+      && (voice.name.includes('Female') || voice.name.includes('Samantha') || voice.name.includes('Google UK English Female') || voice.name.includes('Microsoft Zira'))) || englishVoices[0];
+    const kidVoice = pickKidVoice(targetPrefix) || pickKidVoice('en');
     if (kidVoice) utterance.voice = kidVoice;
+    utterance.lang = String(kidVoice?.lang || targetLang || 'en-GB');
 
     window.speechSynthesis.speak(utterance);
-  }, []);
+  }, [tutorLanguage]);
 
   const askTutor = useCallback(async (question, task = 'answer', language = tutorLanguage) => {
     const cleanQuestion = question?.trim();

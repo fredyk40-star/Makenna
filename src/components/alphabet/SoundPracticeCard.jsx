@@ -3,12 +3,19 @@ import { motion } from 'framer-motion';
 import { FaRegLightbulb } from 'react-icons/fa';
 import VoiceButton from './VoiceButton';
 
-const SoundPracticeCard = memo(({ letter, onPracticed }) => {
+const SoundPracticeCard = memo(({
+  letter,
+  onPracticed,
+  sectionRef = null,
+  showSoundHint = false,
+  onSoundHintDismiss = null,
+}) => {
   const examples = letter.words.slice(0, 3);
   const soundExample = examples[0];
 
   return (
     <motion.div
+      ref={sectionRef}
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       className="bg-gradient-to-br from-cyan-50 to-blue-50 dark:from-gray-800 dark:to-gray-700 rounded-2xl p-5 md:p-7"
@@ -22,16 +29,31 @@ const SoundPracticeCard = memo(({ letter, onPracticed }) => {
             {soundExample.image}
           </span>
           <span className="text-3xl md:text-4xl font-baloo font-bold text-primary dark:text-blue-300">
-            {letter.letter} → {soundExample.word}
+            {letter.letter} →{' '}
+            <span aria-label={soundExample.word}>
+              <mark className="rounded bg-amber-200 px-1 text-gray-900 dark:bg-amber-300">
+                {soundExample.word[0]}
+              </mark>
+              {soundExample.word.slice(1)}
+            </span>
           </span>
         </div>
         <p className="text-gray-600 dark:text-gray-300 mt-2">
-          Listen for {letter.letter} at the start of {soundExample.word}.
+          {letter.id === 'x'
+            ? 'X can make different sounds. Listen for the /z/ sound at the start of xylophone and the /ks/ sound at the end of box.'
+            : `Listen for ${letter.letter} at the start of ${soundExample.word}.`}
         </p>
+        {showSoundHint && (
+          <p role="status" className="mt-2 text-sm font-semibold text-amber-700 dark:text-amber-300">
+            Tap the pointed speaker to hear {soundExample.word}.
+          </p>
+        )}
         <div className="flex justify-center gap-2 mt-3">
           <VoiceButton
             text={soundExample.word}
-            label={`Hear the first sound in ${soundExample.word}`}
+            label={`Hear ${soundExample.word} and listen for the first sound`}
+            showHint={showSoundHint}
+            onHintDismiss={onSoundHintDismiss}
             onPracticed={detail => onPracticed?.('sound', detail)}
           />
           <VoiceButton
@@ -46,7 +68,7 @@ const SoundPracticeCard = memo(({ letter, onPracticed }) => {
       <div className="mt-6">
         <p className="flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-gray-200 mb-3">
           <FaRegLightbulb className="text-yellow-500" aria-hidden="true" />
-          Words that start with {letter.letter}
+          Words with {letter.letter}
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {examples.map((word) => (
@@ -58,7 +80,11 @@ const SoundPracticeCard = memo(({ letter, onPracticed }) => {
               <span className="min-w-0 flex-1">
                 <span className="block font-bold text-gray-800 dark:text-white truncate">{word.word}</span>
                 <span className="block text-xs text-gray-500 dark:text-gray-400 truncate">
-                  Starts with {letter.letter}
+                  {word.letterPosition === 'beginning'
+                    ? `Starts with ${letter.letter}`
+                    : word.letterPosition === 'end'
+                      ? `Ends with ${letter.letter}`
+                      : `Has ${letter.letter} in the middle`}
                 </span>
               </span>
               <VoiceButton

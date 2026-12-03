@@ -10,6 +10,8 @@ import {
 } from 'react-icons/fa';
 import TeacherMode from '../../components/TeacherMode/TeacherMode';
 import ContentEditor from '../../components/ContentEditor/ContentEditor';
+import ContentEditorService from '../../services/ContentEditorService';
+import ParentGate from '../../components/parent/ParentGate';
 
 const TeacherDashboard = () => {
   const [classes, setClasses] = useState([]);
@@ -31,6 +33,7 @@ const TeacherDashboard = () => {
   const [printKind, setPrintKind] = useState(null);
   const [printRequest, setPrintRequest] = useState(0);
   const [dataVersion, setDataVersion] = useState(0);
+  const [editorContent, setEditorContent] = useState(() => ContentEditorService.getContent().html);
   const [roster, setRoster] = useState([]);
   const [classProgress, setClassProgress] = useState(null);
   const [assignmentProgress, setAssignmentProgress] = useState(null);
@@ -160,6 +163,7 @@ const TeacherDashboard = () => {
   ];
 
   return (
+    <ParentGate title="Teacher access">
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 pb-4">
       <motion.div
         initial={{ opacity: 0, y: -20 }}
@@ -597,7 +601,15 @@ const TeacherDashboard = () => {
         )}
 
         {activeTab === 'teacherMode' && <TeacherMode />}
-        {activeTab === 'content' && <ContentEditor />}
+        {activeTab === 'content' && (
+          <ContentEditor
+            initialContent={editorContent}
+            onSave={async (html) => {
+              const saved = ContentEditorService.saveContent(html);
+              setEditorContent(saved.html);
+            }}
+          />
+        )}
       </motion.div>
 
       {showCreateClass && (
@@ -771,6 +783,7 @@ const TeacherDashboard = () => {
         </div>
       )}
     </div>
+    </ParentGate>
   );
 };
 

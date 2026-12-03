@@ -106,13 +106,16 @@ export const safeEqual = (a, b) => {
 const b64url = (value) => Buffer.from(value).toString('base64url');
 
 function getChildSecret() {
+  const secret = process.env.CHILD_SESSION_SECRET;
+  if (secret) return secret;
   const isProduction = process.env.NODE_ENV === 'production'
     || !!process.env.VERCEL
     || !!process.env.VERCEL_ENV;
-  const secret = process.env.CHILD_SESSION_SECRET;
-  if (secret) return secret;
   if (isProduction) {
     throw new Error('CHILD_SESSION_SECRET is required in production.');
+  }
+  if (process.env.ALLOW_INSECURE_LOCAL !== '1') {
+    throw new Error('CHILD_SESSION_SECRET is required outside local development.');
   }
   return 'makenna-local-child-secret';
 }
@@ -279,13 +282,11 @@ export function syncPatch(account) {
     patch.settings = account.settings;
   }
   if (validateEmail(account.parentEmail)) patch.parent_email = account.parentEmail.trim().toLowerCase();
-  if (account.updatedAt && !Number.isNaN(Date.parse(account.updatedAt))) {
-    patch.updated_at = new Date(account.updatedAt).toISOString();
-  } else {
-    patch.updated_at = new Date().toISOString();
-  }
+  // Conflict resolution is server-authoritative: a client must never choose
+  // its own write timestamp, so the stored version is bumped here instead.
   const version = Number(account.version);
   if (Number.isFinite(version) && version >= 0) patch.version = Math.floor(version);
+  patch.updated_at = new Date().toISOString();
   return patch;
 }
 

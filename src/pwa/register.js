@@ -145,22 +145,32 @@ export const showUpdateNotification = () => {
   updateDiv.className = 'fixed bottom-24 left-4 right-4 md:left-auto md:right-4 md:max-w-sm z-50';
   updateDiv.setAttribute('role', 'alert');
   updateDiv.setAttribute('aria-live', 'polite');
-  updateDiv.innerHTML = `
-    <div class="glassmorphism rounded-2xl p-4 shadow-soft border border-white/20">
-      <div class="flex items-center justify-between gap-3">
-        <div>
-          <h4 class="font-bold text-gray-800 dark:text-white">Update Available! ✨</h4>
-          <p class="text-sm text-gray-600 dark:text-gray-300">New features are ready</p>
-        </div>
-        <button type="button" class="btn-primary text-sm py-2 px-4 rounded-xl" aria-label="Update app now">
-          Update Now
-        </button>
-      </div>
-    </div>
-  `;
 
-  const button = updateDiv.querySelector('button');
-  button?.addEventListener('click', applyPendingUpdate);
+  const card = document.createElement('div');
+  card.className = 'glassmorphism rounded-2xl p-4 shadow-soft border border-white/20';
+
+  const row = document.createElement('div');
+  row.className = 'flex items-center justify-between gap-3';
+
+  const textWrap = document.createElement('div');
+  const title = document.createElement('h4');
+  title.className = 'font-bold text-gray-800 dark:text-white';
+  title.textContent = 'Update Available! ✨';
+  const body = document.createElement('p');
+  body.className = 'text-sm text-gray-600 dark:text-gray-300';
+  body.textContent = 'New features are ready';
+  textWrap.append(title, body);
+
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'btn-primary text-sm py-2 px-4 rounded-xl';
+  button.setAttribute('aria-label', 'Update app now');
+  button.textContent = 'Update Now';
+  button.addEventListener('click', applyPendingUpdate);
+
+  row.append(textWrap, button);
+  card.appendChild(row);
+  updateDiv.appendChild(card);
   document.body.appendChild(updateDiv);
 };
 

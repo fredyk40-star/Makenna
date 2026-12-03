@@ -157,7 +157,8 @@ class AudioService {
       volume = this.volume,
       onEnd = null,
       onStart = null,
-      onError = null
+      onError = null,
+      lang = 'en-GB',
     } = options;
 
     if (!this.voiceEnabled) return false;
@@ -182,14 +183,17 @@ class AudioService {
     utterance.rate = rate;
     utterance.pitch = pitch;
     utterance.volume = this.muted ? 0 : Math.max(0, Math.min(1, volume * this.voiceVolume));
+    utterance.lang = lang;
 
-    // Try to find a kid-friendly voice
+    // Try to find a kid-friendly voice in the target language.
     const voices = window.speechSynthesis.getVoices();
     const kidFriendlyVoice = voices.find(v =>
-      v.name.includes('Female') ||
-      v.name.includes('Samantha') ||
-      v.name.includes('Google UK English Female') ||
-      v.name.includes('Microsoft Zira')
+      v.lang?.toLowerCase().startsWith(String(lang || 'en').toLowerCase().split('-')[0].toLowerCase())
+      && (v.name.includes('Female') || v.name.includes('Samantha') || v.name.includes('Google UK English Female') || v.name.includes('Microsoft Zira'))
+    ) || voices.find(v =>
+      String(v?.lang || '').toLowerCase().startsWith('en') && (
+        v.name.includes('Female') || v.name.includes('Samantha') || v.name.includes('Google UK English Female') || v.name.includes('Microsoft Zira')
+      )
     );
     if (kidFriendlyVoice) {
       utterance.voice = kidFriendlyVoice;

@@ -1,13 +1,10 @@
-import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import {
   FaPlay, FaClock, FaHeart, FaRegHeart
 } from 'react-icons/fa';
 
-const StoryCard = ({ story, isFavorite, onFavoriteToggle }) => {
-  const [, setIsHovered] = useState(false);
-
+const StoryCard = ({ story, isFavorite, onFavoriteToggle, progress }) => {
   const getLevelBadge = (level) => {
     const colors = {
       1: 'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400',
@@ -29,8 +26,6 @@ const StoryCard = ({ story, isFavorite, onFavoriteToggle }) => {
   return (
     <motion.div
       whileHover={{ scale: 1.03, y: -4 }}
-      onHoverStart={() => setIsHovered(true)}
-      onHoverEnd={() => setIsHovered(false)}
       className="bg-white dark:bg-gray-800 rounded-2xl shadow-soft hover:shadow-hover transition-all duration-300 overflow-hidden"
     >
       {/* Cover */}
@@ -39,12 +34,14 @@ const StoryCard = ({ story, isFavorite, onFavoriteToggle }) => {
 
         {/* Letter Badge */}
         <div className="absolute top-2 left-2 px-2 py-1 bg-white/90 dark:bg-gray-800/90 rounded-lg text-sm font-bold text-gray-800 dark:text-white">
-          {story.letter}
+          {story.letter || story.category}
         </div>
 
         {/* Favorite Button */}
         <button
+          type="button"
           onClick={onFavoriteToggle}
+          aria-pressed={isFavorite}
           className="absolute top-2 right-2 p-2 rounded-full bg-white/20 backdrop-blur-sm hover:bg-white/30 transition-colors"
           aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
         >
@@ -89,20 +86,32 @@ const StoryCard = ({ story, isFavorite, onFavoriteToggle }) => {
         {/* Footer */}
         <div className="flex items-center justify-between mt-3 pt-3 border-t border-gray-100 dark:border-gray-700">
           <div className="text-xs text-gray-500 dark:text-gray-400">
-            {story.pages.length} pages
+            {story.pageCount ?? story.pages?.length ?? 0} pages
           </div>
 
-          <Link to={`/story/${story.id}`}>
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              className="flex items-center gap-2 px-4 py-1.5 rounded-xl text-sm font-medium bg-primary text-white hover:bg-primary-dark shadow-soft hover:shadow-glow transition-all duration-300"
-            >
-              <FaPlay className="text-xs" />
-              Read
-            </motion.button>
+          <Link
+            to={`/story/${story.id}`}
+            className="flex items-center gap-2 px-4 py-1.5 rounded-xl text-sm font-medium bg-primary text-white hover:bg-primary-dark shadow-soft hover:shadow-glow transition-all duration-300"
+            aria-label={`${progress?.completed ? 'Read again' : progress?.pageIndex > 0 ? 'Continue' : 'Read'} ${story.title}`}
+          >
+            <FaPlay className="text-xs" />
+            {progress?.completed ? 'Read again' : progress?.pageIndex > 0 ? 'Continue' : 'Read'}
           </Link>
         </div>
+
+        {progress?.pageIndex > 0 && !progress.completed && (
+          <div className="mt-2" aria-label={`${progress.progress}% read`}>
+            <div className="h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700">
+              <div
+                className="h-full rounded-full bg-primary"
+                style={{ width: `${progress.progress}%` }}
+              />
+            </div>
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              Page {progress.pageIndex + 1} of {progress.totalPages}
+            </p>
+          </div>
+        )}
       </div>
     </motion.div>
   );

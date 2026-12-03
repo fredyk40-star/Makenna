@@ -58,7 +58,7 @@ describe('StorageService cleanup', () => {
 
     StorageService.cleanupStorage();
 
-    expect(StorageService.has('makenna_analytics_events')).toBe(false);
+    expect(StorageService.get('makenna_analytics_events')).toEqual([1, 2, 3]);
     expect(StorageService.get('alphabet_progress')).toEqual({ A: { mastered: true } });
     expect(StorageService.has('makenna_child_accounts_v2')).toBe(true);
   });

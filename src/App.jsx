@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import React, { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AnimatePresence, MotionConfig } from 'framer-motion';
 
@@ -71,6 +71,7 @@ const Settings = lazyWithErrorHandler(() => import('./pages/Settings/Settings'))
 const TutorPage = lazyWithErrorHandler(() => import('./pages/Tutor/TutorPage'));
 const ParentZone = lazyWithErrorHandler(() => import('./pages/ParentZone/ParentZone'));
 const TeacherDashboard = lazyWithErrorHandler(() => import('./pages/Teacher/TeacherDashboard'));
+const NotFound = lazyWithErrorHandler(() => import('./pages/NotFound/NotFound'));
 
 const WordBuilder = lazyWithErrorHandler(() => import('./pages/Reading/WordBuilderPage'));
 const SightWords = lazyWithErrorHandler(() => import('./pages/Reading/SightWordsPage'));
@@ -129,11 +130,25 @@ const TestSupabase = lazyWithErrorHandler(() => import('./pages/Developer/TestSu
 
 // Developer protected route helper
 const DeveloperProtectedRoute = ({ children }) => {
-  // A legacy local PIN session is no longer enough: the signed API token is
-  // only issued after the restricted email/password login succeeds.
-  const isDeveloperAuthenticated = DeveloperService.validateSession()
-    && !!DeveloperService.getSessionToken();
-  return isDeveloperAuthenticated ? children : <Navigate to="/developer-login" replace />;
+  const [state, setState] = React.useState({ loading: true, ok: false });
+
+  useEffect(() => {
+    let mounted = true;
+    const verify = async () => {
+      const hasToken = !!DeveloperService.getSessionToken();
+      if (!hasToken) {
+        if (mounted) setState({ loading: false, ok: false });
+        return;
+      }
+      const ok = await DeveloperService.verifySessionToken();
+      if (mounted) setState({ loading: false, ok });
+    };
+    verify();
+    return () => { mounted = false; };
+  }, []);
+
+  if (state.loading) return <LoadingSpinner />;
+  return state.ok ? children : <Navigate to="/developer-login" replace />;
 };
 
 const AssistantGate = () => {
@@ -316,7 +331,7 @@ const AppContent = () => {
                   <Route path="maths/subtraction" element={<Subtraction />} />
                   <Route path="maths/counting" element={<Counting />} />
                   <Route path="maths/compare" element={<CompareNumbers />} />
-                  <Route path="*" element={<Navigate to="/" replace />} />
+                  <Route path="*" element={<NotFound />} />
                   </Route>
                 </>
               ) : (

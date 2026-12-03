@@ -2,17 +2,32 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { FaMicrophone, FaMicrophoneSlash } from 'react-icons/fa';
 import { useChildAccount } from '../../context/ChildAccountContext';
 import { AlphabetCoachSettingsService } from '../../services/AlphabetCoachSettingsService';
+import { resolveSpeechLang } from '../../utils/speechLocale';
 
 const getRecognitionConstructor = () => {
   if (typeof window === 'undefined') return null;
   return window.SpeechRecognition || window.webkitSpeechRecognition || null;
 };
 
-const getRecognitionLanguage = () => (
-  typeof navigator !== 'undefined' && /^en(?:-|$)/i.test(navigator.language || '')
-    ? navigator.language
-    : 'en-US'
-);
+const getRecognitionLanguage = () => {
+  const locale = (
+    typeof navigator !== 'undefined' && navigator.language
+      ? navigator.language
+      : 'en'
+  );
+  const base = String(locale || 'en').toLowerCase().split('-')[0];
+  if (base === 'en') {
+    return typeof navigator !== 'undefined' && /^en(?:-|$)/i.test(navigator.language || '') ? navigator.language : 'en-GB';
+  }
+  const languageCodes = {
+    twi: 'twi-GH',
+    gha: 'gaa-GH',
+    ga: 'gaa-GH',
+    ewe: 'ee-GH',
+    fante: 'fat-GH',
+  };
+  return languageCodes[base] || resolveSpeechLang();
+};
 
 const messageForError = (error) => {
   if (error === 'not-allowed' || error === 'service-not-allowed') {

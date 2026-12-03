@@ -42,6 +42,7 @@ const accountClient = (row) => ({
 beforeEach(() => {
   clientState.client = null;
   vi.stubEnv('CHILD_SESSION_SECRET', 'test-child-secret');
+  vi.stubEnv('DEVELOPER_JWT_SECRET', 'test-developer-secret');
 });
 
 afterEach(() => {

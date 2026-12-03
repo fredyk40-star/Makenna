@@ -1,10 +1,17 @@
 import { NavLink, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { FaChalkboardTeacher } from 'react-icons/fa';
+import { useEffect, useState } from 'react';
 import { ROUTES, NAV_ITEMS, isActiveRoute } from '../../routes';
+import ParentGateService from '../../services/ParentGateService';
 
 const BottomNav = () => {
   const location = useLocation();
+  const [teacherUnlocked, setTeacherUnlocked] = useState(() => ParentGateService.isUnlocked());
+
+  useEffect(() => ParentGateService.subscribe(() => {
+    setTeacherUnlocked(ParentGateService.isUnlocked());
+  }), []);
 
   // Karaoke uses a full-height control panel; the global nav would cover it.
   if (location.pathname.startsWith('/music/karaoke/')) return null;
@@ -62,44 +69,47 @@ const BottomNav = () => {
             );
           })}
 
-          {/* Teacher Portal Button */}
-          <NavLink
-            to={ROUTES.TEACHER}
-            className="relative flex min-w-0 flex-1 flex-col items-center justify-center h-14 rounded-xl px-0.5 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 sm:px-1"
-            aria-label="Teacher"
-            aria-current={isActiveRoute(location.pathname, ROUTES.TEACHER) ? 'page' : undefined}
-          >
-            <motion.div
-              whileTap={{ scale: 0.9 }}
-              whileHover={{ y: -2 }}
-              className="relative flex flex-col items-center"
+          {/* Teacher Portal Button - only surfaced once a trusted parent
+              credential has unlocked the parent gate. */}
+          {teacherUnlocked && (
+            <NavLink
+              to={ROUTES.TEACHER}
+              className="relative flex min-w-0 flex-1 flex-col items-center justify-center h-14 rounded-xl px-0.5 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 sm:px-1"
+              aria-label="Teacher"
+              aria-current={isActiveRoute(location.pathname, ROUTES.TEACHER) ? 'page' : undefined}
             >
-              <FaChalkboardTeacher
-                className={`text-xl md:text-2xl transition-colors duration-200 ${
+              <motion.div
+                whileTap={{ scale: 0.9 }}
+                whileHover={{ y: -2 }}
+                className="relative flex flex-col items-center"
+              >
+                <FaChalkboardTeacher
+                  className={`text-xl md:text-2xl transition-colors duration-200 ${
+                    isActiveRoute(location.pathname, ROUTES.TEACHER)
+                      ? 'text-primary dark:text-blue-400'
+                      : 'text-gray-400 dark:text-gray-500'
+                  }`}
+                  aria-hidden="true"
+                />
+
+                <span className={`text-[10px] font-medium mt-0.5 transition-colors duration-200 ${
                   isActiveRoute(location.pathname, ROUTES.TEACHER)
                     ? 'text-primary dark:text-blue-400'
                     : 'text-gray-400 dark:text-gray-500'
-                }`}
-                aria-hidden="true"
-              />
+                }`}>
+                  Teacher
+                </span>
 
-              <span className={`text-[10px] font-medium mt-0.5 transition-colors duration-200 ${
-                isActiveRoute(location.pathname, ROUTES.TEACHER)
-                  ? 'text-primary dark:text-blue-400'
-                  : 'text-gray-400 dark:text-gray-500'
-              }`}>
-                Teacher
-              </span>
-
-              {isActiveRoute(location.pathname, ROUTES.TEACHER) && (
-                <motion.div
-                  layoutId="bottomNavIndicator"
-                  className="absolute -top-2 w-6 h-1 bg-primary dark:bg-blue-400 rounded-full"
-                  transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-                />
-              )}
-            </motion.div>
-          </NavLink>
+                {isActiveRoute(location.pathname, ROUTES.TEACHER) && (
+                  <motion.div
+                    layoutId="bottomNavIndicator"
+                    className="absolute -top-2 w-6 h-1 bg-primary dark:bg-blue-400 rounded-full"
+                    transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+                  />
+                )}
+              </motion.div>
+            </NavLink>
+          )}
         </div>
       </div>
     </nav>

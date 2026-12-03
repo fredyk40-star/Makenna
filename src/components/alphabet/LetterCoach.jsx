@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FaVolumeMute, FaVolumeUp } from 'react-icons/fa';
 import alphabetSpeech from '../../services/AlphabetSpeechService';
 
@@ -8,27 +8,31 @@ const getLessonIntroduction = (letter) => {
     ? `${letter.letter} is a vowel. A, E, I, O, and U are vowel letters.`
     : `${letter.letter} is a consonant. Consonants are the other letters.`;
   const positionNote = letter.id === 'x'
-    ? 'X can make different sounds. Listen for X at the start of xylophone and at the end of box.'
+    ? 'X can make different sounds. Listen for the /ks/ sound at the end of a word, like box or fox, and for the /z/ sound at the start of xylophone.'
     : letter.id === 'q'
       ? 'Q usually works with U at the start of a word, as in queen. Today we will also find Q in other words.'
       : letter.id === 'y'
         ? 'Y is usually a consonant, but it can act like a vowel in some words.'
         : '';
 
-  return [
+  const introduction = [
     `This is capital ${letter.letter} and lowercase ${letter.lowercase}.`,
     `We often use a capital letter at the start of a sentence and for a person's name. We use lowercase letters in most other parts of words.`,
     category,
-    `Listen to the first sound in ${sample}.`,
     positionNote,
   ].filter(Boolean).join(' ');
+
+  return {
+    introduction,
+    soundPrompt: `Listen to the first sound in ${sample}.`,
+  };
 };
 
-const LetterCoach = ({ letter }) => {
+const LetterCoach = ({ letter, onSoundFocus }) => {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [speechAvailable, setSpeechAvailable] = useState(false);
   const mountedRef = useRef(true);
-  const introduction = getLessonIntroduction(letter);
+  const lesson = useMemo(() => getLessonIntroduction(letter), [letter]);
 
   const playIntroduction = useCallback(async () => {
     if (!alphabetSpeech.isSupported()) {
@@ -37,12 +41,23 @@ const LetterCoach = ({ letter }) => {
     }
     setSpeechAvailable(true);
     setIsSpeaking(true);
-    const spoken = await alphabetSpeech.speak(introduction, { rate: 0.78, pitch: 1.08 });
+    const introductionSpoken = await alphabetSpeech.speak(
+      lesson.introduction,
+      { rate: 0.78, pitch: 1.08 }
+    );
+    if (!mountedRef.current) return;
+
+    let spoken = introductionSpoken;
+    if (introductionSpoken) {
+      onSoundFocus?.();
+      spoken = await alphabetSpeech.speak(lesson.soundPrompt, { rate: 0.78, pitch: 1.08 });
+    }
+
     if (mountedRef.current) {
       setIsSpeaking(false);
       if (!spoken) setSpeechAvailable(alphabetSpeech.isSupported());
     }
-  }, [introduction]);
+  }, [lesson, onSoundFocus]);
 
   useEffect(() => {
     mountedRef.current = true;

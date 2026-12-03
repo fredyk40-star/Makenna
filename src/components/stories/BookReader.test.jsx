@@ -2,7 +2,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import BookReader from './BookReader';
-import { STORIES } from '../../data/stories';
+import { getStoryById } from '../../data/stories';
+import readingAnalyticsService from '../../services/ReadingAnalyticsService';
+import storyEngine from '../../services/StoryEngine';
 
 const utterances = [];
 const speechSynthesis = {
@@ -28,6 +30,8 @@ describe('BookReader speech autoplay', () => {
   afterEach(() => {
     cleanup();
     utterances.length = 0;
+    storyEngine.resetStory();
+    readingAnalyticsService.resetAll();
     vi.restoreAllMocks();
     if (originalSynthesis) Object.defineProperty(window, 'speechSynthesis', originalSynthesis);
     else delete window.speechSynthesis;
@@ -37,7 +41,7 @@ describe('BookReader speech autoplay', () => {
     else delete Element.prototype.scrollIntoView;
   });
 
-  it('reads the next page, not the previous page, when autoplay is enabled mid-page', async () => {
+  it('waits for Play and reads the next page when autoplay is enabled mid-page', async () => {
     Object.defineProperty(window, 'speechSynthesis', {
       configurable: true,
       value: speechSynthesis,
@@ -47,13 +51,16 @@ describe('BookReader speech autoplay', () => {
       value: MockSpeechSynthesisUtterance,
     });
     Element.prototype.scrollIntoView = vi.fn();
-    const story = STORIES.find((item) => item.id === 'a-story');
+    const story = await getStoryById('a-story');
     render(
       <MemoryRouter>
         <BookReader storyId="a-story" />
       </MemoryRouter>,
     );
 
+    await waitFor(() => expect(screen.getByText('Page 1 of 8')).toBeInTheDocument());
+    expect(utterances).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Play narration' }));
     await waitFor(() => expect(utterances).toHaveLength(1));
     expect(utterances[0].text).toBe(story.pages[0].text);
 
@@ -62,5 +69,37 @@ describe('BookReader speech autoplay', () => {
 
     await waitFor(() => expect(utterances).toHaveLength(2));
     expect(utterances[1].text).toBe(story.pages[1].text);
+  });
+
+  it('does not complete a story until the final page narration ends', async () => {
+    Object.defineProperty(window, 'speechSynthesis', {
+      configurable: true,
+      value: speechSynthesis,
+    });
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', {
+      configurable: true,
+      value: MockSpeechSynthesisUtterance,
+    });
+    Element.prototype.scrollIntoView = vi.fn();
+
+    render(
+      <MemoryRouter>
+        <BookReader storyId="a-story" />
+      </MemoryRouter>,
+    );
+
+    for (let page = 1; page < 8; page += 1) {
+      await waitFor(() => expect(screen.getByText(`Page ${page} of 8`)).toBeInTheDocument());
+      fireEvent.click(screen.getAllByRole('button', { name: 'Next page' }).at(-1));
+    }
+
+    await waitFor(() => expect(screen.getByText('Page 8 of 8')).toBeInTheDocument());
+    expect(screen.queryByText('Story Complete!')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Play narration' }));
+    await waitFor(() => expect(utterances).toHaveLength(1));
+    act(() => utterances[0].onend());
+
+    expect(await screen.findByText('Story Complete!')).toBeInTheDocument();
   });
 });

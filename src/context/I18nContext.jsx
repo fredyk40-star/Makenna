@@ -61,15 +61,25 @@ export const I18nProvider = ({ children }) => {
     for (const k of keys) {
       value = value?.[k];
     }
+
+    // Fall back to the English base before giving up, so partial locales never
+    // leak raw keys like "navigation.profile" into the UI.
+    if (!value) {
+      let base = translations.en || {};
+      for (const k of keys) {
+        base = base?.[k];
+      }
+      value = base;
+    }
     
     if (!value) return key;
     
     // Replace params
     Object.entries(params).forEach(([param, val]) => {
-      value = value.replace(`{${param}}`, val);
+      value = String(value).replace(`{${param}}`, val);
     });
     
-    return value;
+    return String(value);
   };
 
   const changeLanguage = (lang) => {

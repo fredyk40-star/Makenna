@@ -9,6 +9,7 @@ const CATEGORIES = [
   { id: 'numbers', label: 'Numbers' },
   { id: 'maths', label: 'Maths' },
   { id: 'shapes', label: 'Shapes' },
+  { id: 'colours', label: 'Colours' },
   { id: 'stories', label: 'Stories' },
 ];
 
@@ -81,6 +82,16 @@ const modules = [
     icon: '🔷',
     path: '/shapes',
     color: 'from-purple-500 to-pink-500',
+    status: 'available'
+  },
+  {
+    id: 'colours',
+    category: 'colours',
+    title: 'Colours Adventure',
+    description: 'Learn the names and feelings of colours!',
+    icon: '🌈',
+    path: '/colours',
+    color: 'from-rose-400 to-pink-400',
     status: 'available'
   },
   {

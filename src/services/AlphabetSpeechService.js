@@ -7,6 +7,7 @@
  * reflects what the child actually heard.
  */
 import { isBenignSpeechError } from '../utils/speech';
+import { resolveSpeechLang, pickVoiceForLang } from '../utils/speechLocale';
 import { ProfileService } from './ProfileService';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -42,8 +43,9 @@ export class AlphabetSpeechService {
       const voices = typeof synth.getVoices === 'function' ? synth.getVoices() : [];
       if (!voices.length) return;
 
-      this._voice = voices.find(v => v.lang?.startsWith('en') && /female|samantha|zira|google uk english/i.test(v.name))
-        || voices.find(v => v.lang?.startsWith('en'))
+      this._voice = pickVoiceForLang(voices, 'en-GB', /female|samantha|zira|google uk english/i)
+        || voices.find((v) => v.lang?.startsWith('en') && /female|samantha|zira|google uk english/i.test(v.name))
+        || voices.find((v) => v.lang?.startsWith('en'))
         || voices[0];
     };
 
@@ -56,7 +58,10 @@ export class AlphabetSpeechService {
     const synth = window.speechSynthesis || window.webkitSpeechSynthesis;
     const voices = typeof synth?.getVoices === 'function' ? synth.getVoices() : [];
     if (!this._voice && voices.length) {
-      this._voice = voices.find(v => v.lang?.startsWith('en')) || voices[0];
+      this._voice = pickVoiceForLang(voices, 'en-GB', /female|samantha|zira|google uk english/i)
+        || voices.find((v) => v.lang?.startsWith('en') && /female|samantha|zira|google uk english/i.test(v.name))
+        || voices.find((v) => v.lang?.startsWith('en'))
+        || voices[0];
     }
     return this._voice;
   }
@@ -109,7 +114,7 @@ export class AlphabetSpeechService {
       rate = 0.85,
       pitch = 1.05,
       volume = 1,
-      lang = 'en-US',
+      lang = resolveSpeechLang(),
     } = options;
     const playbackRate = clamp(settingValue(savedSettings, 'playbackSpeed', 1), 0.5, 2);
     const masterVolume = clamp(settingValue(savedSettings, 'masterVolume', 1), 0, 1);

@@ -6,6 +6,13 @@ import { COLOURS_DATA } from '../../data/coloursData';
 const ColoursHome = () => {
   return (
     <div className="p-4 md:p-6">
+      <Link
+        to="/learn"
+        className="inline-block mb-4 text-sm font-semibold text-primary dark:text-blue-400 hover:underline"
+        aria-label="Back to learning modules"
+      >
+        ← Back to Learning
+      </Link>
       <h1 className="text-3xl md:text-4xl font-bold font-baloo text-center text-gray-800 dark:text-white mb-6">
         Colours Adventure
       </h1>

@@ -14,8 +14,10 @@ const WINDOW_MS = 15 * 60 * 1000;
 const local = new Map();
 
 export const clientIp = (req) => String(
-  req?.headers?.['x-forwarded-for'] || req?.headers?.['x-real-ip'] || 'local',
-).split(',')[0].trim();
+  req?.headers?.['x-real-ip']
+  || (Array.isArray(req?.headers?.['x-forwarded-for']) ? req.headers['x-forwarded-for'][0] : req?.headers?.['x-forwarded-for'])
+  || 'local',
+).trim();
 
 const keyFor = (scope, req, id) => `${scope}:${clientIp(req)}:${String(id || '').trim().toLowerCase()}`;
 

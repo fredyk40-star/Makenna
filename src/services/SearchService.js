@@ -14,6 +14,17 @@ const SEARCH_CATEGORIES = {
   topics: ['Letters', 'Numbers', 'Animals', 'Colors', 'Shapes', 'Math']
 };
 
+// Lesson labels map to real in-app routes so search never dead-ends.
+const SEARCH_LESSON_ROUTES = {
+  alphabet: '/alphabet',
+  numbers: '/numbers',
+  reading: '/reading/word-builder',
+  maths: '/maths',
+  science: '/science-lab',
+  shapes: '/shapes',
+  colours: '/colours',
+};
+
 export class SearchService {
   /**
    * Build search index from available content
@@ -26,7 +37,7 @@ export class SearchService {
         title: l,
         type: 'lesson',
         subject: l,
-        url: `/${l.toLowerCase()}`,
+        url: SEARCH_LESSON_ROUTES[l] || `/${l.toLowerCase()}`,
         keywords: l.toLowerCase().split(' ')
       })),
       games: SEARCH_CATEGORIES.games.map((g, i) => ({

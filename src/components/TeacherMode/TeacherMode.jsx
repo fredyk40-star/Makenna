@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { FaUsers, FaCalendarCheck, FaClipboard, FaPlus, FaTrash } from 'react-icons/fa';
+import { FaUsers, FaCalendarCheck, FaClipboard, FaPlus } from 'react-icons/fa';
 import { TeacherModeService } from '../../services/TeacherModeService';
 import { ChildAccountService } from '../../services/ChildAccountService';
 
@@ -87,9 +87,6 @@ const TeacherModeComponent = () => {
                       {cls.students?.length || 0} students
                     </p>
                   </div>
-                  <button className="p-2 text-red-400 hover:text-red-300">
-                    <FaTrash />
-                  </button>
                 </div>
               </motion.div>
             ))}

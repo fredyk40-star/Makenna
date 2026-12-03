@@ -56,8 +56,11 @@ export const usePhonics = () => {
 
     const example = findWord(letter, 0);
     setCurrentLetter(letter);
+    const prompt = letter.id === 'x'
+      ? 'X can make different sounds. Listen for the /ks/ sound at the end of a word, like box.'
+      : `Listen to a word that starts with ${letter.letter}.`;
     return run(() => alphabetSpeech.speakSequence([
-      { text: `Listen to a word that starts with ${letter.letter}.`, rate: 0.72, pitch: 1.08 },
+      { text: prompt, rate: 0.72, pitch: 1.08 },
       { text: example.word, rate: 0.62, pitch: 1.08 },
     ], { gap: 350 }));
   }, [run]);
@@ -83,7 +86,9 @@ export const usePhonics = () => {
     setCurrentWord(word);
 
     return run(() => alphabetSpeech.speakSequence([
-      { text: `Listen for ${letter.letter} at the start of ${word.word}.`, rate: 0.7, pitch: 1.08 },
+      { text: letter.id === 'x' && word.letterPosition !== 'beginning'
+        ? `Listen for the ${letter.phonetic} sound at the end of ${word.word}.`
+        : `Listen for ${letter.letter} at the start of ${word.word}.`, rate: 0.7, pitch: 1.08 },
       { text: word.word, rate: 0.85, pitch: 1.05 },
     ], { gap: 420 }));
   }, [run]);

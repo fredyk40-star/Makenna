@@ -66,7 +66,6 @@ export class StorageService {
       'makenna_offline_cache',
       'makenna_story_cache',
       'makenna_update_',
-      'makenna_analytics_events',
     ];
 
     const removed = Object.keys(localStorage)

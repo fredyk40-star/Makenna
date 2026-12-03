@@ -20,6 +20,7 @@ import {
   validatePin,
   verifyStoredCredential,
 } from './_lib/child-auth.js';
+import { clientIp } from './_lib/rate-limit.js';
 import { verifySessionToken } from './_lib/developer-auth.js';
 import { sendMail, isMailConfigured } from './_lib/mailer.js';
 import { requireStore } from './_lib/store.js';
@@ -47,7 +48,7 @@ const requireDeveloper = (token) => {
   return session;
 };
 
-async function register(client, body) {
+async function register(client, body, req) {
   const { fullName, parentEmail } = body;
   const credential = body.credential || body.password || body.pin;
   const isPin = validatePin(credential);
@@ -58,6 +59,16 @@ async function register(client, body) {
   }
   if (!validateEmail(parentEmail)) {
     throw new ApiError(400, 'A parent email is required so this account can be recovered.');
+  }
+
+  const normalizedParentEmail = String(parentEmail || '').trim().toLowerCase();
+  const ip = clientIp(req);
+  const emailKey = normalizedParentEmail || 'unknown';
+  if (await isRateLimited(req, ip, client, 'register-ip')) {
+    throw new ApiError(429, 'Too many accounts created from this device. Please try again later.');
+  }
+  if (await isRateLimited(req, emailKey, client, 'register-email')) {
+    throw new ApiError(429, 'Too many registration attempts for this parent email. Please try again later.');
   }
 
   const childId = await createUniqueChildId(client);
@@ -393,7 +404,7 @@ const handler = async (req, res) => {
 
   switch (body.action) {
     case 'register': {
-      const result = await register(client, body);
+      const result = await register(client, body, req);
       return json(res, 200, { success: true, ...result });
     }
     case 'login': {

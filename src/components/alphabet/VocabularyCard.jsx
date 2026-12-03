@@ -22,6 +22,11 @@ const VocabularyCard = memo(({
     : word.letterPosition === 'end'
       ? `Ends with ${letter}`
       : `Starts with ${letter}`;
+  const funFact = word.letterPosition === 'beginning'
+    ? `The word "${word.word}" starts with the letter ${letter}.`
+    : word.letterPosition === 'end'
+      ? `The word "${word.word}" ends with the letter ${letter}.`
+      : `The word "${word.word}" has the letter ${letter} in the middle.`;
 
   const handleFavoriteToggle = () => {
     toggleFavoriteWord(word.word, letterId);
@@ -128,8 +133,7 @@ const VocabularyCard = memo(({
             className="mt-4 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-xl"
           >
             <p className="text-gray-700 dark:text-gray-200">
-              <span className="font-semibold">Fun fact:</span> The word "{word.word}"
-              starts with the letter {letter}. {word.description}
+              <span className="font-semibold">Fun fact:</span> {funFact} {word.description}
             </p>
           </motion.div>
         )}
