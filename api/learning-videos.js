@@ -225,6 +225,45 @@ const handler = async (req, res) => {
     return json(res, 201, { success: true, video: toPublicVideo(row) });
   }
 
+  if (body.action === 'update') {
+    const id = textField(body.id, 'Video ID', 36, true);
+    if (!UUID_PATTERN.test(id)) throw new HttpError(400, 'Invalid video identifier.');
+    const store = requireTiDBVideoStore();
+    const current = await store.findLearningVideo(id);
+    if (!current) throw new HttpError(404, 'Video not found.');
+
+    const video = body.video || {};
+    const title = textField(video.title, 'Title', 120, true);
+    const description = textField(video.description, 'Description', 500);
+    if (!CATEGORIES.has(video.category)) throw new HttpError(400, 'Choose a supported video subject.');
+    const captionsUrl = video.captionsUrl ? textField(video.captionsUrl, 'Captions URL', 2048) : '';
+    if (captionsUrl) {
+      let captions;
+      try {
+        captions = new URL(captionsUrl);
+      } catch {
+        throw new HttpError(400, 'Enter a valid HTTPS WebVTT captions URL.');
+      }
+      if (captions.protocol !== 'https:' || captions.username || captions.password || !/\.vtt$/i.test(captions.pathname)) {
+        throw new HttpError(400, 'Captions must use an HTTPS WebVTT (.vtt) URL.');
+      }
+      if (current.source_type !== 'upload' && !/\.(mp4|webm|ogv|ogg)$/i.test(new URL(current.video_url).pathname)) {
+        throw new HttpError(400, 'WebVTT captions can only be added to uploaded or direct video files.');
+      }
+    }
+
+    const row = {
+      ...current,
+      title,
+      description,
+      category: video.category,
+      captions_url: captionsUrl || null,
+      updated_at: new Date().toISOString(),
+    };
+    await store.upsertLearningVideo(row);
+    return json(res, 200, { success: true, video: toPublicVideo(row) });
+  }
+
   if (body.action === 'delete') {
     const id = textField(body.id, 'Video ID', 36, true);
     if (!UUID_PATTERN.test(id)) throw new HttpError(400, 'Invalid video identifier.');

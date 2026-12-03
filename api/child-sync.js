@@ -11,6 +11,7 @@ import {
 import { verifySessionToken } from './_lib/developer-auth.js';
 import { requireStore, validOperationId } from './_lib/store.js';
 import { HttpError, json, readBody, requirePost, withErrors } from './_lib/http.js';
+import { recordChildProgressSnapshot } from './_lib/child-progress.js';
 
 const tokenFor = (tokens, childId) => (
   tokens?.[childId] || tokens?.[normalizeChildId(childId)] || null
@@ -90,6 +91,11 @@ async function push(client, body) {
         continue;
       }
       await client.updateAccount(childId, syncPatch(account));
+      try {
+        await recordChildProgressSnapshot(client, childId, account.progress, account.updatedAt);
+      } catch (snapshotError) {
+        console.warn('Child progress snapshot could not be recorded:', snapshotError.message);
+      }
       applied += 1;
     } catch (error) {
       console.error('Child sync push failed:', { childId, message: error.message });

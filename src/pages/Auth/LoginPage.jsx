@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useChildAccount } from '../../context/useChildAccount';
 import { useVoiceGuide } from '../../context/useVoiceGuide';
@@ -7,6 +7,7 @@ import LoginGuidance from '../../components/LoginGuidance/LoginGuidance';
 import StudyLampBackdrop from '../../components/auth/StudyLampBackdrop';
 
 const LoginPage = () => {
+  const location = useLocation();
   const navigate = useNavigate();
   const { login, error, clearError } = useChildAccount();
   const { playError, playSuccess } = useVoiceGuide();
@@ -64,7 +65,8 @@ const LoginPage = () => {
       if (result?.requiresCredentialReset) {
         navigate('/reset-credential', { replace: true });
       } else {
-        navigate('/', { replace: true });
+        const returnToTeacher = location.state?.from?.pathname === '/teacher';
+        navigate(returnToTeacher ? '/teacher' : '/', { replace: true });
       }
     } catch (err) {
       setLocalError(err.message || 'Login failed. Please try again.');

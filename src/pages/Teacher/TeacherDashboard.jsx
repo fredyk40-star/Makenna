@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
+import { Link } from 'react-router-dom';
 import { TeacherService } from '../../services/TeacherService';
 import { ChildAccountService } from '../../services/ChildAccountService';
 import ClassroomService, { LEVELS, SUBJECT_LABELS } from '../../services/ClassroomService';
@@ -191,6 +192,39 @@ const TeacherDashboard = () => {
     { id: 'teacherMode', label: 'Teacher Mode', icon: FaCog },
     { id: 'content', label: 'Content Editor', icon: FaEdit },
   ];
+
+  if (/sign in is required|valid child session/i.test(teacherError)) {
+    const teacherReturn = { from: { pathname: '/teacher' } };
+    return (
+      <ParentGate title="Teacher access">
+        <main className="mx-auto max-w-xl rounded-2xl bg-white p-6 shadow-soft dark:bg-gray-800">
+          <h1 className="text-2xl font-bold text-gray-800 dark:text-white">Set up your Teacher Dashboard</h1>
+          <p className="mt-3 text-gray-600 dark:text-gray-300">
+            Teacher access uses the learner account and its parent or guardian email. There is no separate teacher sign-in yet.
+          </p>
+          <p className="mt-2 text-gray-600 dark:text-gray-300">
+            Sign in with an existing learner account, or create one with a parent email to start a teacher workspace.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <Link
+              to="/login"
+              state={teacherReturn}
+              className="rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white hover:bg-blue-700"
+            >
+              Sign in
+            </Link>
+            <Link
+              to="/register"
+              state={teacherReturn}
+              className="rounded-xl bg-gray-100 px-5 py-3 font-semibold text-gray-800 hover:bg-gray-200 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600"
+            >
+              Create account
+            </Link>
+          </div>
+        </main>
+      </ParentGate>
+    );
+  }
 
   return (
     <ParentGate title="Teacher access">

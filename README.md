@@ -47,7 +47,12 @@ SUPABASE_URL=https://YOUR-PROJECT.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=YOUR-SERVICE-ROLE-KEY
 DEVELOPER_JWT_SECRET=<random 48-byte base64url value>
 CHILD_SESSION_SECRET=<another random 48-byte base64url value>
+DEVELOPER_BACKUP_ENCRYPTION_KEY=<random 32-byte hexadecimal value>
 ```
+
+Generate the backup key with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
+Store it only as a server environment variable and keep a protected copy: encrypted
+backups cannot be restored if this key is lost.
 
 `DATA_STORE` defaults to `supabase`. TiDB Cloud MySQL-compatible mode is implemented
 behind the same server-side store contract but is only selected with
@@ -85,7 +90,7 @@ Production setup in Vercel:
    node scripts/hash-developer-password.js "your-strong-password"
    ```
 
-3. Add the printed `DEVELOPER_PASSWORD_HASH` / `DEVELOPER_PASSWORD_SALT`, plus `DATA_STORE=supabase`, `DEVELOPER_JWT_SECRET`, `CHILD_SESSION_SECRET`, `DEVELOPER_EMAIL`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` as **server-only** Vercel env vars.
+3. Add the printed `DEVELOPER_PASSWORD_HASH` / `DEVELOPER_PASSWORD_SALT`, plus `DATA_STORE=supabase`, `DEVELOPER_JWT_SECRET`, `CHILD_SESSION_SECRET`, `DEVELOPER_BACKUP_ENCRYPTION_KEY`, `DEVELOPER_EMAIL`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` as **server-only** Vercel env vars.
 4. Add `GMAIL_USER`, `GMAIL_APP_PASSWORD` (Google App Password), `GMAIL_FROM`, and `APP_URL`. Gmail SMTP is handled by `api/mail.js`; browser code never sees these secrets.
 5. Add only `VITE_DEVELOPER_EMAIL` and `VITE_ENABLE_CLOUD_SYNC` as client env vars. Never expose `SUPABASE_SERVICE_ROLE_KEY`, `TIDB_PASSWORD`, `TIDB_CA`, or any other database/JWT/SMTP secret with a `VITE_` prefix.
 6. If Gmail is not configured locally, the developer portal shows the one-time password on screen so the flow can still be tested.

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 const mocks = vi.hoisted(() => ({
   register: vi.fn(),
@@ -23,7 +23,9 @@ vi.mock('../../context/useVoiceGuide', () => ({
 }));
 
 vi.mock('../../components/common/CelebrationPopup', () => ({
-  default: () => null,
+  default: ({ isOpen, onClose }) => (
+    isOpen ? <button type="button" onClick={onClose}>Continue to teacher dashboard</button> : null
+  ),
 }));
 
 vi.mock('../../components/LoginGuidance/LoginGuidance', () => ({
@@ -92,5 +94,39 @@ describe('RegisterPage', () => {
     await waitFor(() => {
       expect(mocks.register).toHaveBeenCalledWith('Mia', '1234', 'grownup@example.com');
     });
+  });
+
+  it('returns a new learner account to the teacher dashboard when signup starts there', async () => {
+    const user = userEvent.setup();
+    mocks.register.mockResolvedValue({
+      fullName: 'Mia',
+      childId: 'kid20345635',
+      parentEmail: 'grownup@example.com',
+      welcomeEmailSent: false,
+    });
+
+    render(
+      <MemoryRouter initialEntries={[{
+        pathname: '/register',
+        state: { from: { pathname: '/teacher' } },
+      }]}
+      >
+        <Routes>
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/teacher" element={<p>Teacher dashboard opened</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await user.type(screen.getByLabelText('Your name'), 'Mia');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.type(screen.getByLabelText('Parent email'), 'grownup@example.com');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.type(screen.getByLabelText('Choose a PIN'), '1234');
+    await user.type(screen.getByLabelText('Confirm your PIN'), '1234');
+    await user.click(screen.getByRole('button', { name: 'Create Account 🚀' }));
+    await user.click(await screen.findByRole('button', { name: 'Continue to teacher dashboard' }));
+
+    expect(await screen.findByText('Teacher dashboard opened')).toBeInTheDocument();
   });
 });

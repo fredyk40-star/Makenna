@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { FaShieldAlt, FaBookOpen, FaPercentage, FaHourglassHalf, FaStar, FaUserGraduate, FaDownload, FaCalendar, FaClock, FaChartLine, FaRegCalendarAlt, FaFileExport, FaLock } from 'react-icons/fa';
+import { FaShieldAlt, FaBookOpen, FaPercentage, FaHourglassHalf, FaStar, FaUserGraduate, FaDownload, FaCalendar, FaClock, FaChartLine, FaRegCalendarAlt, FaFileExport } from 'react-icons/fa';
 import { useAlphabetProgress } from '../../hooks/useAlphabetProgress';
 import { useNumbersProgress } from '../../hooks/useNumbersProgress';
 import { useMastery } from '../../hooks/useMastery';
@@ -11,7 +11,8 @@ import { LearningAnalytics } from '../../services/LearningAnalytics';
 import { GamificationService } from '../../services/GamificationService';
 import { SafeModeService } from '../../services/SafeModeService';
 import ParentReportService from '../../services/ParentReportService';
-
+import ParentGate from '../../components/parent/ParentGate';
+import ParentGateService from '../../services/ParentGateService';
 
 
 
@@ -27,10 +28,6 @@ const ParentZone = () => {
   const [weeklyData, setWeeklyData] = useState([]);
   const [weeklySummary, setWeeklySummary] = useState(null);
   const [safeSettings, setSafeSettings] = useState(SafeModeService.getSettings(currentChild?.childId || ''));
-  const [pinVerified, setPinVerified] = useState(false);
-  const [pinInput, setPinInput] = useState('');
-  const [pinError, setPinError] = useState('');
-  const [showPinModal, setShowPinModal] = useState(true);
 
   useEffect(() => {
     if (!currentChild?.childId) return;
@@ -60,27 +57,6 @@ const ParentZone = () => {
     if (!currentChild?.childId) return;
     const next = SafeModeService.updateSettings(currentChild.childId, { ...safeSettings, [key]: value });
     setSafeSettings(next);
-  };
-
-  const handlePinVerification = async () => {
-    if (!currentChild) {
-      setPinError('No child account found. Please login first.');
-      return;
-    }
-
-    try {
-      const verified = await ChildAccountService.verifyPin(currentChild.childId, pinInput);
-      if (verified) {
-        setPinVerified(true);
-        setShowPinModal(false);
-        setPinInput('');
-        setPinError('');
-      } else {
-        setPinError('Incorrect PIN. Please try again.');
-      }
-    } catch (error) {
-      setPinError('Verification failed. Please try again.');
-    }
   };
 
   const handleTimeLimitChange = (e) => {
@@ -123,9 +99,7 @@ const ParentZone = () => {
   };
 
   const handleLogout = () => {
-    setPinVerified(false);
-    setShowPinModal(true);
-    setPinInput('');
+    ParentGateService.lock();
   };
 
   const containerVariants = {
@@ -178,64 +152,14 @@ const ParentZone = () => {
     { id: 3, title: 'Time Champion', desc: 'Play for 10 hours', unlocked: (currentChild?.totalTime || 0) >= 600, icon: FaClock },
   ];
 
-  // PIN Modal
-  if (showPinModal && !pinVerified) {
-    return (
-      <div className="min-h-screen bg-gray-100 dark:bg-gray-900 flex items-center justify-center p-4">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="bg-white dark:bg-gray-800 rounded-2xl p-8 max-w-sm w-full shadow-soft"
-        >
-          <div className="text-center mb-6">
-            <FaLock className="text-4xl text-purple-500 mx-auto mb-3" />
-            <h2 className="text-2xl font-bold text-gray-800 dark:text-white">Parent Zone Access</h2>
-            <p className="text-gray-500 dark:text-gray-400 mt-2">
-              Enter your child's PIN to access parent dashboard
-            </p>
-          </div>
-
-          {pinError && (
-            <div className="bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 p-3 rounded-lg mb-4 text-center">
-              {pinError}
-            </div>
-          )}
-
-          <input
-            type="password"
-            placeholder="Enter 4-digit PIN"
-            value={pinInput}
-            onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
-            className="w-full px-4 py-3 mb-4 bg-gray-100 dark:bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
-            maxLength={4}
-          />
-
-          <div className="flex gap-2">
-            <button
-              onClick={handlePinVerification}
-              className="flex-1 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 font-semibold"
-            >
-              Verify PIN
-            </button>
-            <button
-              onClick={() => window.history.back()}
-              className="flex-1 py-3 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600"
-            >
-              Cancel
-            </button>
-          </div>
-        </motion.div>
-      </div>
-    );
-  }
-
   return (
-    <motion.div
-      variants={containerVariants}
-      initial="hidden"
-      animate="visible"
-      className="space-y-6 px-3 pb-20 sm:px-4"
-    >
+    <ParentGate title="Parent Zone Access">
+      <motion.div
+        variants={containerVariants}
+        initial="hidden"
+        animate="visible"
+        className="space-y-6 px-3 pb-20 sm:px-4"
+      >
       <motion.div variants={itemVariants}>
         <h1 className="font-baloo text-3xl md:text-4xl font-bold text-gray-800 dark:text-white flex items-center gap-3">
           <FaShieldAlt />
@@ -534,7 +458,8 @@ const ParentZone = () => {
           </div>
         </motion.div>
       )}
-    </motion.div>
+      </motion.div>
+    </ParentGate>
   );
 };
 

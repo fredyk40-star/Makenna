@@ -1,11 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ChildAccountService } from './ChildAccountService';
 import { DeveloperService } from './DeveloperService';
 import { StorageService } from './StorageService';
 
-const BACKUP_KEY = 'makenna_backup_data_v1';
-
-describe('DeveloperService', () => {
+describe('DeveloperService server-backed developer data', () => {
   beforeEach(() => {
     localStorage.clear();
   });
@@ -14,51 +11,84 @@ describe('DeveloperService', () => {
     vi.restoreAllMocks();
   });
 
-  it('rejects incomplete backups without replacing account data', () => {
-    const saveAccounts = vi.spyOn(ChildAccountService, 'saveAllAccounts');
-    localStorage.setItem(BACKUP_KEY, JSON.stringify([{
-      timestamp: 'invalid-backup',
-      data: { childAccounts: {}, trashBin: [] },
-    }]));
+  it('creates server backups and lists metadata through the protected API', async () => {
+    const postApi = vi.spyOn(DeveloperService, '_postApi')
+      .mockResolvedValueOnce({ backup: { id: 'backup-id', childCount: 2 } })
+      .mockResolvedValueOnce({ backups: [{ id: 'backup-id', childCount: 2 }] });
+    vi.spyOn(DeveloperService, 'getSessionToken').mockReturnValue('developer-session');
 
-    expect(DeveloperService.restoreBackup('invalid-backup')).toBe(false);
-    expect(saveAccounts).not.toHaveBeenCalled();
-  });
-
-  it('restores account and trash arrays from a valid backup', () => {
-    const childAccounts = [{ childId: 'kid20345635' }];
-    const trashBin = [{ childId: 'kid98765432' }];
-    const saveAccounts = vi.spyOn(ChildAccountService, 'saveAllAccounts').mockReturnValue(true);
-    localStorage.setItem(BACKUP_KEY, JSON.stringify([{
-      timestamp: 'valid-backup',
-      data: { childAccounts, trashBin },
-    }]));
-
-    expect(DeveloperService.restoreBackup('valid-backup')).toBe(true);
-    expect(saveAccounts).toHaveBeenCalledWith(childAccounts);
-    expect(JSON.parse(localStorage.getItem('makenna_trash_bin'))).toEqual(trashBin);
-  });
-
-  it('rolls back account data if restoring the trash bin fails', () => {
-    const childAccounts = [{ childId: 'kid20345635' }];
-    const trashBin = [{ childId: 'kid98765432' }];
-    const currentTrash = [{ childId: 'kid11111111' }];
-    const saveAccounts = vi.spyOn(ChildAccountService, 'saveAllAccounts').mockReturnValue(true);
-    let trashWrites = 0;
-    vi.spyOn(StorageService, 'set').mockImplementation((key) => {
-      if (key === 'makenna_trash_bin' && trashWrites++ === 0) return false;
-      return true;
+    await expect(DeveloperService.createBackup()).resolves.toEqual({
+      id: 'backup-id',
+      childCount: 2,
     });
-    localStorage.setItem('makenna_trash_bin', JSON.stringify(currentTrash));
-    localStorage.setItem(BACKUP_KEY, JSON.stringify([{
-      timestamp: 'partial-failure-backup',
-      data: { childAccounts, trashBin },
-    }]));
+    await expect(DeveloperService.getBackups()).resolves.toEqual([
+      { id: 'backup-id', childCount: 2 },
+    ]);
+    expect(postApi).toHaveBeenNthCalledWith(1, 'developer-data', {
+      action: 'backup_create',
+      developerToken: 'developer-session',
+    });
+    expect(postApi).toHaveBeenNthCalledWith(2, 'developer-data', {
+      action: 'backups_list',
+      developerToken: 'developer-session',
+    });
+  });
 
-    expect(DeveloperService.restoreBackup('partial-failure-backup')).toBe(false);
-    expect(saveAccounts).toHaveBeenNthCalledWith(1, childAccounts);
-    expect(saveAccounts).toHaveBeenNthCalledWith(2, []);
-    expect(JSON.parse(localStorage.getItem('makenna_trash_bin'))).toEqual(currentTrash);
+  it('restores by server backup ID and leaves client account storage untouched', async () => {
+    const restoreResult = { restoredAccounts: 1, skippedAccounts: 2, restoredTrash: 1 };
+    const postApi = vi.spyOn(DeveloperService, '_postApi').mockResolvedValue(restoreResult);
+    vi.spyOn(DeveloperService, 'getSessionToken').mockReturnValue('developer-session');
+    localStorage.setItem('makenna_child_accounts', JSON.stringify([{ childId: 'existing' }]));
+
+    await expect(DeveloperService.restoreBackup('backup-id')).resolves.toEqual(restoreResult);
+    expect(postApi).toHaveBeenCalledWith('developer-data', {
+      action: 'backup_restore',
+      backupId: 'backup-id',
+      developerToken: 'developer-session',
+    });
+    expect(localStorage.getItem('makenna_child_accounts')).toEqual(
+      JSON.stringify([{ childId: 'existing' }]),
+    );
+  });
+
+  it('keeps audit entries queued locally until a developer session is available', () => {
+    vi.spyOn(DeveloperService, 'getSessionToken').mockReturnValue(null);
+
+    const entry = DeveloperService.logAction('FEATURE_TOGGLE', { feature: 'offlineMode' });
+
+    expect(StorageService.get('makenna_pending_developer_audit_v1')).toMatchObject([
+      { id: entry.id, action: 'FEATURE_TOGGLE', details: { feature: 'offlineMode' } },
+    ]);
+  });
+
+  it('redacts secrets from persistent audit detail payloads', () => {
+    expect(DeveloperService._sanitizeAuditDetails({
+      tokenPrefix: 'private-token',
+      nested: { password: 'private-password', feature: 'offlineMode' },
+    })).toEqual({
+      nested: { feature: 'offlineMode' },
+    });
+  });
+
+  it('flushes new audit entries added while an earlier batch is in flight', async () => {
+    vi.spyOn(DeveloperService, 'getSessionToken').mockReturnValue('developer-session');
+    let finishFirstRequest;
+    const postApi = vi.spyOn(DeveloperService, '_postApi')
+      .mockImplementationOnce(() => new Promise(resolve => { finishFirstRequest = resolve; }))
+      .mockResolvedValue({ success: true });
+
+    DeveloperService.logAction('FIRST_EVENT');
+    await vi.waitFor(() => expect(postApi).toHaveBeenCalledTimes(1));
+    DeveloperService.logAction('SECOND_EVENT');
+    finishFirstRequest({ success: true });
+    await vi.waitFor(() => expect(postApi).toHaveBeenCalledTimes(2));
+    await DeveloperService._syncPendingAuditLogs();
+
+    expect(postApi.mock.calls.map(([, body]) => body.logs[0].action)).toEqual([
+      'FIRST_EVENT',
+      'SECOND_EVENT',
+    ]);
+    expect(StorageService.get('makenna_pending_developer_audit_v1')).toEqual([]);
   });
 
   it('records sync time without dropping existing sync status', () => {

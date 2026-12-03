@@ -13,7 +13,7 @@
 --
 -- Required Vercel server env vars:
 --   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, DEVELOPER_JWT_SECRET,
---   CHILD_SESSION_SECRET, APP_URL,
+--   CHILD_SESSION_SECRET, DEVELOPER_BACKUP_ENCRYPTION_KEY, APP_URL,
 --   GMAIL_USER, GMAIL_APP_PASSWORD (for parent verification and recovery mail)
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
@@ -184,6 +184,40 @@ CREATE TABLE IF NOT EXISTS public.developer_trash (
   deleted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS public.developer_audit_logs (
+  id TEXT PRIMARY KEY,
+  action TEXT NOT NULL,
+  details JSONB NOT NULL DEFAULT '{}'::jsonb,
+  user_agent TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_developer_audit_logs_created
+  ON public.developer_audit_logs (created_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.developer_backups (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  version INTEGER NOT NULL,
+  encrypted_payload TEXT NOT NULL,
+  encryption_iv TEXT NOT NULL,
+  auth_tag TEXT NOT NULL,
+  child_count INTEGER NOT NULL,
+  trash_count INTEGER NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_developer_backups_created
+  ON public.developer_backups (created_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.child_progress_snapshots (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  child_id TEXT NOT NULL REFERENCES public.child_accounts(child_id) ON DELETE CASCADE,
+  progress_hash TEXT NOT NULL,
+  progress JSONB NOT NULL DEFAULT '{}'::jsonb,
+  recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (child_id, progress_hash)
+);
+CREATE INDEX IF NOT EXISTS idx_child_progress_snapshots_child_recorded
+  ON public.child_progress_snapshots (child_id, recorded_at DESC);
+
 CREATE TABLE IF NOT EXISTS public.learning_videos (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   title TEXT NOT NULL,
@@ -304,6 +338,9 @@ ALTER TABLE public.developer_auth ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.feature_flags ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.developer_updates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.developer_trash ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.developer_audit_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.developer_backups ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.child_progress_snapshots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.learning_videos ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.sync_state ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.parent_profiles ENABLE ROW LEVEL SECURITY;
@@ -326,6 +363,7 @@ BEGIN
        AND tablename IN (
          'child_accounts', 'support_requests', 'developer_auth',
          'feature_flags', 'developer_updates', 'developer_trash',
+         'developer_audit_logs', 'developer_backups', 'child_progress_snapshots',
          'learning_videos',
          'sync_state', 'parent_profiles', 'auth_rate_limits',
           'developer_reset_tokens', 'parent_email_verifications', 'sync_operations'
@@ -338,6 +376,7 @@ END $$;
 REVOKE ALL ON TABLE public.child_accounts, public.support_requests,
   public.developer_auth, public.feature_flags, public.developer_updates,
   public.developer_trash, public.sync_state, public.parent_profiles,
+  public.developer_audit_logs, public.developer_backups, public.child_progress_snapshots,
   public.learning_videos,
   public.auth_rate_limits, public.developer_reset_tokens, public.parent_email_verifications,
   public.sync_operations
@@ -346,6 +385,7 @@ REVOKE ALL ON TABLE public.child_accounts, public.support_requests,
 GRANT ALL ON TABLE public.child_accounts, public.support_requests,
   public.developer_auth, public.feature_flags, public.developer_updates,
   public.developer_trash, public.sync_state, public.parent_profiles,
+  public.developer_audit_logs, public.developer_backups, public.child_progress_snapshots,
   public.learning_videos,
   public.auth_rate_limits, public.developer_reset_tokens, public.parent_email_verifications,
   public.sync_operations

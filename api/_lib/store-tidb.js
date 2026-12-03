@@ -37,6 +37,14 @@ const COLUMNS = {
   developer_trash: new Set([
     'child_id', 'full_name', 'avatar', 'progress', 'settings', 'created_at', 'deleted_at',
   ]),
+  developer_audit_logs: new Set(['id', 'action', 'details', 'user_agent', 'created_at']),
+  developer_backups: new Set([
+    'id', 'version', 'encrypted_payload', 'encryption_iv', 'auth_tag',
+    'child_count', 'trash_count', 'created_at',
+  ]),
+  child_progress_snapshots: new Set([
+    'id', 'child_id', 'progress_hash', 'progress', 'recorded_at',
+  ]),
   learning_videos: new Set([
     'id', 'title', 'description', 'category', 'source_type', 'video_url',
     'storage_path', 'captions_url', 'content_type', 'file_size', 'published', 'created_at', 'updated_at',
@@ -49,10 +57,11 @@ const ALL_COLUMNS = new Set(Object.values(COLUMNS).flatMap(columns => [...column
 
 const JSON_FIELDS = new Set([
   'progress', 'settings', 'flags', 'target_ids', 'preview_children', 'response',
+  'details',
 ]);
 const DATE_FIELDS = new Set([
   'created_at', 'updated_at', 'last_login', 'deleted_at', 'token_revoked_at',
-  'temp_password_expires_at', 'expires_at', 'used_at', 'first_at', 'last_at',
+  'temp_password_expires_at', 'expires_at', 'used_at', 'first_at', 'last_at', 'recorded_at',
 ]);
 
 const sqlValue = (field, value) => {
@@ -235,6 +244,19 @@ export function createTiDBStore(poolOverride = null) {
       await insertRow('child_accounts', withId);
       return findAccountRow(withId.child_id);
     },
+    insertAccountIfMissing: async (row) => {
+      const activePool = pool();
+      if (!activePool) throw new Error('TiDB is not configured.');
+      const withId = { ...row, id: row.id || crypto.randomUUID() };
+      const entries = allowedEntries('child_accounts', withId);
+      const columns = entries.map(([column]) => column);
+      const values = entries.map(([, value]) => value);
+      const [result] = await activePool.query(
+        `INSERT IGNORE INTO ?? (${columns.map(() => '??').join(', ')}) VALUES (${values.map(() => '?').join(', ')})`,
+        ['child_accounts', ...columns, ...values],
+      );
+      return (result.affectedRows || 0) > 0;
+    },
     updateAccount: async (childId, patch) => {
       await updateRows('child_accounts', patch, [{ column: 'child_id', value: childId }]);
     },
@@ -245,6 +267,7 @@ export function createTiDBStore(poolOverride = null) {
       { column: 'child_id', op: 'IN', value: childIds },
       { column: 'deleted_at', op: 'IS NULL' },
     ])),
+    listAllChildAccounts: async () => selectRows('child_accounts'),
 
     // Parent-verified recovery requests
     findVerifiedSupportRequest: async (childId, parentEmail, since) => {
@@ -351,10 +374,67 @@ export function createTiDBStore(poolOverride = null) {
     upsertDeveloperUpdates: async (rows) => upsertRows('developer_updates', rows, ['id']),
     listDeveloperUpdates: async () => selectRows('developer_updates', [], { orderBy: 'created_at' }),
     upsertDeveloperTrash: async (row) => upsertRows('developer_trash', [row], ['child_id']),
+    insertDeveloperTrashIfMissing: async (row) => {
+      const activePool = pool();
+      if (!activePool) throw new Error('TiDB is not configured.');
+      const entries = allowedEntries('developer_trash', row);
+      const columns = entries.map(([column]) => column);
+      const values = entries.map(([, value]) => value);
+      const [result] = await activePool.query(
+        `INSERT IGNORE INTO ?? (${columns.map(() => '??').join(', ')}) VALUES (${values.map(() => '?').join(', ')})`,
+        ['developer_trash', ...columns, ...values],
+      );
+      return (result.affectedRows || 0) > 0;
+    },
     listDeveloperTrash: async () => selectRows('developer_trash', [], { orderBy: 'deleted_at' }),
     deleteDeveloperTrash: async (childId) => {
       await deleteRows('developer_trash', [{ column: 'child_id', value: childId }]);
     },
+    insertDeveloperAuditLogs: async (rows) => {
+      const activePool = pool();
+      if (!activePool) throw new Error('TiDB is not configured.');
+      for (const row of rows) {
+        const entries = allowedEntries('developer_audit_logs', row);
+        const columns = entries.map(([column]) => column);
+        const values = entries.map(([, value]) => value);
+        await activePool.query(
+          `INSERT IGNORE INTO ?? (${columns.map(() => '??').join(', ')}) VALUES (${values.map(() => '?').join(', ')})`,
+          ['developer_audit_logs', ...columns, ...values],
+        );
+      }
+    },
+    listDeveloperAuditLogs: async (limit = 500) => selectRows('developer_audit_logs', [], {
+      orderBy: 'created_at',
+      limit: Math.min(500, Math.max(1, Number(limit) || 500)),
+    }),
+    insertDeveloperBackup: async (row) => insertRow('developer_backups', row),
+    listDeveloperBackups: async (limit = 10) => selectRows('developer_backups', [], {
+      columns: ['id', 'version', 'child_count', 'trash_count', 'created_at'],
+      orderBy: 'created_at',
+      limit: Math.min(500, Math.max(1, Number(limit) || 10)),
+    }),
+    findDeveloperBackup: async (id) => (await selectRows('developer_backups', [
+      { column: 'id', value: id },
+    ], { limit: 1 }))[0] || null,
+    deleteDeveloperBackup: async (id) => {
+      await deleteRows('developer_backups', [{ column: 'id', value: id }]);
+    },
+    upsertChildProgressSnapshot: async (row) => {
+      const activePool = pool();
+      if (!activePool) throw new Error('TiDB is not configured.');
+      const entries = allowedEntries('child_progress_snapshots', row);
+      const columns = entries.map(([column]) => column);
+      const values = entries.map(([, value]) => value);
+      await activePool.query(
+        `INSERT IGNORE INTO ?? (${columns.map(() => '??').join(', ')}) VALUES (${values.map(() => '?').join(', ')})`,
+        ['child_progress_snapshots', ...columns, ...values],
+      );
+    },
+    listChildProgressSnapshots: async (childId, limit = 30) => selectRows(
+      'child_progress_snapshots',
+      [{ column: 'child_id', value: childId }],
+      { orderBy: 'recorded_at', limit: Math.min(30, Math.max(1, Number(limit) || 30)) },
+    ),
 
     // Child-facing video library content
     findLearningVideo: async (id) => (await selectRows('learning_videos', [

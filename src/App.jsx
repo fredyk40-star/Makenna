@@ -32,15 +32,14 @@ import {
   MUSIC_ARCADE_GAMES,
   CO_OP_ARCADE_GAMES,
 } from './data/arcadeGamesData';
+import { isChunkLoadError, reloadOnceForChunkLoad } from './utils/chunkLoadRecovery';
 
 // Lazy load pages with error handling
 const lazyWithErrorHandler = (importFn) => {
   return lazy(() => {
     return importFn().catch(error => {
       console.error('Lazy loading failed:', error);
-      if (error.message.includes('chunk')) {
-        window.location.reload();
-      }
+      if (isChunkLoadError(error)) reloadOnceForChunkLoad();
       throw error;
     });
   });

@@ -100,6 +100,14 @@ export class LearningVideoService {
     }
   }
 
+  static async updateVideo(id, { title, description, category, captionsUrl }) {
+    const data = await postVideoAction('update', {
+      id,
+      video: { title, description, category, captionsUrl },
+    });
+    return data.video;
+  }
+
   static async deleteVideo(id) {
     await postVideoAction('delete', { id });
   }

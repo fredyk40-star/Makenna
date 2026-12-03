@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { FaLock, FaTimes, FaExclamationTriangle } from 'react-icons/fa';
+import { Link } from 'react-router-dom';
 
 import ParentZonePage from '../../../pages/ParentZone/ParentZone';
 import ParentGateService from '../../../services/ParentGateService';
@@ -62,17 +63,19 @@ const ParentSection = () => {
           className="glassmorphism rounded-2xl p-4 md:p-6"
         >
           {!showPinInput ? (
-            <button
-              onClick={() => setShowPinInput(true)}
-              className="w-full flex items-center justify-center gap-3 text-gray-600 dark:text-gray-300 hover:text-primary dark:hover:text-blue-400 transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded-xl p-3"
-              aria-label="Open Parent Zone with PIN"
-            >
-              <FaLock className="text-xl" aria-hidden="true" />
-              <span className="font-semibold text-lg">Parent Zone (PIN required)</span>
-              <span className="hidden md:inline text-sm text-gray-500 dark:text-gray-400">
-                Progress, settings and recovery
-              </span>
-            </button>
+            <div>
+              <button
+                onClick={() => setShowPinInput(true)}
+                className="w-full flex items-center justify-center gap-3 text-gray-600 dark:text-gray-300 hover:text-primary dark:hover:text-blue-400 transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded-xl p-3"
+                aria-label="Open Parent Zone"
+              >
+                <FaLock className="text-xl" aria-hidden="true" />
+                <span className="font-semibold text-lg">Parent Zone — grown-ups</span>
+              </button>
+              <p className="mt-1 text-center text-sm text-gray-500 dark:text-gray-400">
+                Progress reports, time limits, and safety settings are protected with the learner account's PIN or password.
+              </p>
+            </div>
           ) : (
             <motion.div
               initial={{ scale: 0.9, opacity: 0 }}
@@ -82,7 +85,7 @@ const ParentSection = () => {
               aria-label="Parent zone PIN entry"
             >
               <div className="flex items-center justify-between">
-                <h3 className="font-bold text-gray-800 dark:text-white">Enter PIN</h3>
+                <h3 className="font-bold text-gray-800 dark:text-white">Unlock grown-up settings</h3>
                 <button
                   onClick={() => {
                     setShowPinInput(false);
@@ -95,22 +98,9 @@ const ParentSection = () => {
                   <FaTimes className="text-xl" aria-hidden="true" />
                 </button>
               </div>
-
-              <div className="flex justify-center gap-3">
-                {[0, 1, 2, 3].map((index) => (
-                  <div
-                    key={index}
-                    className={`w-12 h-14 rounded-xl border-2 flex items-center justify-center text-2xl font-bold transition-colors ${
-                      pin.length > index
-                        ? 'border-primary bg-primary/10 text-primary'
-                        : 'border-gray-300 dark:border-gray-600 text-gray-400'
-                    }`}
-                    aria-hidden="true"
-                  >
-                    {pin.length > index ? '●' : ''}
-                  </div>
-                ))}
-              </div>
+              <p className="text-sm text-gray-600 dark:text-gray-300">
+                Use the PIN or password chosen for the learner account. This protects progress reports and adult settings; there is no separate parent PIN.
+              </p>
 
               {error && (
                 <p className="text-red-500 text-sm text-center font-medium flex items-center justify-center gap-2" role="alert">
@@ -121,13 +111,11 @@ const ParentSection = () => {
               <input
                 ref={pinInputRef}
                 type="password"
-                inputMode="numeric"
-                autoComplete="off"
-                maxLength={8}
+                autoComplete="current-password"
+                maxLength={128}
                 value={pin}
                 onChange={(event) => {
-                  const digits = event.target.value.replace(/\D/g, '');
-                  setPin(digits.slice(0, 8));
+                  setPin(event.target.value.slice(0, 128));
                   setError('');
                 }}
                 placeholder="PIN or password"
@@ -138,11 +126,14 @@ const ParentSection = () => {
               <button
                 type="button"
                 onClick={handleUnlock}
-                disabled={pin.length < 4}
+                disabled={pin.trim().length < 4}
                 className="w-full py-3 rounded-xl btn-primary font-semibold disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
               >
                 Unlock Parent Zone
               </button>
+              <p className="text-xs text-center text-gray-500 dark:text-gray-400">
+                Forgot it? <Link to="/support" className="text-primary dark:text-blue-400 underline">Get account help</Link>.
+              </p>
             </motion.div>
           )}
         </motion.div>

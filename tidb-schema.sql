@@ -7,6 +7,8 @@
 -- The browser never connects to this database. All access goes through Vercel
 -- serverless functions using a restricted application user. Credentials and CA
 -- certificates are supplied through server-only environment variables.
+-- Encrypted developer backups additionally require the server-only
+-- DEVELOPER_BACKUP_ENCRYPTION_KEY variable.
 --
 -- Excluded intentionally: sync_state and parent_profiles (no runtime references),
 -- and any auth.users foreign key (Supabase Auth is not used by the app).
@@ -110,6 +112,39 @@ CREATE TABLE IF NOT EXISTS developer_trash (
   settings JSON NULL,
   created_at DATETIME(6) NULL,
   deleted_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+);
+
+CREATE TABLE IF NOT EXISTS developer_audit_logs (
+  id VARCHAR(128) NOT NULL PRIMARY KEY,
+  action VARCHAR(100) NOT NULL,
+  details JSON NOT NULL,
+  user_agent VARCHAR(512) NOT NULL DEFAULT '',
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+);
+CREATE INDEX IF NOT EXISTS idx_developer_audit_logs_created
+  ON developer_audit_logs (created_at DESC);
+
+CREATE TABLE IF NOT EXISTS developer_backups (
+  id CHAR(36) NOT NULL PRIMARY KEY,
+  version SMALLINT UNSIGNED NOT NULL,
+  encrypted_payload LONGTEXT NOT NULL,
+  encryption_iv VARCHAR(32) NOT NULL,
+  auth_tag VARCHAR(32) NOT NULL,
+  child_count INT UNSIGNED NOT NULL,
+  trash_count INT UNSIGNED NOT NULL,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+);
+CREATE INDEX IF NOT EXISTS idx_developer_backups_created
+  ON developer_backups (created_at DESC);
+
+CREATE TABLE IF NOT EXISTS child_progress_snapshots (
+  id CHAR(36) NOT NULL PRIMARY KEY,
+  child_id VARCHAR(32) NOT NULL,
+  progress_hash CHAR(64) NOT NULL,
+  progress JSON NOT NULL,
+  recorded_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  UNIQUE KEY uq_child_progress_snapshots_hash (child_id, progress_hash),
+  INDEX idx_child_progress_snapshots_child_recorded (child_id, recorded_at)
 );
 
 CREATE TABLE IF NOT EXISTS learning_videos (

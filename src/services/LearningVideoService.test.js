@@ -80,4 +80,34 @@ describe('LearningVideoService uploads', () => {
       'cancel_upload',
     ]);
   });
+
+  it('updates video metadata without resending the uploaded media source', async () => {
+    mocks.postApi.mockResolvedValue({
+      success: true,
+      video: { id: uploadId, title: 'Updated lesson', sourceType: 'upload' },
+    });
+
+    await expect(LearningVideoService.updateVideo(uploadId, {
+      title: 'Updated lesson',
+      description: 'A new description',
+      category: 'Alphabet',
+      captionsUrl: 'https://cdn.example.test/captions.vtt',
+    })).resolves.toMatchObject({
+      id: uploadId,
+      title: 'Updated lesson',
+      sourceType: 'upload',
+    });
+
+    expect(mocks.postApi).toHaveBeenCalledWith('learning-videos', {
+      action: 'update',
+      id: uploadId,
+      video: {
+        title: 'Updated lesson',
+        description: 'A new description',
+        category: 'Alphabet',
+        captionsUrl: 'https://cdn.example.test/captions.vtt',
+      },
+      developerToken: 'developer-session',
+    });
+  });
 });

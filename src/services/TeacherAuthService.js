@@ -49,7 +49,7 @@ export const TeacherAuthService = {
     const existing = this.getToken();
     if (existing) return existing;
 
-    const childToken = ChildAccountService.getAuthToken?.() || null;
+    const childToken = ChildAccountService.getChildToken(childId);
     if (!childToken) {
       throw new Error('Sign in is required before teacher actions.');
     }

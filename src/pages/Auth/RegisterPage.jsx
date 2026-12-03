@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useChildAccount } from '../../context/useChildAccount';
 import { useVoiceGuide } from '../../context/useVoiceGuide';
@@ -9,6 +9,7 @@ import { ChildAccountService } from '../../services/ChildAccountService';
 import StudyLampBackdrop from '../../components/auth/StudyLampBackdrop';
 
 const RegisterPage = () => {
+  const location = useLocation();
   const navigate = useNavigate();
   const { register, error, clearError } = useChildAccount();
   const { playError } = useVoiceGuide();
@@ -123,7 +124,8 @@ const RegisterPage = () => {
 
   const handleCelebrationClose = () => {
     setShowCelebration(false);
-    navigate('/welcome', { replace: true });
+    const returnToTeacher = location.state?.from?.pathname === '/teacher';
+    navigate(returnToTeacher ? '/teacher' : '/welcome', { replace: true });
   };
 
   return (

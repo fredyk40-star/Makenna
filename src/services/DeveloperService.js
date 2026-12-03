@@ -9,14 +9,15 @@ import { UpdateService } from './UpdateService';
 
 const DEVELOPER_KEY = 'makenna_developer_pin_hash_v1';
 const DEVELOPER_SALT = 'makenna-developer-salt-v1';
-const BACKUP_KEY = 'makenna_backup_data_v1';
 const FEATURE_FLAGS_KEY = 'makenna_feature_flags_v1';
+const PENDING_AUDIT_KEY = 'makenna_pending_developer_audit_v1';
 const FAILED_ATTEMPTS_KEY = 'makenna_dev_failed_attempts_v1';
 const LOCKOUT_UNTIL_KEY = 'makenna_dev_lockout_until_v1';
 const SESSION_TOKEN_KEY = 'makenna_dev_session_v1';
 const SESSION_EXPIRY_KEY = 'makenna_dev_session_expiry_v1';
 const SESSION_TOKEN_KEY_V2 = 'makenna_dev_session_token_v1';
 const DEVELOPER_EMAIL_KEY = 'makenna_developer_email_v1';
+let auditSyncPromise = null;
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_DURATION_MS = 5 * 60 * 1000; // 5 minutes
 const SESSION_DURATION_MS = 30 * 60 * 1000; // 30 minutes
@@ -255,7 +256,7 @@ export class DeveloperService {
     if (apiToken) StorageService.set(SESSION_TOKEN_KEY_V2, apiToken);
     if (email) StorageService.set(DEVELOPER_EMAIL_KEY, email);
     this.clearFailedAttempts();
-    this.logAction('DEV_LOGIN', { tokenPrefix: token.substring(0, 8), email: email || DEVELOPER_EMAIL });
+    this.logAction('DEV_LOGIN', { email: email || DEVELOPER_EMAIL });
     return token;
   }
 
@@ -666,56 +667,104 @@ export class DeveloperService {
   /**
    * Create backup of all data
    */
-  static createBackup() {
-    const backup = {
-      timestamp: new Date().toISOString(),
-      version: '1.0',
-      data: {
-        childAccounts: ChildAccountService.getAllAccounts(),
-        trashBin: this.getTrashBin()
-      }
-    };
-    
-    const backups = StorageService.get(BACKUP_KEY, []);
-    backups.push(backup);
-    StorageService.set(BACKUP_KEY, backups);
-    
-    return backup.timestamp;
+  static async createBackup() {
+    const result = await this._postApi('developer-data', {
+      action: 'backup_create',
+      developerToken: this.getSessionToken(),
+    });
+    return result.backup;
   }
 
-  /**
-   * Get all backups
-   */
-  static getBackups() {
-    return StorageService.get(BACKUP_KEY, []);
+  static async getBackups() {
+    const result = await this._postApi('developer-data', {
+      action: 'backups_list',
+      developerToken: this.getSessionToken(),
+    });
+    return result.backups || [];
   }
 
-  /**
-   * Restore from backup
-   */
-  static restoreBackup(timestamp) {
-    const backups = this.getBackups();
-    const backup = backups.find(b => b.timestamp === timestamp);
-    
-    if (
-      !backup ||
-      !Array.isArray(backup.data?.childAccounts) ||
-      !Array.isArray(backup.data?.trashBin)
-    ) return false;
+  static async getBackupPreview(backupId) {
+    const result = await this._postApi('developer-data', {
+      action: 'backup_preview',
+      backupId,
+      developerToken: this.getSessionToken(),
+    });
+    return result.preview;
+  }
 
-    const currentAccounts = ChildAccountService.getAllAccounts();
-    const currentTrashBin = this.getTrashBin();
-    if (!ChildAccountService.saveAllAccounts(backup.data.childAccounts)) return false;
-    if (!StorageService.set('makenna_trash_bin', backup.data.trashBin)) {
-      const accountsRestored = ChildAccountService.saveAllAccounts(currentAccounts);
-      const trashRestored = StorageService.set('makenna_trash_bin', currentTrashBin);
-      if (!accountsRestored || !trashRestored) {
-        console.error('Backup restore failed and current data could not be fully recovered.');
-      }
-      return false;
+  static async restoreBackup(backupId) {
+    return this._postApi('developer-data', {
+      action: 'backup_restore',
+      backupId,
+      developerToken: this.getSessionToken(),
+    });
+  }
+
+  static async getChildDetails(childId) {
+    const result = await this._postApi('developer-data', {
+      action: 'child_details',
+      childId,
+      developerToken: this.getSessionToken(),
+    });
+    return result.child;
+  }
+
+  static _syncPendingAuditLogs() {
+    if (!auditSyncPromise) {
+      auditSyncPromise = this._flushPendingAuditLogs().finally(() => {
+        auditSyncPromise = null;
+      });
     }
+    return auditSyncPromise;
+  }
 
-    return true;
+  static async _flushPendingAuditLogs() {
+    while (this.getSessionToken()) {
+      const pending = StorageService.get(PENDING_AUDIT_KEY, []);
+      if (!pending.length) return;
+      const batch = pending.slice(0, 100);
+      try {
+        await this._postApi('developer-data', {
+          action: 'audit_push',
+          logs: batch.map(entry => ({
+            ...entry,
+            details: this._sanitizeAuditDetails(entry.details),
+          })),
+          developerToken: this.getSessionToken(),
+        });
+        const sentIds = new Set(batch.map(entry => entry.id));
+        const latestPending = StorageService.get(PENDING_AUDIT_KEY, []);
+        StorageService.set(PENDING_AUDIT_KEY, latestPending.filter(entry => !sentIds.has(entry.id)));
+      } catch (error) {
+        console.warn('Developer audit log sync failed:', error.message);
+        return;
+      }
+    }
+  }
+
+  static _sanitizeAuditDetails(details, depth = 0) {
+    if (depth > 4) return '[truncated]';
+    if (Array.isArray(details)) {
+      return details.slice(0, 50).map(value => this._sanitizeAuditDetails(value, depth + 1));
+    }
+    if (!details || typeof details !== 'object') {
+      return typeof details === 'string' ? details.slice(0, 1000) : details;
+    }
+    return Object.fromEntries(
+      Object.entries(details)
+        .filter(([key]) => !/(token|password|secret|credential|pin|authorization)/i.test(key))
+        .slice(0, 50)
+        .map(([key, value]) => [key, this._sanitizeAuditDetails(value, depth + 1)]),
+    );
+  }
+
+  static async getPersistentLogs() {
+    await this._syncPendingAuditLogs();
+    const result = await this._postApi('developer-data', {
+      action: 'audit_pull',
+      developerToken: this.getSessionToken(),
+    });
+    return result.logs || [];
   }
 
   /**
@@ -785,11 +834,11 @@ export class DeveloperService {
   static logAction(action, details = {}) {
     const logs = StorageService.get('makenna_system_logs_v1', []);
     const logEntry = {
-      id: Date.now().toString(),
+      id: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       timestamp: new Date().toISOString(),
       action,
       details,
-      userAgent: navigator.userAgent
+      userAgent: typeof navigator === 'undefined' ? '' : navigator.userAgent
     };
     logs.unshift(logEntry);
     // Keep only the last 500 logs
@@ -797,6 +846,11 @@ export class DeveloperService {
       logs.splice(500);
     }
     StorageService.set('makenna_system_logs_v1', logs);
+    const pending = StorageService.get(PENDING_AUDIT_KEY, []);
+    pending.unshift(logEntry);
+    if (pending.length > 500) pending.splice(500);
+    StorageService.set(PENDING_AUDIT_KEY, pending);
+    void this._syncPendingAuditLogs();
     return logEntry;
   }
 

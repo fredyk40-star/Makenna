@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { FaLock, FaExclamationTriangle } from 'react-icons/fa';
+import { Link } from 'react-router-dom';
 import { useChildAccount } from '../../context/useChildAccount';
 import { ChildAccountService } from '../../services/ChildAccountService';
 import ParentGateService from '../../services/ParentGateService';
@@ -69,7 +70,7 @@ const ParentGate = ({ children, title = 'Parent verification' }) => {
           {title}
         </h2>
         <p className="text-sm text-gray-600 dark:text-gray-300 text-center">
-          Enter the child's PIN or password to change these settings.
+          This area is for grown-ups. Use the PIN or password chosen for your learner's account; there is no separate parent PIN.
         </p>
         <input
           type="password"
@@ -92,6 +93,9 @@ const ParentGate = ({ children, title = 'Parent verification' }) => {
         >
           Unlock settings
         </button>
+        <p className="text-xs text-center text-gray-500 dark:text-gray-400">
+          Forgot the PIN or password? <Link to="/support" className="text-blue-600 dark:text-blue-400 underline">Get account help</Link>.
+        </p>
         <p className="text-xs text-center text-gray-500 dark:text-gray-400">
           Parent access stays unlocked for 10 minutes.
         </p>

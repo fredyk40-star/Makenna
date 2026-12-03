@@ -1,11 +1,15 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
+
+const mocks = vi.hoisted(() => ({
+  login: vi.fn(),
+}));
 
 vi.mock('../../context/useChildAccount', () => ({
   useChildAccount: () => ({
-    login: vi.fn(),
+    login: mocks.login,
     error: null,
     clearError: vi.fn(),
   }),
@@ -30,6 +34,31 @@ vi.mock('../../components/auth/StudyLampBackdrop', () => ({
 import LoginPage from './LoginPage';
 
 describe('LoginPage', () => {
+  it('returns to the teacher dashboard after signing in from teacher access', async () => {
+    const user = userEvent.setup();
+    mocks.login.mockResolvedValue({});
+    render(
+      <MemoryRouter initialEntries={[{
+        pathname: '/login',
+        state: { from: { pathname: '/teacher' } },
+      }]}
+      >
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/teacher" element={<p>Teacher dashboard opened</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await user.type(screen.getByLabelText('Child ID'), 'kid20345635');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.type(screen.getByLabelText('PIN or password'), '1234');
+    await user.click(screen.getByRole('button', { name: 'Log In 🚀' }));
+
+    expect(await screen.findByText('Teacher dashboard opened')).toBeInTheDocument();
+    expect(mocks.login).toHaveBeenCalledWith('kid20345635', '1234');
+  });
+
   it('does not show biometric setup or guidance on the child login screen', () => {
     render(
       <MemoryRouter>

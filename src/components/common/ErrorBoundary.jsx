@@ -1,6 +1,7 @@
 import { Component } from 'react';
 import { motion } from 'framer-motion';
 import errorReporter from '../../services/ErrorReportingService';
+import { isChunkLoadError, reloadOnceForChunkLoad } from '../../utils/chunkLoadRecovery';
 
 class ErrorBoundary extends Component {
   constructor(props) {
@@ -35,16 +36,15 @@ class ErrorBoundary extends Component {
                            error.message.includes('offline') ||
                            error.message.includes('fetch');
     
-    const isChunkLoadError = error.message.includes('chunk') ||
-                             error.message.includes('loading chunk');
+    const hasChunkLoadError = isChunkLoadError(error);
     
-    if (isNetworkError || isChunkLoadError) {
+    if (isNetworkError || hasChunkLoadError) {
       this.setState({ recoverable: true });
       
       // Attempt to recover from chunk load errors
-      if (isChunkLoadError) {
+      if (hasChunkLoadError) {
         setTimeout(() => {
-          window.location.reload();
+          reloadOnceForChunkLoad();
         }, 5000);
       }
     } else {

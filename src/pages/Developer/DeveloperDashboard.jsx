@@ -4,7 +4,7 @@ import { DeveloperService } from '../../services/DeveloperService';
 import { UpdateService } from '../../services/UpdateService';
 import { ChildAccountService } from '../../services/ChildAccountService';
 import { SupportService } from '../../services/SupportService';
-import { FaUser, FaTrash, FaUndo, FaDownload, FaStar, FaChartBar, FaDatabase, FaCog, FaSignOutAlt, FaSync, FaRocket, FaRobot, FaPlus, FaEnvelope, FaKey, FaCheck, FaVideo } from 'react-icons/fa';
+import { FaUser, FaTrash, FaUndo, FaDownload, FaStar, FaChartBar, FaDatabase, FaCog, FaSignOutAlt, FaSync, FaRocket, FaRobot, FaPlus, FaEnvelope, FaKey, FaCheck, FaVideo, FaEdit, FaEye } from 'react-icons/fa';
 import appMetadata from '../../../package.json';
 import { LearningVideoService } from '../../services/LearningVideoService';
 
@@ -13,6 +13,28 @@ const isDirectVideoUrl = (value) => {
     return /\.(mp4|webm|ogv|ogg)$/i.test(new URL(value).pathname);
   } catch {
     return false;
+  }
+};
+
+const getVideoEmbedUrl = (value) => {
+  try {
+    const url = new URL(value, window.location.origin);
+    const host = url.hostname.toLowerCase();
+    if (host === 'youtu.be') {
+      return `https://www.youtube-nocookie.com/embed/${url.pathname.slice(1)}`;
+    }
+    if (host === 'youtube.com' || host.endsWith('.youtube.com')
+      || host === 'youtube-nocookie.com' || host.endsWith('.youtube-nocookie.com')) {
+      const videoId = url.searchParams.get('v') || url.pathname.match(/\/embed\/([^/]+)/)?.[1];
+      return videoId ? `https://www.youtube-nocookie.com/embed/${videoId}` : null;
+    }
+    if (host === 'vimeo.com' || host.endsWith('.vimeo.com')) {
+      const videoId = url.pathname.match(/\/(\d+)/)?.[1];
+      return videoId ? `https://player.vimeo.com/video/${videoId}` : null;
+    }
+    return null;
+  } catch {
+    return null;
   }
 };
 
@@ -29,6 +51,10 @@ const DeveloperDashboard = () => {
   const [logs, setLogs] = useState([]);
   const [logFilters, setLogFilters] = useState({ action: '', startDate: '', endDate: '' });
   const [selectedLogAction, setSelectedLogAction] = useState('');
+  const [backupMessage, setBackupMessage] = useState('');
+  const [selectedChildDetails, setSelectedChildDetails] = useState(null);
+  const [childDetailsLoading, setChildDetailsLoading] = useState(false);
+  const [childDetailsError, setChildDetailsError] = useState('');
   const [passwordModal, setPasswordModal] = useState(false);
   const [passwordResetSent, setPasswordResetSent] = useState(false);
   const [error, setError] = useState('');
@@ -80,8 +106,18 @@ const DeveloperDashboard = () => {
   const [videoSaving, setVideoSaving] = useState(false);
   const [videoError, setVideoError] = useState('');
   const [videoMessage, setVideoMessage] = useState('');
+  const [editingVideoId, setEditingVideoId] = useState(null);
+  const [previewVideo, setPreviewVideo] = useState(null);
   const videoFormRef = useRef(null);
   const supportsVideoCaptions = videoForm.sourceType === 'upload' || isDirectVideoUrl(videoForm.videoUrl);
+
+  const loadBackups = useCallback(async () => {
+    try {
+      setBackups(await DeveloperService.getBackups());
+    } catch (loadError) {
+      setError(loadError.message || 'Off-device backups could not be loaded.');
+    }
+  }, []);
 
   const handleCloudSync = useCallback(async (silent = false) => {
     if (syncingRef.current) return;
@@ -122,7 +158,7 @@ const DeveloperDashboard = () => {
     handleCloudSync(true);
     syncFeatures();
     syncUpdates();
-  }, [handleCloudSync]);
+  }, [handleCloudSync, loadBackups]);
 
   useEffect(() => {
     const updateOnlineStatus = () => setIsOnline(navigator.onLine);
@@ -162,10 +198,29 @@ const DeveloperDashboard = () => {
   }, [activeTab]);
 
   useEffect(() => {
-    if (activeTab === 'logs') {
-      setLogs(DeveloperService.getLogs(logFilters));
+    if (activeTab === 'backup') void loadBackups();
+  }, [activeTab, loadBackups]);
+
+  const loadLogs = useCallback(async (filters = logFilters) => {
+    try {
+      const persistentLogs = await DeveloperService.getPersistentLogs();
+      const localLogs = DeveloperService.getLogs();
+      const byId = new Map([...localLogs, ...persistentLogs].map(log => [log.id, log]));
+      const sorted = [...byId.values()]
+        .filter(log => !filters.action || log.action === filters.action)
+        .filter(log => !filters.startDate || new Date(log.timestamp) >= new Date(filters.startDate))
+        .filter(log => !filters.endDate || new Date(log.timestamp) < new Date(`${filters.endDate}T23:59:59.999`))
+        .sort((left, right) => Date.parse(right.timestamp) - Date.parse(left.timestamp));
+      setLogs(sorted);
+    } catch (loadError) {
+      setLogs(DeveloperService.getLogs(filters));
+      setError(loadError.message || 'Persistent audit logs could not be loaded.');
     }
-  }, [activeTab, logFilters]);
+  }, [logFilters]);
+
+  useEffect(() => {
+    if (activeTab === 'logs') void loadLogs(logFilters);
+  }, [activeTab, logFilters, loadLogs]);
 
   useEffect(() => {
     if (activeTab === 'ai') {
@@ -203,7 +258,14 @@ const DeveloperDashboard = () => {
     setVideoMessage('');
     setVideoSaving(true);
     try {
-      const savedVideo = videoForm.sourceType === 'upload'
+      const savedVideo = editingVideoId
+        ? await LearningVideoService.updateVideo(editingVideoId, {
+          title: videoForm.title,
+          description: videoForm.description,
+          category: videoForm.category,
+          captionsUrl: supportsVideoCaptions ? videoForm.captionsUrl : '',
+        })
+        : videoForm.sourceType === 'upload'
         ? await LearningVideoService.uploadVideo({
           file: videoFile,
           title: videoForm.title,
@@ -218,8 +280,11 @@ const DeveloperDashboard = () => {
       setLearningVideos(current => [savedVideo, ...current.filter(video => video.id !== savedVideo.id)]);
       setVideoForm({ title: '', description: '', category: 'General', sourceType: 'url', videoUrl: '', captionsUrl: '' });
       setVideoFile(null);
+      setEditingVideoId(null);
       videoFormRef.current?.reset();
-      setVideoMessage('Video published to the children’s library.');
+      setVideoMessage(editingVideoId
+        ? 'Video details updated.'
+        : 'Video published to the children’s library.');
     } catch (saveError) {
       setVideoError(saveError.message || 'The video could not be saved.');
     } finally {
@@ -234,9 +299,54 @@ const DeveloperDashboard = () => {
     try {
       await LearningVideoService.deleteVideo(video.id);
       setLearningVideos(current => current.filter(item => item.id !== video.id));
+      if (editingVideoId === video.id) {
+        setEditingVideoId(null);
+        setVideoForm({ title: '', description: '', category: 'General', sourceType: 'url', videoUrl: '', captionsUrl: '' });
+      }
+      if (previewVideo?.id === video.id) setPreviewVideo(null);
       setVideoMessage('Video removed from the children’s library.');
     } catch (deleteError) {
       setVideoError(deleteError.message || 'The video could not be removed.');
+    }
+  };
+
+  const handleEditLearningVideo = (video) => {
+    setVideoError('');
+    setVideoMessage('');
+    setPreviewVideo(null);
+    setEditingVideoId(video.id);
+    setVideoForm({
+      title: video.title,
+      description: video.description || '',
+      category: video.category || 'General',
+      sourceType: video.sourceType,
+      videoUrl: video.sourceType === 'url' ? video.videoUrl : '',
+      captionsUrl: video.captionsUrl || '',
+    });
+    setVideoFile(null);
+    videoFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handlePreviewBackup = async (backup) => {
+    setError('');
+    setBackupMessage('');
+    try {
+      setBackupPreview(await DeveloperService.getBackupPreview(backup.id));
+    } catch (previewError) {
+      setError(previewError.message || 'The backup preview could not be loaded.');
+    }
+  };
+
+  const handleShowChildDetails = async (childId) => {
+    setSelectedChildDetails(null);
+    setChildDetailsError('');
+    setChildDetailsLoading(true);
+    try {
+      setSelectedChildDetails(await DeveloperService.getChildDetails(childId));
+    } catch (detailsError) {
+      setChildDetailsError(detailsError.message || 'Child details could not be loaded.');
+    } finally {
+      setChildDetailsLoading(false);
     }
   };
 
@@ -275,10 +385,6 @@ const DeveloperDashboard = () => {
     setSelectedChildren([]);
   };
 
-  const loadBackups = () => {
-    setBackups(DeveloperService.getBackups());
-  };
-
   const loadTrashBin = () => {
     setTrashBin(DeveloperService.getTrashBin());
   };
@@ -297,22 +403,21 @@ const DeveloperDashboard = () => {
   };
 
   const applyLogFilters = () => {
+    const filters = {
+      action: selectedLogAction,
+      startDate: logFilters.startDate,
+      endDate: logFilters.endDate,
+    };
     setLogFilters({
-      action: selectedLogAction,
-      startDate: logFilters.startDate,
-      endDate: logFilters.endDate
+      ...filters,
     });
-    setLogs(DeveloperService.getLogs({
-      action: selectedLogAction,
-      startDate: logFilters.startDate,
-      endDate: logFilters.endDate
-    }));
+    void loadLogs(filters);
   };
 
   const clearLogFilters = () => {
     setSelectedLogAction('');
     setLogFilters({ action: '', startDate: '', endDate: '' });
-    setLogs(DeveloperService.getLogs());
+    void loadLogs({ action: '', startDate: '', endDate: '' });
   };
 
   const handleSelectAll = () => {
@@ -422,39 +527,44 @@ const DeveloperDashboard = () => {
     }
   };
 
-  const handleCreateBackup = () => {
-    DeveloperService.createBackup();
-    DeveloperService.logAction('BACKUP', { count: backups.length + 1 });
-    loadBackups();
+  const handleCreateBackup = async () => {
+    setError('');
+    setBackupMessage('');
+    try {
+      const backup = await DeveloperService.createBackup();
+      DeveloperService.logAction('BACKUP', { childCount: backup.childCount, trashCount: backup.trashCount });
+      setBackupMessage(`Encrypted off-device backup created with ${backup.childCount} accounts.`);
+      await loadBackups();
+    } catch (backupError) {
+      setError(backupError.message || 'The encrypted backup could not be created.');
+    }
   };
 
-  const handleRestoreBackup = () => {
+  const handleRestoreBackup = async () => {
     if (!backupPreview) return;
-    const childCount = Array.isArray(backupPreview.data?.childAccounts)
-      ? backupPreview.data.childAccounts.length
-      : 0;
-    const trashCount = Array.isArray(backupPreview.data?.trashBin)
-      ? backupPreview.data.trashBin.length
-      : 0;
-    const currentChildCount = ChildAccountService.getAllAccounts().length;
+    const childCount = backupPreview.childCount;
+    const trashCount = backupPreview.trashCount;
     if (!window.confirm(
-      `Restore this backup from ${new Date(backupPreview.timestamp).toLocaleString()}? ` +
-      `It will replace ${currentChildCount} current child accounts with ${childCount} child accounts and ${trashCount} deleted accounts.`,
+      `Merge the backup from ${new Date(backupPreview.timestamp).toLocaleString()}? ` +
+      `Missing accounts and deleted-account records will be added; existing accounts will not be overwritten. ` +
+      `Backup contents: ${childCount} accounts and ${trashCount} deleted-account records.`,
     )) return;
 
     try {
-      const restored = DeveloperService.restoreBackup(backupPreview.timestamp);
-      if (!restored) {
-        throw new Error('This backup is invalid, missing, or could not be saved. Current data was kept when possible.');
-      }
+      const restored = await DeveloperService.restoreBackup(backupPreview.id);
       DeveloperService.logAction('RESTORE_BACKUP', {
-        timestamp: backupPreview.timestamp,
+        backupId: backupPreview.id,
         childCount,
         trashCount,
       });
       setBackupPreview(null);
-      loadChildren();
-      loadTrashBin();
+      setBackupMessage(
+        `Restore merged ${restored.restoredAccounts} accounts and ${restored.restoredTrash} deleted records. ` +
+        `${restored.skippedAccounts} existing accounts were left unchanged.`,
+      );
+      await handleCloudSync(true);
+      const trashSync = await DeveloperService.syncTrashFromCloud();
+      if (trashSync.success) loadTrashBin();
     } catch (err) {
       setError(err.message || 'The backup could not be restored.');
     }
@@ -598,6 +708,14 @@ const DeveloperDashboard = () => {
         <td className="p-3">
           <div className="flex gap-2">
             <button
+              onClick={() => handleShowChildDetails(child.childId)}
+              className="p-1 text-blue-300 hover:text-blue-200"
+              title="View account details and progress history"
+              aria-label={`View details for ${child.fullName}`}
+            >
+              <FaEye />
+            </button>
+            <button
               onClick={handleRowResetProgress}
               className="p-1 text-yellow-400 hover:text-yellow-300"
               title="Reset Progress"
@@ -669,17 +787,16 @@ const DeveloperDashboard = () => {
   const pendingReleaseCount = updates.filter(update => update.status === 'pending').length;
   const openSupportCount = SupportService.getOpenCount();
   const enabledFeatureCount = Object.values(featureFlags).filter(Boolean).length;
-  const previewBackupChildCount = Array.isArray(backupPreview?.data?.childAccounts)
-    ? backupPreview.data.childAccounts.length
+  const previewBackupChildCount = Number.isInteger(backupPreview?.childCount)
+    ? backupPreview.childCount
     : null;
-  const previewBackupTrashCount = Array.isArray(backupPreview?.data?.trashBin)
-    ? backupPreview.data.trashBin.length
+  const previewBackupTrashCount = Number.isInteger(backupPreview?.trashCount)
+    ? backupPreview.trashCount
     : null;
   const previewBackupDate = backupPreview ? new Date(backupPreview.timestamp) : null;
   const previewBackupIsValid = previewBackupChildCount !== null &&
     previewBackupTrashCount !== null &&
     Number.isFinite(previewBackupDate?.getTime());
-  const currentChildAccountCount = ChildAccountService.getAllAccounts().length;
 
   return (
     <div className="min-h-screen bg-gray-900 text-white p-3 sm:p-4">
@@ -1088,6 +1205,46 @@ const DeveloperDashboard = () => {
             </select>
           </div>
 
+          {childDetailsLoading && <p className="text-sm text-gray-300" role="status">Loading child details…</p>}
+          {childDetailsError && <p className="text-sm text-red-300" role="alert">{childDetailsError}</p>}
+          {selectedChildDetails && (
+            <section className="rounded-xl border border-blue-700 bg-blue-950/40 p-4" aria-label="Child account details">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-bold">{selectedChildDetails.fullName}</h3>
+                  <p className="font-mono text-xs text-gray-400">{selectedChildDetails.childId}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedChildDetails(null)}
+                  className="rounded bg-gray-700 px-3 py-1 text-sm hover:bg-gray-600"
+                >Close</button>
+              </div>
+              <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+                <div><dt className="text-gray-400">Created</dt><dd>{selectedChildDetails.createdAt ? new Date(selectedChildDetails.createdAt).toLocaleString() : 'Not recorded'}</dd></div>
+                <div><dt className="text-gray-400">Last login</dt><dd>{selectedChildDetails.lastLogin ? new Date(selectedChildDetails.lastLogin).toLocaleString() : 'No login recorded'}</dd></div>
+                <div><dt className="text-gray-400">Last account update</dt><dd>{selectedChildDetails.updatedAt ? new Date(selectedChildDetails.updatedAt).toLocaleString() : 'Not recorded'}</dd></div>
+                <div><dt className="text-gray-400">Current progress</dt><dd>
+                  {selectedChildDetails.progress.lettersMastered} letters · {selectedChildDetails.progress.numbersMastered} numbers · {selectedChildDetails.progress.achievements} achievements · time value {selectedChildDetails.progress.totalTime}
+                </dd></div>
+              </dl>
+              <h4 className="mt-4 font-semibold">Progress history</h4>
+              {selectedChildDetails.progressHistory.length === 0 ? (
+                <p className="mt-1 text-sm text-gray-400">No progress snapshots have been recorded yet.</p>
+              ) : (
+                <ol className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {selectedChildDetails.progressHistory.map((snapshot, index) => (
+                    <li key={`${snapshot.recordedAt}-${index}`} className="rounded-lg bg-gray-900/70 p-3 text-xs">
+                      <p className="text-gray-400">{new Date(snapshot.recordedAt).toLocaleString()}</p>
+                      <p className="mt-1">{snapshot.lettersMastered} letters · {snapshot.numbersMastered} numbers · {snapshot.achievements} achievements</p>
+                      <p className="text-gray-400">Time value: {snapshot.totalTime}</p>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+          )}
+
           <div className="bg-gray-800 rounded-xl overflow-hidden overflow-x-auto">
             <table className="w-full">
               <thead className="bg-gray-700">
@@ -1194,6 +1351,11 @@ const DeveloperDashboard = () => {
       {/* Backup Tab */}
       {activeTab === 'backup' && (
         <div className="space-y-4">
+          <p className="text-sm text-gray-300">
+            Backups are encrypted on the server before being stored off-device. The server requires
+            <code className="mx-1 rounded bg-gray-800 px-1">DEVELOPER_BACKUP_ENCRYPTION_KEY</code>
+            to create or restore them.
+          </p>
           <div className="flex items-center gap-3">
             <h3 className="font-bold text-lg">Backups ({backups.length})</h3>
             <button
@@ -1204,6 +1366,7 @@ const DeveloperDashboard = () => {
             </button>
           </div>
           {error && <p className="text-red-400 text-sm" role="alert">{error}</p>}
+          {backupMessage && <p className="text-green-300 text-sm" role="status">{backupMessage}</p>}
           {backupPreview && (
             <section className="bg-blue-950/60 border border-blue-700 rounded-xl p-4" aria-label="Backup restore preview">
               <h4 className="font-bold text-lg">Restore Preview</h4>
@@ -1216,7 +1379,7 @@ const DeveloperDashboard = () => {
                 <ul className="text-sm text-gray-300 mt-3 space-y-1">
                   <li>Child accounts to restore: {previewBackupChildCount}</li>
                   <li>Deleted accounts in backup: {previewBackupTrashCount}</li>
-                  <li>Current child accounts to be replaced: {currentChildAccountCount}</li>
+                  <li>Restore behavior: merge missing records; never overwrite existing accounts</li>
                 </ul>
               ) : (
                 <p className="text-red-300 text-sm mt-3">
@@ -1241,7 +1404,7 @@ const DeveloperDashboard = () => {
                 </button>
               </div>
               <p className="text-xs text-yellow-300 mt-3">
-                Restoring replaces the current local child-account and trash data. You’ll be asked to confirm before anything changes.
+                You’ll be asked to confirm. Existing accounts and deleted-account records are left unchanged; partial restores can be safely retried.
               </p>
             </section>
           )}
@@ -1250,15 +1413,18 @@ const DeveloperDashboard = () => {
           ) : (
             <div className="space-y-2">
               {backups.map((backup, idx) => (
-                <div key={idx} className="p-4 bg-gray-800 rounded-lg flex justify-between items-center">
+                <div key={backup.id} className="p-4 bg-gray-800 rounded-lg flex justify-between items-center">
                   <div>
                     <p className="font-medium">Backup #{backups.length - idx}</p>
                     <p className="text-sm text-gray-400">
                       {new Date(backup.timestamp).toLocaleString()}
                     </p>
+                    <p className="text-xs text-gray-500">
+                      {backup.childCount} accounts · {backup.trashCount} deleted records · format v{backup.version}
+                    </p>
                   </div>
                   <button
-                    onClick={() => { setError(''); setBackupPreview(backup); }}
+                    onClick={() => void handlePreviewBackup(backup)}
                     className="px-3 py-1 bg-blue-600 rounded text-sm hover:bg-blue-700"
                   >
                     <FaUndo className="inline mr-1" /> Preview Restore
@@ -1307,6 +1473,11 @@ const DeveloperDashboard = () => {
             onSubmit={handleSaveLearningVideo}
             className="space-y-4 rounded-2xl bg-gray-800 p-4 sm:p-6"
           >
+            {editingVideoId && (
+              <p className="rounded-lg border border-yellow-700 bg-yellow-950/40 p-3 text-sm text-yellow-100">
+                Editing video details only. The published media file or hosted URL will remain unchanged.
+              </p>
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="space-y-1">
                 <span className="text-sm font-semibold">Video title</span>
@@ -1344,19 +1515,29 @@ const DeveloperDashboard = () => {
             </label>
             <label className="block space-y-1">
               <span className="text-sm font-semibold">Video source</span>
-              <select
-                value={videoForm.sourceType}
-                onChange={event => {
-                  setVideoForm(current => ({ ...current, sourceType: event.target.value }));
-                  setVideoFile(null);
-                }}
-                className="min-h-[44px] w-full rounded-lg border border-gray-600 bg-gray-700 px-3 text-white sm:max-w-sm"
-              >
-                <option value="url">Hosted URL (YouTube, Vimeo, or direct video)</option>
-                <option value="upload">Upload MP4/WebM (up to 20 MB)</option>
-              </select>
+              {editingVideoId ? (
+                <p className="text-sm text-gray-300">
+                  {videoForm.sourceType === 'upload' ? 'Uploaded video' : 'Hosted video URL'}
+                </p>
+              ) : (
+                <select
+                  value={videoForm.sourceType}
+                  onChange={event => {
+                    setVideoForm(current => ({ ...current, sourceType: event.target.value }));
+                    setVideoFile(null);
+                  }}
+                  className="min-h-[44px] w-full rounded-lg border border-gray-600 bg-gray-700 px-3 text-white sm:max-w-sm"
+                >
+                  <option value="url">Hosted URL (YouTube, Vimeo, or direct video)</option>
+                  <option value="upload">Upload MP4/WebM (up to 20 MB)</option>
+                </select>
+              )}
             </label>
-            {videoForm.sourceType === 'url' ? (
+            {editingVideoId ? (
+              <p className="text-xs text-gray-400">
+                Media source is preserved. Use Preview below to check playback.
+              </p>
+            ) : videoForm.sourceType === 'url' ? (
               <label className="block space-y-1">
                 <span className="text-sm font-semibold">HTTPS video URL</span>
                 <input
@@ -1404,9 +1585,67 @@ const DeveloperDashboard = () => {
               disabled={videoSaving}
               className="flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-purple-600 px-5 py-2 font-semibold text-white hover:bg-purple-700 disabled:cursor-wait disabled:opacity-60"
             >
-              <FaPlus /> {videoSaving ? 'Publishing…' : 'Publish video'}
+              {editingVideoId ? <FaEdit /> : <FaPlus />}
+              {videoSaving ? (editingVideoId ? 'Saving…' : 'Publishing…') : (editingVideoId ? 'Save changes' : 'Publish video')}
             </button>
+            {editingVideoId && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingVideoId(null);
+                  setVideoForm({ title: '', description: '', category: 'General', sourceType: 'url', videoUrl: '', captionsUrl: '' });
+                  setVideoFile(null);
+                  videoFormRef.current?.reset();
+                }}
+                className="ml-2 min-h-[44px] rounded-lg bg-gray-700 px-5 py-2 font-semibold hover:bg-gray-600"
+              >Cancel edit</button>
+            )}
           </form>
+
+          {previewVideo && (
+            <section className="space-y-3 rounded-xl border border-blue-700 bg-blue-950/40 p-4" aria-label="Video preview">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="font-bold">Preview: {previewVideo.title}</h3>
+                <button
+                  type="button"
+                  onClick={() => setPreviewVideo(null)}
+                  className="rounded bg-gray-700 px-3 py-1 text-sm hover:bg-gray-600"
+                >Close</button>
+              </div>
+              {previewVideo.sourceType === 'upload' || isDirectVideoUrl(previewVideo.videoUrl) ? (
+                /* eslint-disable-next-line jsx-a11y/media-has-caption -- Only real supplied captions are rendered; empty tracks are not fabricated. */
+                <video
+                  key={previewVideo.id}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  className="max-h-[65vh] w-full rounded-lg bg-black"
+                  src={previewVideo.videoUrl}
+                >
+                  {previewVideo.captionsUrl && (
+                    <track kind="captions" src={previewVideo.captionsUrl} srcLang="en" label="English" default />
+                  )}
+                  Your browser does not support video playback.
+                </video>
+              ) : getVideoEmbedUrl(previewVideo.videoUrl) ? (
+                <iframe
+                  title={`Preview of ${previewVideo.title}`}
+                  src={getVideoEmbedUrl(previewVideo.videoUrl)}
+                  className="aspect-video w-full rounded-lg bg-black"
+                  allow="encrypted-media; picture-in-picture; fullscreen"
+                  allowFullScreen
+                  referrerPolicy="strict-origin-when-cross-origin"
+                />
+              ) : (
+                <a
+                  href={previewVideo.videoUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-blue-300 underline"
+                >Open this hosted video in a new tab</a>
+              )}
+            </section>
+          )}
 
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-3">
@@ -1433,15 +1672,29 @@ const DeveloperDashboard = () => {
                     {video.description && <p className="mt-2 line-clamp-2 text-sm text-gray-300">{video.description}</p>}
                     {video.captionsUrl && <p className="mt-1 text-xs text-green-300">Captions available</p>}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteLearningVideo(video)}
-                    className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-red-300 hover:bg-red-900/40"
-                    aria-label={`Delete ${video.title}`}
-                    title="Delete video"
-                  >
-                    <FaTrash />
-                  </button>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewVideo(video)}
+                      className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-blue-300 hover:bg-blue-900/40"
+                      aria-label={`Preview ${video.title}`}
+                      title="Preview video"
+                    ><FaEye /></button>
+                    <button
+                      type="button"
+                      onClick={() => handleEditLearningVideo(video)}
+                      className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-yellow-300 hover:bg-yellow-900/40"
+                      aria-label={`Edit ${video.title}`}
+                      title="Edit video details"
+                    ><FaEdit /></button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteLearningVideo(video)}
+                      className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-red-300 hover:bg-red-900/40"
+                      aria-label={`Delete ${video.title}`}
+                      title="Delete video"
+                    ><FaTrash /></button>
+                  </div>
                 </article>
               ))}
             </div>
@@ -1452,7 +1705,17 @@ const DeveloperDashboard = () => {
       {/* Logs Tab */}
       {activeTab === 'logs' && (
         <div className="space-y-4">
+          <div>
+            <h3 className="text-lg font-bold">Persistent Audit Logs</h3>
+            <p className="text-sm text-gray-400">
+              Events are stored centrally when connected; offline entries remain queued on this device until they sync.
+            </p>
+          </div>
           <div className="flex gap-2 flex-wrap">
+            <button
+              onClick={() => void loadLogs(logFilters)}
+              className="px-4 py-2 bg-gray-700 rounded-lg hover:bg-gray-600"
+            >Refresh Logs</button>
             <button onClick={applyLogFilters} className="px-4 py-2 bg-blue-600 rounded-lg hover:bg-blue-700">
               Apply Filters
             </button>

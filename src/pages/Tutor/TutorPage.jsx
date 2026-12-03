@@ -483,7 +483,13 @@ const TutorPage = () => {
         <div className="mx-auto flex w-full max-w-3xl items-center gap-2 px-3 pb-2">
           <button
             type="button"
-            onClick={() => navigate(-1)}
+            onClick={() => {
+              if (Number.isInteger(window.history.state?.idx) && window.history.state.idx > 0) {
+                navigate(-1);
+              } else {
+                navigate('/', { replace: true });
+              }
+            }}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/20 hover:bg-white/30 focus:outline-none focus:ring-2 focus:ring-white"
             aria-label="Back to previous page"
             title="Back"

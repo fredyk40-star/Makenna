@@ -28,6 +28,14 @@ export function createSupabaseStore(client = null) {
       .insert(row)
       .select('*')
       .single()),
+    insertAccountIfMissing: async (row) => {
+      const inserted = unwrap(await activeClient()
+        .from('child_accounts')
+        .upsert(row, { onConflict: 'child_id', ignoreDuplicates: true })
+        .select('child_id')
+        .maybeSingle());
+      return !!inserted;
+    },
     updateAccount: async (childId, patch) => {
       unwrap(await activeClient().from('child_accounts').update(patch).eq('child_id', childId));
     },
@@ -41,6 +49,9 @@ export function createSupabaseStore(client = null) {
       .select('*')
       .in('child_id', childIds)
       .is('deleted_at', null)) || [])),
+    listAllChildAccounts: async () => (unwrap(await activeClient()
+      .from('child_accounts')
+      .select('*')) || []),
 
     // Parent-verified recovery requests
     findVerifiedSupportRequest: async (childId, parentEmail, since) => (unwrap(await activeClient()
@@ -166,6 +177,14 @@ export function createSupabaseStore(client = null) {
     upsertDeveloperTrash: async (row) => {
       unwrap(await activeClient().from('developer_trash').upsert(row, { onConflict: 'child_id' }));
     },
+    insertDeveloperTrashIfMissing: async (row) => {
+      const inserted = unwrap(await activeClient()
+        .from('developer_trash')
+        .upsert(row, { onConflict: 'child_id', ignoreDuplicates: true })
+        .select('child_id')
+        .maybeSingle());
+      return !!inserted;
+    },
     listDeveloperTrash: async () => (unwrap(await activeClient()
       .from('developer_trash')
       .select('*')
@@ -173,6 +192,44 @@ export function createSupabaseStore(client = null) {
     deleteDeveloperTrash: async (childId) => {
       unwrap(await activeClient().from('developer_trash').delete().eq('child_id', childId));
     },
+    insertDeveloperAuditLogs: async (rows) => {
+      if (rows.length) {
+        unwrap(await activeClient().from('developer_audit_logs').upsert(rows, { onConflict: 'id', ignoreDuplicates: true }));
+      }
+    },
+    listDeveloperAuditLogs: async (limit = 500) => (unwrap(await activeClient()
+      .from('developer_audit_logs')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(Math.min(500, Math.max(1, Number(limit) || 500)))) || []),
+    insertDeveloperBackup: async (row) => {
+      unwrap(await activeClient().from('developer_backups').insert(row));
+    },
+    listDeveloperBackups: async (limit = 10) => (unwrap(await activeClient()
+      .from('developer_backups')
+      .select('id, version, child_count, trash_count, created_at')
+      .order('created_at', { ascending: false })
+      .limit(Math.min(500, Math.max(1, Number(limit) || 10)))) || []),
+    findDeveloperBackup: async (id) => unwrap(await activeClient()
+      .from('developer_backups')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle()),
+    deleteDeveloperBackup: async (id) => {
+      unwrap(await activeClient().from('developer_backups').delete().eq('id', id));
+    },
+    upsertChildProgressSnapshot: async (row) => {
+      unwrap(await activeClient().from('child_progress_snapshots').upsert(row, {
+        onConflict: 'child_id,progress_hash',
+        ignoreDuplicates: true,
+      }));
+    },
+    listChildProgressSnapshots: async (childId, limit = 30) => (unwrap(await activeClient()
+      .from('child_progress_snapshots')
+      .select('id, child_id, progress_hash, progress, recorded_at')
+      .eq('child_id', childId)
+      .order('recorded_at', { ascending: false })
+      .limit(Math.min(30, Math.max(1, Number(limit) || 30)))) || []),
 
     // Child-facing video library content
     findLearningVideo: async (id) => unwrap(await activeClient()
