@@ -6,6 +6,7 @@ const DEFAULT_PREFERENCES = {
   updates: true,
   reminders: false,
 };
+const SERVICE_WORKER_READY_TIMEOUT_MS = 15_000;
 
 const decodeVapidKey = (key) => {
   const padding = '='.repeat((4 - key.length % 4) % 4);
@@ -40,6 +41,34 @@ const post = async (childId, action, values = {}) => {
     throw new Error('Cannot reach the notification service. Check your connection and try again.');
   }
   return readApiResponse(response);
+};
+
+const getActiveServiceWorkerRegistration = async () => {
+  const registration = await navigator.serviceWorker.getRegistration();
+  if (!registration) {
+    await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' });
+  }
+
+  let timeoutId;
+  let readyRegistration;
+  try {
+    readyRegistration = await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise((_, reject) => {
+        timeoutId = window.setTimeout(
+          () => reject(new Error('The app service worker is still starting. Close and reopen the app, then try again.')),
+          SERVICE_WORKER_READY_TIMEOUT_MS,
+        );
+      }),
+    ]);
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+
+  if (!readyRegistration?.active) {
+    throw new Error('The app service worker is not active yet. Close and reopen the app, then try again.');
+  }
+  return readyRegistration;
 };
 
 export class PushNotificationService {
@@ -98,8 +127,7 @@ export class PushNotificationService {
       throw new Error('Cannot reach the notification service. Check your connection and try again.');
     }
     const { publicKey } = await readApiResponse(response);
-    const registration = await navigator.serviceWorker.getRegistration()
-      || await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' });
+    const registration = await getActiveServiceWorkerRegistration();
     const subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: decodeVapidKey(publicKey),
