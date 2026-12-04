@@ -42,6 +42,8 @@ const AudioSettings = ({ className = '' }) => {
 
   const applySettings = useCallback((newSettings) => {
     audioService.setVolume(newSettings.masterVolume);
+    audioService.setMusicVolume(newSettings.musicVolume);
+    audioService.setEffectsVolume(newSettings.effectsVolume);
     audioService.setMuted(!!newSettings.mute);
     audioService.setPlaybackRate(newSettings.playbackSpeed);
     audioService.setVoiceEnabled(newSettings.voiceEnabled);

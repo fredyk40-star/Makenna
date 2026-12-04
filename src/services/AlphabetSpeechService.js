@@ -9,6 +9,10 @@
 import { isBenignSpeechError } from '../utils/speech';
 import { resolveSpeechLang, pickVoiceForLang } from '../utils/speechLocale';
 import { ProfileService } from './ProfileService';
+import { StorageService } from './StorageService';
+import audioService from './AudioService';
+
+const AUDIO_SETTINGS_KEY = 'makenna_audio_settings_v1';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
@@ -105,7 +109,16 @@ export class AlphabetSpeechService {
   async _speak(content, options = {}) {
     if (!content || !this.isSupported()) return Promise.resolve(false);
 
-    const savedSettings = ProfileService.getActiveProfile()?.progress?.audio_settings || {};
+    const hasDeviceSettings = StorageService.has(AUDIO_SETTINGS_KEY);
+    const savedSettings = hasDeviceSettings
+      ? {
+          voiceEnabled: audioService.voiceEnabled,
+          mute: audioService.muted,
+          playbackSpeed: audioService.playbackRate,
+          masterVolume: audioService.volume,
+          voiceVolume: audioService.voiceVolume,
+        }
+      : ProfileService.getActiveProfile()?.progress?.audio_settings || {};
     if (savedSettings.voiceEnabled === false || savedSettings.mute === true) {
       return Promise.resolve(false);
     }
@@ -117,10 +130,14 @@ export class AlphabetSpeechService {
       lang = resolveSpeechLang(),
       audioKey = null,
     } = options;
-    const playbackRate = clamp(settingValue(savedSettings, 'playbackSpeed', 1), 0.5, 2);
+    const playbackRate = hasDeviceSettings
+      ? audioService.playbackRate
+      : clamp(settingValue(savedSettings, 'playbackSpeed', 1), 0.5, 2);
     const masterVolume = clamp(settingValue(savedSettings, 'masterVolume', 1), 0, 1);
     const voiceVolume = clamp(settingValue(savedSettings, 'voiceVolume', 1), 0, 1);
-    const effectiveVolume = clamp(volume * masterVolume * voiceVolume, 0, 1);
+    const effectiveVolume = hasDeviceSettings
+      ? audioService.getEffectiveVolume(volume, 'voice')
+      : clamp(volume * masterVolume * voiceVolume, 0, 1);
     if (effectiveVolume === 0) return Promise.resolve(false);
 
     if (audioKey) {

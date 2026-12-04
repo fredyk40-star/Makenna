@@ -15,6 +15,7 @@ import { AlphabetTutorService } from '../../services/AlphabetTutorService';
 import { getLetterById } from '../../data/alphabetData';
 import { CurriculumTutorService } from '../../services/CurriculumTutorService';
 import { GeminiTutorService } from '../../services/GeminiTutorService';
+import audioService from '../../services/AudioService';
 import { useChildAccount } from '../../context/useChildAccount';
 
 const LANGUAGES = [
@@ -204,7 +205,11 @@ const TutorPage = () => {
   }, [childId]);
 
   const speak = useCallback((text) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (
+      typeof window === 'undefined'
+      || !('speechSynthesis' in window)
+      || !audioService.voiceEnabled
+    ) return;
 
     window.speechSynthesis.cancel();
     const SpeechSynthesisUtterance = window.SpeechSynthesisUtterance
@@ -214,7 +219,7 @@ const TutorPage = () => {
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.rate = 0.9;
     utterance.pitch = 1.1;
-    utterance.volume = 0.8;
+    utterance.volume = audioService.getEffectiveVolume(0.8, 'voice');
 
     const voices = window.speechSynthesis.getVoices();
     const languagePrefixes = SPEECH_SYNTHESIS_LANGUAGES[tutorLanguage] || ['en'];

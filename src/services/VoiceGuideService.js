@@ -4,6 +4,7 @@
  */
 import { isBenignSpeechError, reportSpeechError } from '../utils/speech';
 import { resolveSpeechLang } from '../utils/speechLocale';
+import audioService from './AudioService';
 
 export class VoiceGuideService {
   /**
@@ -65,7 +66,7 @@ export class VoiceGuideService {
    * Speak text with optional callback
    */
   speak(text, options = {}) {
-    if (!this.synth || this._muted || !String(text || '').trim()) return false;
+    if (!this.synth || this._muted || !audioService.voiceEnabled || !String(text || '').trim()) return false;
     this._cancelRepeat();
     return this._startSpeech(text, options);
   }
@@ -94,7 +95,7 @@ export class VoiceGuideService {
     const utterance = new Utterance(text);
     utterance.rate = rate;
     utterance.pitch = pitch;
-    utterance.volume = volume;
+    utterance.volume = audioService.getEffectiveVolume(volume, 'voice');
     if (this._voice) utterance.voice = this._voice;
     utterance.lang = lang;
     this.utterance = utterance;

@@ -3,26 +3,36 @@
  * Supports: Play, Pause, Replay, Queue, Preload, Offline Caching
  */
 import { isBenignSpeechError } from '../utils/speech';
+import { resolveSpeechLang } from '../utils/speechLocale';
+import { StorageService } from './StorageService';
+
+const AUDIO_SETTINGS_KEY = 'makenna_audio_settings_v1';
+const clampVolume = (value) => Math.min(1, Math.max(0, Number(value) || 0));
 
 class AudioService {
   constructor() {
+    const savedSettings = StorageService.get(AUDIO_SETTINGS_KEY, {});
     this.audioContext = null;
     this.currentAudio = null;
     this.audioQueue = [];
     this.isPlaying = false;
     this.isPaused = false;
-    this.volume = 1;
-    this.voiceVolume = 1;
-    this.voiceEnabled = true;
-    this.muted = false;
-    this.playbackRate = 1;
+    this.volume = clampVolume(savedSettings.masterVolume ?? 1);
+    this.musicVolume = clampVolume(savedSettings.musicVolume ?? 0.7);
+    this.effectsVolume = clampVolume(savedSettings.effectsVolume ?? 0.8);
+    this.voiceVolume = clampVolume(savedSettings.voiceVolume ?? 1);
+    this.voiceEnabled = savedSettings.voiceEnabled !== false;
+    this.muted = Boolean(savedSettings.mute);
+    this.playbackRate = Math.min(2, Math.max(0.5, Number(savedSettings.playbackSpeed) || 1));
     this.currentSource = null;
     this.currentUtterance = null;
+    this.currentSpeechBaseVolume = 1;
     this.speechFinish = null;
     this.analyser = null;
     this.dataArray = null;
     this.audioCache = new Map();
     this.eventListeners = new Map();
+    this.settingsListeners = new Set();
 
     // Initialize audio context on user interaction
     this.initAudioContext();
@@ -89,7 +99,8 @@ class AudioService {
     await this.resumeContext();
 
     const {
-      volume = this.volume,
+      volume = 1,
+      channel = 'effects',
       playbackRate = this.playbackRate,
       loop = false,
       onEnd = null,
@@ -112,7 +123,7 @@ class AudioService {
 
       // Create gain node for volume control
       const gainNode = this.audioContext.createGain();
-      gainNode.gain.value = this.muted ? 0 : volume;
+      gainNode.gain.value = this.getEffectiveVolume(volume, channel);
 
       // Connect nodes
       this.currentSource.connect(gainNode);
@@ -123,7 +134,9 @@ class AudioService {
         source: this.currentSource,
         gainNode,
         audioBuffer,
-        options
+        options,
+        baseVolume: volume,
+        channel,
       };
 
       this.isPlaying = true;
@@ -154,11 +167,11 @@ class AudioService {
     const {
       rate = 0.9,
       pitch = 1.1,
-      volume = this.volume,
+      volume = 1,
       onEnd = null,
       onStart = null,
       onError = null,
-      lang = 'en-GB',
+      lang = resolveSpeechLang(),
       audioKey = null,
     } = options;
 
@@ -169,7 +182,7 @@ class AudioService {
       try {
         const { PronunciationAudioService } = await import('./PronunciationAudioService.js');
         const result = await PronunciationAudioService.playKey(audioKey, {
-          lang, rate, pitch, volume: this.muted ? 0 : Math.max(0, Math.min(1, volume * this.voiceVolume)),
+          lang, rate, pitch, volume: this.getEffectiveVolume(volume, 'voice'),
           fallbackText: text,
         });
         if (result?.ok) { onStart?.(); onEnd?.(); return true; }
@@ -195,7 +208,7 @@ class AudioService {
     const utterance = new Utterance(text);
     utterance.rate = rate;
     utterance.pitch = pitch;
-    utterance.volume = this.muted ? 0 : Math.max(0, Math.min(1, volume * this.voiceVolume));
+    utterance.volume = this.getEffectiveVolume(volume, 'voice');
     utterance.lang = lang;
 
     // Try to find a kid-friendly voice in the target language.
@@ -219,6 +232,7 @@ class AudioService {
         settled = true;
         if (this.currentUtterance === utterance) {
           this.currentUtterance = null;
+          this.currentSpeechBaseVolume = 1;
           this.speechFinish = null;
           this.isPlaying = false;
           this.isPaused = false;
@@ -233,6 +247,7 @@ class AudioService {
       };
 
       this.currentUtterance = utterance;
+      this.currentSpeechBaseVolume = volume;
       this.speechFinish = finish;
       utterance.onstart = () => {
         if (this.currentUtterance !== utterance) return;
@@ -256,6 +271,7 @@ class AudioService {
 
     const finish = this.speechFinish;
     this.currentUtterance = null;
+    this.currentSpeechBaseVolume = 1;
     this.speechFinish = null;
     this.isPlaying = false;
     this.isPaused = false;
@@ -359,9 +375,59 @@ class AudioService {
    * Set volume (0-1)
    */
   setVolume(volume) {
-    this.volume = Math.max(0, Math.min(1, volume));
+    this.volume = clampVolume(volume);
+    this.refreshCurrentAudioVolume();
+    this.refreshCurrentSpeechVolume();
+    this.notifySettingsListeners();
+  }
+
+  setMusicVolume(volume) {
+    this.musicVolume = clampVolume(volume);
+    this.notifySettingsListeners();
+  }
+
+  setEffectsVolume(volume) {
+    this.effectsVolume = clampVolume(volume);
+    this.refreshCurrentAudioVolume();
+    this.notifySettingsListeners();
+  }
+
+  getEffectiveVolume(volume = 1, channel = 'effects') {
+    const channelVolume = channel === 'music'
+      ? this.musicVolume
+      : channel === 'voice'
+        ? this.voiceVolume
+        : this.effectsVolume;
+    return this.muted ? 0 : clampVolume(volume) * this.volume * channelVolume;
+  }
+
+  subscribeSettings(listener) {
+    this.settingsListeners.add(listener);
+    return () => this.settingsListeners.delete(listener);
+  }
+
+  notifySettingsListeners() {
+    this.settingsListeners.forEach((listener) => {
+      try {
+        listener();
+      } catch (error) {
+        console.warn('Audio settings listener failed:', error);
+      }
+    });
+  }
+
+  refreshCurrentAudioVolume() {
     if (this.currentAudio?.gainNode) {
-      this.currentAudio.gainNode.gain.value = this.muted ? 0 : this.volume;
+      this.currentAudio.gainNode.gain.value = this.getEffectiveVolume(
+        this.currentAudio.baseVolume,
+        this.currentAudio.channel,
+      );
+    }
+  }
+
+  refreshCurrentSpeechVolume() {
+    if (this.currentUtterance) {
+      this.currentUtterance.volume = this.getEffectiveVolume(this.currentSpeechBaseVolume, 'voice');
     }
   }
 
@@ -374,9 +440,9 @@ class AudioService {
 
   setMuted(muted) {
     this.muted = Boolean(muted);
-    if (this.currentAudio?.gainNode) {
-      this.currentAudio.gainNode.gain.value = this.muted ? 0 : this.volume;
-    }
+    this.refreshCurrentAudioVolume();
+    this.refreshCurrentSpeechVolume();
+    this.notifySettingsListeners();
     return this.muted;
   }
 
@@ -394,12 +460,15 @@ class AudioService {
   setVoiceEnabled(enabled) {
     this.voiceEnabled = Boolean(enabled);
     if (!this.voiceEnabled) this.cancelSpeech();
+    this.notifySettingsListeners();
     return this.voiceEnabled;
   }
 
   /** Voice prompts have their own volume, separate from master volume. */
   setVoiceVolume(volume) {
-    this.voiceVolume = Math.max(0, Math.min(1, Number(volume) || 0));
+    this.voiceVolume = clampVolume(volume);
+    this.refreshCurrentSpeechVolume();
+    this.notifySettingsListeners();
     return this.voiceVolume;
   }
 
@@ -468,6 +537,7 @@ class AudioService {
       this.audioContext.close();
     }
     this.eventListeners.clear();
+    this.settingsListeners.clear();
   }
 }
 

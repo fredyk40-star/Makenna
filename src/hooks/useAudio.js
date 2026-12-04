@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import audioService from '../services/AudioService';
 import AccessibilityService from '../services/AccessibilityService';
+import { resolveSpeechLang } from '../utils/speechLocale';
 
 export const useAudio = (options = {}) => {
   const {
@@ -52,6 +53,8 @@ export const useAudio = (options = {}) => {
         rate: options.rate || 0.9,
         pitch: options.pitch || 1.1,
         volume: safeVolume,
+        lang: options.lang || resolveSpeechLang(),
+        audioKey: options.audioKey || null,
         onEnd: () => {
           if (speechRunRef.current === runId) {
             setIsPlaying(false);

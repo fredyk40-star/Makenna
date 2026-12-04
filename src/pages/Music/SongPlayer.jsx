@@ -6,6 +6,7 @@ import { getSongById } from '../../data/musicData';
 import { useMusicProgress } from '../../hooks/useMusicProgress';
 import { useChildAccount } from '../../context/useChildAccount';
 import { voiceGuide } from '../../services/VoiceGuideService';
+import audioService from '../../services/AudioService';
 import { GamificationService } from '../../services/GamificationService';
 import { announceToScreenReader } from '../../utils/accessibility';
 import RecordingStore from '../../services/RecordingStore';
@@ -222,6 +223,16 @@ const SongPlayer = () => {
     };
   }, [song?.audioUrl, song?.duration, handleComplete, setPlaying, trackPlaybackStop]);
 
+  useEffect(() => {
+    const updateVolume = () => {
+      if (audioRef.current) {
+        audioRef.current.volume = isMuted ? 0 : audioService.getEffectiveVolume(volume, 'music');
+      }
+    };
+    updateVolume();
+    return audioService.subscribeSettings(updateVolume);
+  }, [isMuted, volume]);
+
   const handlePlayPause = useCallback(() => {
     if (song?.audioUrl && !audioFailed && audioRef.current) {
       const audio = audioRef.current;
@@ -231,7 +242,7 @@ const SongPlayer = () => {
         setPlaying(false);
       } else {
         audio.playbackRate = playbackSpeed;
-        audio.volume = isMuted ? 0 : volume;
+        audio.volume = isMuted ? 0 : audioService.getEffectiveVolume(volume, 'music');
         audio.play()
           .then(() => {
             trackPlaybackStart();
@@ -273,6 +284,7 @@ const SongPlayer = () => {
       audio.pause();
       audio.currentTime = 0;
       audio.playbackRate = playbackSpeed;
+      audio.volume = isMuted ? 0 : audioService.getEffectiveVolume(volume, 'music');
       trackPlaybackStop();
       audio.play().then(() => {
         trackPlaybackStart();
@@ -305,7 +317,7 @@ const SongPlayer = () => {
         }, line.timing * 1000 / playbackSpeed));
       });
     }
-  }, [song, audioFailed, playbackSpeed, setPlaying, trackPlaybackStart, trackPlaybackStop]);
+  }, [song, audioFailed, playbackSpeed, volume, isMuted, setPlaying, trackPlaybackStart, trackPlaybackStop]);
 
   const handleStop = useCallback(() => {
     if (song?.audioUrl && !audioFailed && audioRef.current) {
@@ -326,7 +338,10 @@ const SongPlayer = () => {
     const newVolume = Math.max(0, Math.min(0.7, parseFloat(e.target.value))); // Max 0.7 for child safety
     setVolumeState(newVolume);
     setIsMuted(newVolume === 0);
-    if (audioRef.current) audioRef.current.volume = newVolume;
+    if (audioRef.current) {
+      audioRef.current.muted = newVolume === 0;
+      audioRef.current.volume = audioService.getEffectiveVolume(newVolume, 'music');
+    }
   };
 
   const handleSpeedChange = (speed) => {
@@ -338,7 +353,10 @@ const SongPlayer = () => {
     const newMuted = !isMuted;
     setIsMuted(newMuted);
     setVolumeState(newMuted ? 0 : 0.7);
-    if (audioRef.current) audioRef.current.muted = newMuted;
+    if (audioRef.current) {
+      audioRef.current.muted = newMuted;
+      audioRef.current.volume = audioService.getEffectiveVolume(newMuted ? 0 : 0.7, 'music');
+    }
   };
 
   const startRecording = async () => {

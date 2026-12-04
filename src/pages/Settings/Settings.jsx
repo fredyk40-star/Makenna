@@ -53,6 +53,10 @@ const Settings = () => {
         </motion.button>
       </motion.div>
 
+      <motion.div id="push-notifications" variants={itemVariants}>
+        <PushNotificationSettings />
+      </motion.div>
+
       <motion.div
         variants={itemVariants}
         className="min-w-0 rounded-2xl bg-white p-3 shadow-soft dark:bg-gray-800 sm:p-6"
@@ -78,17 +82,20 @@ const Settings = () => {
             </select>
           </label>
           <label className="flex flex-col gap-2 text-sm font-semibold text-gray-700 dark:text-gray-200">
-            App language
+            Spoken language
             <select
               value={locale}
               onChange={(event) => changeLanguage(event.target.value)}
               className="w-full px-3 py-2 rounded-xl border-2 border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 dark:text-white"
-              aria-label="App language"
+              aria-label="Spoken language"
             >
               {Object.entries(LANGUAGE_NAMES).map(([code, name]) => (
                 <option key={code} value={code}>{name}</option>
               ))}
             </select>
+            <span className="text-xs font-normal text-gray-500 dark:text-gray-400">
+              Used for spoken prompts and pronunciation. Most app text is currently in English.
+            </span>
           </label>
         </div>
       </motion.div>
@@ -145,10 +152,6 @@ const Settings = () => {
         className="min-w-0 rounded-2xl bg-white p-3 shadow-soft dark:bg-gray-800 sm:p-6"
       >
         <AudioSettings />
-      </motion.div>
-
-      <motion.div variants={itemVariants}>
-        <PushNotificationSettings />
       </motion.div>
 
       <motion.div

@@ -5,23 +5,41 @@ import { FaClock, FaMoon, FaSun, FaShieldAlt, FaBan, FaSave } from 'react-icons/
 import { ParentZoneService } from '../../services/ParentZoneService';
 import { ChildAccountService } from '../../services/ChildAccountService';
 
+const createDefaultSettings = () => ({
+  dailyTimeLimit: 60,
+  restrictedApps: [],
+  allowedHours: { start: '08:00', end: '20:00' },
+  contentFilters: { violence: true, explicitContent: true, shopping: true },
+});
+
 const ParentalControlsComponent = () => {
-  const [settings, setSettings] = useState({
-    dailyTimeLimit: 60,
-    restrictedApps: [],
-    allowedHours: { start: '08:00', end: '20:00' },
-    contentFilters: { violence: true, explicitContent: true, shopping: true }
-  });
+  const [settings, setSettings] = useState(createDefaultSettings);
   const [loading, setLoading] = useState(true);
+  const [saveMessage, setSaveMessage] = useState('');
 
   const parentId = ChildAccountService.getActiveChildId() || 'default';
 
   useEffect(() => {
-    const saved = localStorage.getItem(`makenna_parental_settings_${parentId}`);
-    if (saved) {
-      setSettings(JSON.parse(saved));
+    setSettings(createDefaultSettings());
+    setSaveMessage('');
+    try {
+      const saved = localStorage.getItem(`makenna_parental_settings_${parentId}`);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          setSettings({
+            ...createDefaultSettings(),
+            ...parsed,
+            allowedHours: { ...createDefaultSettings().allowedHours, ...parsed.allowedHours },
+            contentFilters: { ...createDefaultSettings().contentFilters, ...parsed.contentFilters },
+          });
+        }
+      }
+    } catch {
+      setSaveMessage('Saved preferences could not be read. Change them and save again.');
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }, [parentId]);
 
   const handleSettingChange = (key, value) => {
@@ -30,9 +48,13 @@ const ParentalControlsComponent = () => {
 
   const saveSettings = () => {
     if (parentId) {
-      ParentZoneService.updateSettings(parentId, settings);
-      localStorage.setItem(`makenna_parental_settings_${parentId}`, JSON.stringify(settings));
-      alert('Parental controls saved!');
+      try {
+        ParentZoneService.updateSettings(parentId, settings);
+        localStorage.setItem(`makenna_parental_settings_${parentId}`, JSON.stringify(settings));
+        setSaveMessage('Preferences saved on this device. They do not currently restrict app use or filter content.');
+      } catch (error) {
+        setSaveMessage(`Could not save preferences: ${error.message}`);
+      }
     }
   };
 
@@ -61,6 +83,11 @@ const ParentalControlsComponent = () => {
         </p>
       </div>
 
+      <p role="note" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-200">
+        These are saved preferences only. Daily time limits, allowed hours, and content filters are
+        not currently enforced by the app. Use Session timeout below for the available inactivity lock.
+      </p>
+
       {/* Daily Time Limit */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
@@ -84,7 +111,7 @@ const ParentalControlsComponent = () => {
           <span className="font-bold text-lg w-20 text-right">{settings.dailyTimeLimit} mins</span>
         </div>
         <p className="text-sm text-gray-600 dark:text-gray-400">
-          Set the maximum time your child can spend on the app each day.
+          Saved preference only; daily app usage is not currently limited.
         </p>
       </motion.div>
 
@@ -119,7 +146,7 @@ const ParentalControlsComponent = () => {
           </div>
         </div>
         <p className="text-sm text-gray-600 dark:text-gray-400">
-          Restrict app access outside these hours.
+          Saved preference only; app access is not currently blocked outside these hours.
         </p>
       </motion.div>
 
@@ -151,7 +178,7 @@ const ParentalControlsComponent = () => {
           ))}
         </div>
         <p className="text-sm text-gray-600 dark:text-gray-400">
-          Filter out inappropriate content for your child.
+          Saved preference only; these filters are not currently applied to app content.
         </p>
       </motion.div>
 
@@ -163,8 +190,13 @@ const ParentalControlsComponent = () => {
         onClick={saveSettings}
         className="w-full py-3 bg-purple-600 text-white rounded-xl font-semibold flex items-center justify-center gap-2 hover:bg-purple-700 transition-colors"
       >
-        <FaSave /> Save Parental Controls
+        <FaSave /> Save Preferences
       </motion.button>
+      {saveMessage && (
+        <p role="status" className="text-sm text-gray-600 dark:text-gray-300" aria-live="polite">
+          {saveMessage}
+        </p>
+      )}
     </motion.div>
   );
 };

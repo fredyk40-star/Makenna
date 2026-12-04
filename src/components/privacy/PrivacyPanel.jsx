@@ -21,13 +21,17 @@ const PrivacyPanel = () => {
       setMessage('Type DELETE exactly to confirm.');
       return;
     }
-    const result = await PrivacyService.deleteAll();
-    setPreview(PrivacyService.getDeletionPreview());
-    setConfirmation('');
-    const cloudNote = result.cloudFailed > 0
-      ? ` ${result.cloudFailed} cloud deletion(s) still need a signed-in device or developer session.`
-      : '';
-    setMessage(`Erased ${result.keysDeleted} local data item(s) and ${result.children} child profile(s).${cloudNote} Reload the app to finish.`);
+    try {
+      const result = await PrivacyService.deleteAll();
+      setPreview(PrivacyService.getDeletionPreview());
+      setConfirmation('');
+      const cloudNote = result.cloudFailed > 0
+        ? ` ${result.cloudFailed} cloud deletion(s) still need a signed-in device or developer session.`
+        : '';
+      setMessage(`Erased ${result.keysDeleted} local data item(s) and ${result.children} child profile(s).${cloudNote} Reload the app to finish.`);
+    } catch (error) {
+      setMessage(`Could not delete all data: ${error.message}`);
+    }
   };
 
   return (
