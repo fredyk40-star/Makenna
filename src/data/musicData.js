@@ -363,15 +363,19 @@ export const MUSIC_LIBRARY = [
     id: 'national-anthem',
     title: 'Ghana National Anthem',
     category: 'ghana',
-    description: 'Sing Ghana\'s beautiful national song!',
+    description: 'Ghana\'s national anthem in its English lyrics.',
     icon: '🇬🇭',
     lyrics: [
-      { words: 'God bless our homeland Ghana', timing: 0 },
-      { words: 'Raise high the flag of Ghana', timing: 4 },
-      { words: 'Proud and free, we sing your name', timing: 8 },
-      { words: 'Ghana, Ghana, we love you!', timing: 12 }
+      { words: 'God bless our motherland Ghana', timing: 0 },
+      { words: 'And make our nation great and strong,', timing: 4 },
+      { words: 'Bold to defend forever', timing: 8 },
+      { words: 'The cause of Freedom and of Right;', timing: 12 },
+      { words: 'Fill our hearts with true humility,', timing: 16 },
+      { words: 'Make us cherish fearless honesty,', timing: 20 },
+      { words: 'And help us to resist oppressors\' rule', timing: 24 },
+      { words: 'With all our will and might for evermore.', timing: 28 }
     ],
-    vocabWords: ['Ghana', 'homeland', 'flag', 'freedom', 'bless'],
+    vocabWords: ['motherland', 'nation', 'defend', 'freedom', 'right', 'humility', 'honesty', 'oppressors', 'might'],
     duration: 60,
     estimatedTime: 3
   },
@@ -379,15 +383,16 @@ export const MUSIC_LIBRARY = [
     id: 'national-pledge',
     title: 'Ghana National Pledge',
     category: 'ghana',
-    description: 'The pledge of loyalty to Ghana!',
+    description: 'Ghana\'s pledge of loyalty, beginning with "I Promise on My Honor."',
     icon: '🇬🇭',
     lyrics: [
-      { words: 'I promise to be faithful', timing: 0 },
-      { words: 'To the Republic of Ghana', timing: 4 },
-      { words: 'To do my duty to my nation', timing: 8 },
-      { words: 'And to uphold her name!', timing: 12 }
+      { words: 'I promise on my honor to be faithful and loyal to Ghana my motherland', timing: 0 },
+      { words: 'I pledge myself to the service of Ghana with all my strength and with all my heart', timing: 6 },
+      { words: 'I promise to hold in high esteem our heritage won for us through the blood and toil of our fathers', timing: 14 },
+      { words: 'And I pledge myself in all things to uphold and defend the good name of Ghana', timing: 24 },
+      { words: 'So help me God', timing: 34 }
     ],
-    vocabWords: ['promise', 'faithful', 'Ghana', 'duty', 'nation'],
+    vocabWords: ['honor', 'faithful', 'loyal', 'motherland', 'service', 'strength', 'heritage', 'toil', 'uphold', 'defend'],
     duration: 45,
     estimatedTime: 3
   },
