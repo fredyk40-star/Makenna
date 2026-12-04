@@ -4,6 +4,8 @@ const mocks = vi.hoisted(() => ({
   store: {
     findLearningVideo: vi.fn(),
     upsertLearningVideo: vi.fn(),
+    deleteLearningVideoThumbnail: vi.fn(),
+    saveLearningVideoThumbnail: vi.fn(),
   },
 }));
 

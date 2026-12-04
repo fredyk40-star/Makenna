@@ -157,6 +157,7 @@ CREATE TABLE IF NOT EXISTS learning_videos (
   storage_path VARCHAR(512) NULL,
   captions_url TEXT NULL,
   thumbnail_url TEXT NULL,
+  thumbnail_generated TINYINT(1) NOT NULL DEFAULT 0,
   content_type VARCHAR(32) NULL,
   file_size BIGINT UNSIGNED NULL,
   published TINYINT(1) NOT NULL DEFAULT 1,
@@ -169,6 +170,9 @@ ALTER TABLE learning_videos
 
 ALTER TABLE learning_videos
   ADD COLUMN IF NOT EXISTS thumbnail_url TEXT NULL;
+
+ALTER TABLE learning_videos
+  ADD COLUMN IF NOT EXISTS thumbnail_generated TINYINT(1) NOT NULL DEFAULT 0;
 
 ALTER TABLE learning_videos
   ADD COLUMN IF NOT EXISTS content_type VARCHAR(32) NULL;
@@ -198,6 +202,12 @@ CREATE TABLE IF NOT EXISTS learning_video_chunks (
   created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   PRIMARY KEY (video_id, chunk_index),
   KEY idx_learning_video_chunks_created_at (created_at)
+);
+
+CREATE TABLE IF NOT EXISTS learning_video_thumbnails (
+  video_id CHAR(36) NOT NULL PRIMARY KEY,
+  thumbnail_data MEDIUMBLOB NOT NULL,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
 );
 
 CREATE INDEX IF NOT EXISTS idx_developer_trash_deleted_at

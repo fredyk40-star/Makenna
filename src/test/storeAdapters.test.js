@@ -290,6 +290,7 @@ describe('TiDB adapter SQL generation', () => {
       }),
     };
     const transactionalStore = createTiDBStore({ getConnection: async () => connection });
+    const thumbnail = Buffer.from([0xff, 0xd8, 0xff, 0x00, 0xff, 0xd9]);
     const completed = await transactionalStore.completeLearningVideoUpload(
       '123e4567-e89b-42d3-a456-426614174000',
       {
@@ -301,11 +302,44 @@ describe('TiDB adapter SQL generation', () => {
         file_size: 3,
         published: true,
       },
+      thumbnail,
     );
 
     expect(completed).toBe(true);
     expect(connection.query.mock.calls[2][0]).toContain('INSERT INTO ??');
-    expect(connection.query.mock.calls[3][0]).toContain('DELETE FROM learning_video_uploads');
+    expect(connection.query.mock.calls[3][0]).toContain('INSERT INTO learning_video_thumbnails');
+    expect(connection.query.mock.calls[3][1]).toContain(thumbnail);
+    expect(connection.query.mock.calls[4][0]).toContain('DELETE FROM learning_video_uploads');
+    expect(connection.commit).toHaveBeenCalledOnce();
+    expect(connection.release).toHaveBeenCalledOnce();
+  });
+
+  it('stores a backfilled thumbnail and marks the video in the same TiDB transaction', async () => {
+    const connection = {
+      beginTransaction: vi.fn(),
+      commit: vi.fn(),
+      rollback: vi.fn(),
+      release: vi.fn(),
+      query: vi.fn(async (sql) => {
+        if (sql.startsWith('SELECT source_type')) {
+          return [[{ source_type: 'upload', thumbnail_url: null }], []];
+        }
+        return [{ affectedRows: 1 }, []];
+      }),
+    };
+    const store = createTiDBStore({ getConnection: async () => connection });
+    const thumbnail = Buffer.from([0xff, 0xd8, 0xff, 0x00, 0xff, 0xd9]);
+    const saved = await store.saveLearningVideoThumbnail(
+      '123e4567-e89b-42d3-a456-426614174000',
+      thumbnail,
+      '2026-12-04T00:00:00.000Z',
+    );
+
+    expect(saved).toBe(true);
+    expect(connection.query.mock.calls[0][0]).toContain('FOR UPDATE');
+    expect(connection.query.mock.calls[1][0]).toContain('INSERT INTO learning_video_thumbnails');
+    expect(connection.query.mock.calls[1][1]).toContain(thumbnail);
+    expect(connection.query.mock.calls[2][0]).toContain('thumbnail_generated = 1');
     expect(connection.commit).toHaveBeenCalledOnce();
     expect(connection.release).toHaveBeenCalledOnce();
   });

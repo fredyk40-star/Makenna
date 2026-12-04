@@ -47,8 +47,10 @@ const COLUMNS = {
   ]),
   learning_videos: new Set([
     'id', 'title', 'description', 'category', 'source_type', 'video_url',
-    'storage_path', 'captions_url', 'thumbnail_url', 'content_type', 'file_size', 'published', 'created_at', 'updated_at',
+    'storage_path', 'captions_url', 'thumbnail_url', 'thumbnail_generated',
+    'content_type', 'file_size', 'published', 'created_at', 'updated_at',
   ]),
+  learning_video_thumbnails: new Set(['video_id', 'thumbnail_data', 'created_at']),
   learning_video_uploads: new Set(['id', 'content_type', 'file_size', 'total_chunks', 'created_at', 'expires_at']),
   learning_video_chunks: new Set(['video_id', 'chunk_index', 'chunk_data', 'created_at']),
 };
@@ -440,6 +442,30 @@ export function createTiDBStore(poolOverride = null) {
     findLearningVideo: async (id) => (await selectRows('learning_videos', [
       { column: 'id', value: id },
     ], { limit: 1 }))[0] || null,
+    findLearningVideoThumbnail: async (id) => (await selectRows('learning_video_thumbnails', [
+      { column: 'video_id', value: id },
+    ], { columns: ['thumbnail_data'], limit: 1 }))[0] || null,
+    deleteLearningVideoThumbnail: async (id) => {
+      await deleteRows('learning_video_thumbnails', [{ column: 'video_id', value: id }]);
+    },
+    saveLearningVideoThumbnail: async (id, thumbnailData, createdAt) => withTransaction(async (connection) => {
+      const [videos] = await connection.query(
+        'SELECT source_type, thumbnail_url FROM learning_videos WHERE id = ? FOR UPDATE',
+        [id],
+      );
+      const video = videos[0];
+      if (!video || video.source_type !== 'upload' || video.thumbnail_url) return false;
+      await connection.query(
+        'INSERT INTO learning_video_thumbnails (video_id, thumbnail_data, created_at) VALUES (?, ?, ?) '
+          + 'ON DUPLICATE KEY UPDATE thumbnail_data = ?, created_at = ?',
+        [id, thumbnailData, createdAt, thumbnailData, createdAt],
+      );
+      const [result] = await connection.query(
+        'UPDATE learning_videos SET thumbnail_generated = 1, updated_at = ? WHERE id = ?',
+        [createdAt, id],
+      );
+      return (result.affectedRows || 0) > 0;
+    }),
     listLearningVideos: async () => selectRows('learning_videos', [], { orderBy: 'created_at' }),
     upsertLearningVideo: async (row) => upsertRows('learning_videos', [row], ['id']),
     createLearningVideoUpload: async (row) => insertRow('learning_video_uploads', row),
@@ -489,7 +515,7 @@ export function createTiDBStore(poolOverride = null) {
       );
       return rows;
     },
-    completeLearningVideoUpload: async (id, row) => withTransaction(async (connection) => {
+    completeLearningVideoUpload: async (id, row, thumbnailData = null) => withTransaction(async (connection) => {
       const [uploads] = await connection.query(
         'SELECT content_type, file_size, total_chunks, expires_at FROM learning_video_uploads WHERE id = ? FOR UPDATE',
         [id],
@@ -519,6 +545,13 @@ export function createTiDBStore(poolOverride = null) {
         + `ON DUPLICATE KEY UPDATE ${updateColumns.map(() => '?? = ?').join(', ')}`;
       const updateValues = updateColumns.flatMap(column => [column, valueByColumn.get(column) ?? null]);
       await connection.query(sql, ['learning_videos', ...columns, ...values, ...updateValues]);
+      if (thumbnailData) {
+        await connection.query(
+          'INSERT INTO learning_video_thumbnails (video_id, thumbnail_data, created_at) VALUES (?, ?, ?) '
+            + 'ON DUPLICATE KEY UPDATE thumbnail_data = ?, created_at = ?',
+          [id, thumbnailData, row.created_at, thumbnailData, row.created_at],
+        );
+      }
       await connection.query('DELETE FROM learning_video_uploads WHERE id = ?', [id]);
       return true;
     }),

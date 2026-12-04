@@ -3,11 +3,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   postApi: vi.fn(),
   getSessionToken: vi.fn(() => 'developer-session'),
+  createVideoThumbnail: vi.fn(async () => 'generated-jpeg-base64'),
 }));
 
 vi.mock('./ChildAccountService', () => ({ postApi: mocks.postApi }));
 vi.mock('./DeveloperService', () => ({
   DeveloperService: { getSessionToken: mocks.getSessionToken },
+}));
+vi.mock('../utils/videoThumbnail', () => ({
+  createVideoThumbnail: mocks.createVideoThumbnail,
 }));
 
 const { LearningVideoService } = await import('./LearningVideoService');
@@ -60,6 +64,30 @@ describe('LearningVideoService uploads', () => {
       thumbnailUrl: 'https://cdn.example.test/first-sounds.jpg',
     });
     expect(calls.every(body => body.developerToken === 'developer-session')).toBe(true);
+    expect(mocks.createVideoThumbnail).not.toHaveBeenCalled();
+  });
+
+  it('creates a thumbnail before uploading when no custom thumbnail was supplied', async () => {
+    mocks.postApi.mockImplementation(async (_endpoint, body) => {
+      if (body.action === 'request_upload') {
+        return { success: true, id: uploadId, chunkBytes: 1024 * 1024, totalChunks: 1 };
+      }
+      if (body.action === 'save') return { success: true, video: { id: uploadId } };
+      return { success: true };
+    });
+    const file = videoFile(2);
+
+    await LearningVideoService.uploadVideo({
+      file,
+      title: 'First sounds',
+      description: '',
+      category: 'Alphabet',
+      captionsUrl: '',
+    });
+
+    expect(mocks.createVideoThumbnail).toHaveBeenCalledWith(file);
+    const saveRequest = mocks.postApi.mock.calls.find(([, body]) => body.action === 'save');
+    expect(saveRequest[1].video.thumbnailBase64).toBe('generated-jpeg-base64');
   });
 
   it('cancels the TiDB upload session if sending a chunk fails', async () => {

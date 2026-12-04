@@ -11,6 +11,9 @@ const store = vi.hoisted(() => ({
   saveLearningVideoChunk: vi.fn(),
   getLearningVideoChunkSizes: vi.fn(),
   completeLearningVideoUpload: vi.fn(),
+  findLearningVideoThumbnail: vi.fn(),
+  deleteLearningVideoThumbnail: vi.fn(),
+  saveLearningVideoThumbnail: vi.fn(),
   deleteLearningVideoUpload: vi.fn(),
   deleteLearningVideoChunks: vi.fn(),
 }));
@@ -192,12 +195,38 @@ describe('learning videos API', () => {
     expect(res.body.video.thumbnailUrl).toBe('https://cdn.example/updated.jpg');
   });
 
-  it('preserves an existing thumbnail when older clients omit the optional field', async () => {
+  it('saves a generated thumbnail for an older uploaded video', async () => {
+    const id = '123e4567-e89b-42d3-a456-426614174000';
+    const thumbnail = Buffer.from([0xff, 0xd8, 0xff, 0x00, 0xff, 0xd9]);
+    store.findLearningVideo
+      .mockResolvedValueOnce({ id, source_type: 'upload', thumbnail_url: null, thumbnail_generated: 0 })
+      .mockResolvedValueOnce({ id, source_type: 'upload', thumbnail_url: null, thumbnail_generated: 1 });
+    store.saveLearningVideoThumbnail.mockResolvedValue(true);
+    const res = makeResponse();
+
+    await handler(request('POST', {
+      action: 'generate_thumbnail',
+      developerToken: 'valid',
+      id,
+      thumbnailBase64: thumbnail.toString('base64'),
+    }), res);
+
+    expect(store.saveLearningVideoThumbnail).toHaveBeenCalledWith(
+      id,
+      thumbnail,
+      expect.any(String),
+    );
+    expect(res.body.video.thumbnailUrl).toBe(`/api/learning-video-thumbnail?id=${id}`);
+    expect(res.body.video.thumbnailGenerated).toBe(true);
+  });
+
+  it('preserves an existing generated thumbnail when older clients omit the optional field', async () => {
     store.findLearningVideo.mockResolvedValue({
       id: '123e4567-e89b-42d3-a456-426614174000',
       source_type: 'url',
       video_url: 'https://youtu.be/abcdefghijk',
-      thumbnail_url: 'https://cdn.example/existing.jpg',
+      thumbnail_url: null,
+      thumbnail_generated: 1,
     });
     const res = makeResponse();
 
@@ -213,8 +242,38 @@ describe('learning videos API', () => {
     }), res);
 
     expect(store.upsertLearningVideo).toHaveBeenCalledWith(expect.objectContaining({
-      thumbnail_url: 'https://cdn.example/existing.jpg',
+      thumbnail_url: null,
+      thumbnail_generated: 1,
     }));
+    expect(store.deleteLearningVideoThumbnail).not.toHaveBeenCalled();
+  });
+
+  it('replaces a generated poster with a custom thumbnail URL', async () => {
+    store.findLearningVideo.mockResolvedValue({
+      id: '123e4567-e89b-42d3-a456-426614174000',
+      source_type: 'upload',
+      video_url: '/api/learning-video-media?id=123e4567-e89b-42d3-a456-426614174000',
+      thumbnail_generated: 1,
+    });
+    const res = makeResponse();
+
+    await handler(request('POST', {
+      action: 'update',
+      developerToken: 'valid',
+      id: '123e4567-e89b-42d3-a456-426614174000',
+      video: {
+        title: 'Updated lesson',
+        description: '',
+        category: 'Alphabet',
+        thumbnailUrl: 'https://cdn.example/custom.jpg',
+      },
+    }), res);
+
+    expect(store.upsertLearningVideo).toHaveBeenCalledWith(expect.objectContaining({
+      thumbnail_url: 'https://cdn.example/custom.jpg',
+      thumbnail_generated: 0,
+    }));
+    expect(store.deleteLearningVideoThumbnail).toHaveBeenCalledWith('123e4567-e89b-42d3-a456-426614174000');
   });
 
   it('creates an ID for hosted videos when the developer form does not provide one', async () => {
@@ -279,6 +338,24 @@ describe('learning videos API', () => {
     );
   });
 
+  it('rejects generated thumbnail data that is not a valid bounded JPEG', async () => {
+    const res = makeResponse();
+
+    await handler(request('POST', {
+      action: 'save',
+      developerToken: 'valid',
+      video: {
+        id: '123e4567-e89b-42d3-a456-426614174000',
+        title: 'Bad generated thumbnail',
+        sourceType: 'upload',
+        thumbnailBase64: Buffer.from('not a jpeg').toString('base64'),
+      },
+    }), res);
+
+    expect(res.statusCode).toBe(400);
+    expect(store.completeLearningVideoUpload).not.toHaveBeenCalled();
+  });
+
   it('rejects invalid chunk sizes and oversized uploads', async () => {
     const invalidChunk = makeResponse();
     await handler(request('POST', {
@@ -305,6 +382,7 @@ describe('learning videos API', () => {
 
   it('finalizes a complete TiDB chunk upload as a first-party media URL', async () => {
     const res = makeResponse();
+    const thumbnail = Buffer.from([0xff, 0xd8, 0xff, 0x00, 0xff, 0xd9]);
     await handler(request('POST', {
       action: 'save',
       developerToken: 'valid',
@@ -312,6 +390,7 @@ describe('learning videos API', () => {
         id: '123e4567-e89b-42d3-a456-426614174000',
         title: 'Uploaded lesson',
         sourceType: 'upload',
+        thumbnailBase64: thumbnail.toString('base64'),
       },
     }), res);
 
@@ -322,8 +401,12 @@ describe('learning videos API', () => {
         video_url: '/api/learning-video-media?id=123e4567-e89b-42d3-a456-426614174000',
         content_type: 'video/mp4',
         file_size: 3,
+        thumbnail_generated: 1,
       }),
+      thumbnail,
     );
     expect(res.body.video.videoUrl).toBe('/api/learning-video-media?id=123e4567-e89b-42d3-a456-426614174000');
+    expect(res.body.video.thumbnailUrl).toBe('/api/learning-video-thumbnail?id=123e4567-e89b-42d3-a456-426614174000');
+    expect(res.body.video.thumbnailGenerated).toBe(true);
   });
 });

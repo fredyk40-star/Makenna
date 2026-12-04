@@ -19,6 +19,21 @@ const getSafeHttpsUrl = (value) => {
 };
 
 export const getVideoThumbnail = (videoUrl, thumbnailUrl = '') => {
+  if (typeof thumbnailUrl === 'string' && thumbnailUrl.startsWith('/')) {
+    try {
+      const localUrl = new URL(thumbnailUrl, 'https://makenna.local');
+      const id = localUrl.searchParams.get('id');
+      if (localUrl.origin === 'https://makenna.local'
+        && localUrl.pathname === '/api/learning-video-thumbnail'
+        && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id || '')
+        && [...localUrl.searchParams.keys()].length === 1) {
+        return `${localUrl.pathname}?id=${id}`;
+      }
+    } catch {
+      return null;
+    }
+  }
+
   const suppliedUrl = getSafeHttpsUrl(thumbnailUrl);
   if (suppliedUrl) return suppliedUrl;
 

@@ -1,5 +1,6 @@
 import { postApi } from './ChildAccountService';
 import { DeveloperService } from './DeveloperService';
+import { createVideoThumbnail } from '../utils/videoThumbnail';
 
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 const CHUNK_BYTES = 1024 * 1024;
@@ -59,6 +60,14 @@ export class LearningVideoService {
     if (file.size <= 0 || file.size > MAX_UPLOAD_BYTES) {
       throw new Error('Video files must be 20 MB or smaller.');
     }
+    let thumbnailBase64 = '';
+    if (!thumbnailUrl) {
+      try {
+        thumbnailBase64 = await createVideoThumbnail(file);
+      } catch (thumbnailError) {
+        throw new Error(`Could not create a thumbnail from this video. Add an HTTPS thumbnail URL or choose another video. ${thumbnailError.message}`);
+      }
+    }
 
     const upload = await postVideoAction('request_upload', {
       contentType: file.type,
@@ -87,6 +96,7 @@ export class LearningVideoService {
           category,
           captionsUrl,
           thumbnailUrl,
+          thumbnailBase64,
           sourceType: 'upload',
         },
       });
@@ -106,6 +116,11 @@ export class LearningVideoService {
       id,
       video: { title, description, category, captionsUrl, thumbnailUrl },
     });
+    return data.video;
+  }
+
+  static async generateVideoThumbnail(id, thumbnailBase64) {
+    const data = await postVideoAction('generate_thumbnail', { id, thumbnailBase64 });
     return data.video;
   }
 

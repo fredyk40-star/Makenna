@@ -4,6 +4,7 @@ import { verifySessionToken } from './_lib/developer-auth.js';
 import { HttpError, json, readBody, requirePost, withErrors } from './_lib/http.js';
 
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+const MAX_THUMBNAIL_BYTES = 128 * 1024;
 const CHUNK_BYTES = 1024 * 1024;
 const MIME_TYPES = new Set(['video/mp4', 'video/webm']);
 const CATEGORIES = new Set([
@@ -73,17 +74,38 @@ const validateThumbnailUrl = (value) => {
   return url.toString();
 };
 
-const toPublicVideo = (row) => ({
-  id: row.id,
-  title: row.title,
-  description: row.description || '',
-  category: row.category || 'General',
-  sourceType: row.source_type,
-  videoUrl: row.video_url,
-  captionsUrl: row.captions_url || '',
-  thumbnailUrl: row.thumbnail_url || '',
-  createdAt: row.created_at,
-});
+const decodeThumbnail = (value) => {
+  const encoded = textField(value, 'Generated thumbnail', Math.ceil(MAX_THUMBNAIL_BYTES * 4 / 3), true);
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) {
+    throw new HttpError(400, 'The generated thumbnail is invalid.');
+  }
+  const image = Buffer.from(encoded, 'base64');
+  if (image.length < 4 || image.length > MAX_THUMBNAIL_BYTES
+    || image.toString('base64') !== encoded
+    || image[0] !== 0xff || image[1] !== 0xd8 || image[2] !== 0xff
+    || image[image.length - 2] !== 0xff || image[image.length - 1] !== 0xd9) {
+    throw new HttpError(400, 'The generated thumbnail must be a small JPEG image.');
+  }
+  return image;
+};
+
+const isGeneratedThumbnail = (row) => row.thumbnail_generated === true || row.thumbnail_generated === 1;
+
+const toPublicVideo = (row) => {
+  const thumbnailGenerated = isGeneratedThumbnail(row);
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description || '',
+    category: row.category || 'General',
+    sourceType: row.source_type,
+    videoUrl: row.video_url,
+    captionsUrl: row.captions_url || '',
+    thumbnailUrl: row.thumbnail_url || (thumbnailGenerated ? `/api/learning-video-thumbnail?id=${row.id}` : ''),
+    thumbnailGenerated,
+    createdAt: row.created_at,
+  };
+};
 
 const handler = async (req, res) => {
   if (req.method === 'GET') {
@@ -167,6 +189,27 @@ const handler = async (req, res) => {
     return json(res, 200, { success: true });
   }
 
+  if (body.action === 'generate_thumbnail') {
+    const id = textField(body.id, 'Video ID', 36, true);
+    if (!UUID_PATTERN.test(id)) throw new HttpError(400, 'Invalid video identifier.');
+    const thumbnailData = decodeThumbnail(body.thumbnailBase64);
+    const store = requireTiDBVideoStore();
+    const current = await store.findLearningVideo(id);
+    if (!current || current.source_type !== 'upload') {
+      throw new HttpError(404, 'Uploaded video not found.');
+    }
+    if (current.thumbnail_url) {
+      return json(res, 200, { success: true, video: toPublicVideo(current) });
+    }
+
+    const saved = await store.saveLearningVideoThumbnail(id, thumbnailData, new Date().toISOString());
+    const video = await store.findLearningVideo(id);
+    if (!saved && !isGeneratedThumbnail(video || {})) {
+      throw new HttpError(409, 'The thumbnail could not be saved. Refresh the video list and try again.');
+    }
+    return json(res, 200, { success: true, video: toPublicVideo(video) });
+  }
+
   if (body.action === 'save') {
     const video = body.video || {};
     const sourceType = video.sourceType;
@@ -186,6 +229,11 @@ const handler = async (req, res) => {
     const category = CATEGORIES.has(video.category) ? video.category : 'General';
     const captionsUrl = video.captionsUrl ? textField(video.captionsUrl, 'Captions URL', 2048) : '';
     const thumbnailUrl = validateThumbnailUrl(video.thumbnailUrl);
+    const hasThumbnailBase64 = video.thumbnailBase64 !== undefined && video.thumbnailBase64 !== '';
+    if (hasThumbnailBase64 && (sourceType !== 'upload' || thumbnailUrl)) {
+      throw new HttpError(400, 'Generated thumbnails are only accepted for uploads without a custom thumbnail.');
+    }
+    const thumbnailData = hasThumbnailBase64 ? decodeThumbnail(video.thumbnailBase64) : null;
     if (captionsUrl) {
       let captions;
       try {
@@ -229,6 +277,7 @@ const handler = async (req, res) => {
       storage_path: storagePath,
       captions_url: captionsUrl || null,
       thumbnail_url: thumbnailUrl || null,
+      thumbnail_generated: thumbnailData ? 1 : 0,
       content_type: contentType,
       file_size: fileSize,
       published: true,
@@ -236,7 +285,7 @@ const handler = async (req, res) => {
       updated_at: now,
     };
     if (sourceType === 'upload') {
-      const completed = await store.completeLearningVideoUpload(id, row);
+      const completed = await store.completeLearningVideoUpload(id, row, thumbnailData);
       if (!completed) throw new HttpError(400, 'The video upload is incomplete. Please try again.');
     } else {
       await store.upsertLearningVideo(row);
@@ -259,6 +308,7 @@ const handler = async (req, res) => {
     const thumbnailUrl = Object.prototype.hasOwnProperty.call(video, 'thumbnailUrl')
       ? validateThumbnailUrl(video.thumbnailUrl)
       : current.thumbnail_url || '';
+    const thumbnailGenerated = isGeneratedThumbnail(current) && !thumbnailUrl;
     if (captionsUrl) {
       let captions;
       try {
@@ -281,9 +331,11 @@ const handler = async (req, res) => {
       category: video.category,
       captions_url: captionsUrl || null,
       thumbnail_url: thumbnailUrl || null,
+      thumbnail_generated: thumbnailGenerated ? 1 : 0,
       updated_at: new Date().toISOString(),
     };
     await store.upsertLearningVideo(row);
+    if (!thumbnailGenerated) await store.deleteLearningVideoThumbnail(id);
     return json(res, 200, { success: true, video: toPublicVideo(row) });
   }
 
@@ -293,6 +345,7 @@ const handler = async (req, res) => {
     const store = requireTiDBVideoStore();
     const video = await store.findLearningVideo(id);
     if (!video) throw new HttpError(404, 'Video not found.');
+    await store.deleteLearningVideoThumbnail(id);
     await store.deleteLearningVideoChunks(id);
     await store.deleteLearningVideo(id);
     return json(res, 200, { success: true });

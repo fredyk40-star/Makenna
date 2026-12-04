@@ -8,6 +8,7 @@ import { FaUser, FaTrash, FaUndo, FaDownload, FaStar, FaChartBar, FaDatabase, Fa
 import appMetadata from '../../../package.json';
 import { LearningVideoService } from '../../services/LearningVideoService';
 import { getVideoThumbnail } from '../../utils/videoPlayback';
+import { createVideoThumbnailFromUrl } from '../../utils/videoThumbnail';
 
 const isDirectVideoUrl = (value) => {
   try {
@@ -109,6 +110,7 @@ const DeveloperDashboard = () => {
   const [tempPasswordResult, setTempPasswordResult] = useState('');
   const [tempSending, setTempSending] = useState(false);
   const [learningVideos, setLearningVideos] = useState([]);
+  const thumbnailBackfillsRef = useRef(new Set());
   const [videoForm, setVideoForm] = useState({
     title: '',
     description: '',
@@ -127,7 +129,11 @@ const DeveloperDashboard = () => {
   const [previewVideo, setPreviewVideo] = useState(null);
   const videoFormRef = useRef(null);
   const supportsVideoCaptions = videoForm.sourceType === 'upload' || isDirectVideoUrl(videoForm.videoUrl);
-  const thumbnailPreviewUrl = getVideoThumbnail(videoForm.videoUrl, videoForm.thumbnailUrl);
+  const editedVideo = learningVideos.find(video => video.id === editingVideoId);
+  const thumbnailPreviewUrl = getVideoThumbnail(
+    videoForm.videoUrl,
+    videoForm.thumbnailUrl || (editedVideo?.thumbnailGenerated ? editedVideo.thumbnailUrl : ''),
+  );
 
   const loadBackups = useCallback(async () => {
     try {
@@ -258,7 +264,41 @@ const DeveloperDashboard = () => {
     setVideoLoading(true);
     setVideoError('');
     try {
-      setLearningVideos(await LearningVideoService.getDeveloperVideos());
+      const videos = await LearningVideoService.getDeveloperVideos();
+      setLearningVideos(videos);
+
+      const missingThumbnails = videos.filter(video => (
+        video.sourceType === 'upload' && !video.thumbnailUrl && !video.thumbnailGenerated
+      ));
+      if (missingThumbnails.length) {
+        setVideoMessage(`Creating thumbnails for ${missingThumbnails.length} older upload${missingThumbnails.length === 1 ? '' : 's'}…`);
+        const backfillMissingThumbnails = async () => {
+          let generatedCount = 0;
+          const failures = [];
+          for (const video of missingThumbnails) {
+            if (thumbnailBackfillsRef.current.has(video.id)) continue;
+            thumbnailBackfillsRef.current.add(video.id);
+            try {
+              const thumbnailBase64 = await createVideoThumbnailFromUrl(video.videoUrl);
+              const savedVideo = await LearningVideoService.generateVideoThumbnail(video.id, thumbnailBase64);
+              generatedCount += 1;
+              setLearningVideos(current => current.map(item => (
+                item.id === savedVideo.id ? savedVideo : item
+              )));
+            } catch (thumbnailError) {
+              failures.push(`${video.title}: ${thumbnailError.message}`);
+            } finally {
+              thumbnailBackfillsRef.current.delete(video.id);
+            }
+          }
+          if (failures.length) {
+            setVideoMessage(`Some older uploads need a manual thumbnail URL. ${failures.join(' ')}`);
+          } else if (generatedCount) {
+            setVideoMessage('Thumbnails were created for older uploaded videos.');
+          }
+        };
+        void backfillMissingThumbnails();
+      }
     } catch (loadError) {
       setVideoError(loadError.message || 'The video library could not be loaded.');
     } finally {
@@ -342,7 +382,7 @@ const DeveloperDashboard = () => {
       sourceType: video.sourceType,
       videoUrl: video.sourceType === 'url' ? video.videoUrl : '',
       captionsUrl: video.captionsUrl || '',
-      thumbnailUrl: video.thumbnailUrl || '',
+      thumbnailUrl: video.thumbnailGenerated ? '' : video.thumbnailUrl || '',
     });
     setVideoFile(null);
     videoFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1612,6 +1652,11 @@ const DeveloperDashboard = () => {
               <span className="block text-xs text-gray-400">
                 YouTube thumbnails are added automatically. Use an HTTPS image link for other videos.
               </span>
+              {editedVideo?.thumbnailGenerated && !videoForm.thumbnailUrl && (
+                <span className="block text-xs text-green-300">
+                  A thumbnail was automatically captured from this uploaded video.
+                </span>
+              )}
             </label>
             {thumbnailPreviewUrl && (
               <div className="max-w-sm space-y-2">
