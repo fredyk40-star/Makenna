@@ -210,6 +210,28 @@ CREATE TABLE IF NOT EXISTS learning_video_thumbnails (
   created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
 );
 
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  endpoint_hash CHAR(64) NOT NULL PRIMARY KEY,
+  child_id VARCHAR(32) NOT NULL,
+  endpoint TEXT NOT NULL,
+  p256dh VARCHAR(256) NOT NULL,
+  auth VARCHAR(256) NOT NULL,
+  preferences JSON NOT NULL,
+  last_reminder_at DATETIME(6) NULL,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  KEY idx_push_subscriptions_child (child_id)
+);
+
+CREATE TABLE IF NOT EXISTS push_delivery_events (
+  event_id VARCHAR(128) NOT NULL,
+  endpoint_hash CHAR(64) NOT NULL,
+  child_id VARCHAR(32) NOT NULL,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (event_id, endpoint_hash),
+  KEY idx_push_delivery_events_created (created_at)
+);
+
 CREATE INDEX IF NOT EXISTS idx_developer_trash_deleted_at
   ON developer_trash (deleted_at DESC);
 

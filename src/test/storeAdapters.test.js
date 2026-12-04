@@ -19,6 +19,7 @@ const createFakeSupabaseClient = () => {
     is: vi.fn(() => api),
     in: vi.fn(() => api),
     gte: vi.fn(() => api),
+    lt: vi.fn(() => api),
     limit: vi.fn(() => api),
     order: vi.fn(() => api),
     insert: vi.fn(() => api),
@@ -140,6 +141,34 @@ describe('Supabase adapter', () => {
       { onConflict: 'child_id,operation_id' },
     );
   });
+
+  it('stores push subscriptions through the server-only table contract', async () => {
+    const store = createSupabaseStore(adapterState.supabaseClient);
+    await store.upsertPushSubscription({
+      endpoint_hash: 'hash',
+      child_id: 'kid12345678',
+      endpoint: 'https://fcm.googleapis.com/fcm/send/token',
+      p256dh: 'public',
+      auth: 'auth',
+      preferences: { videos: true },
+    });
+
+    expect(adapterState.supabaseClient.from).toHaveBeenCalledWith('push_subscriptions');
+    expect(adapterState.supabaseApi.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ endpoint_hash: 'hash', child_id: 'kid12345678' }),
+      { onConflict: 'endpoint_hash' },
+    );
+  });
+
+  it('treats a duplicate push delivery claim as already delivered', async () => {
+    adapterState.supabaseApi.insert.mockImplementationOnce(async () => ({
+      error: { code: '23505', message: 'duplicate' },
+    }));
+    const store = createSupabaseStore(adapterState.supabaseClient);
+
+    await expect(store.claimPushDelivery('event', 'hash', 'kid12345678', '2026-12-01T00:00:00.000Z'))
+      .resolves.toBe(false);
+  });
 });
 
 describe('TiDB adapter SQL generation', () => {
@@ -179,6 +208,30 @@ describe('TiDB adapter SQL generation', () => {
     expect(params).toContain("Ama'); DROP TABLE child_accounts; --");
     expect(sql).not.toContain('DROP TABLE');
     expect(sql).not.toContain('{"books":3}');
+  });
+
+  it('persists push preferences as bound JSON and claims a delivery with bound values', async () => {
+    const tidbStore = store();
+    const preferences = { videos: true, reminders: false };
+    await tidbStore.upsertPushSubscription({
+      endpoint_hash: 'hash',
+      child_id: 'kid12345678',
+      endpoint: 'https://fcm.googleapis.com/fcm/send/token',
+      p256dh: 'public',
+      auth: 'auth',
+      preferences,
+      created_at: '2026-12-01T00:00:00.000Z',
+      updated_at: '2026-12-01T00:00:00.000Z',
+    });
+    await tidbStore.claimPushDelivery('event', 'hash', 'kid12345678', '2026-12-01T00:00:00.000Z');
+
+    expect(adapterState.queries[0].sql).toContain('INSERT INTO ??');
+    expect(adapterState.queries[0].params).toContain(JSON.stringify(preferences));
+    expect(adapterState.queries[0].params).toContain('push_subscriptions');
+    expect(adapterState.queries[1]).toEqual({
+      sql: expect.stringContaining('INSERT IGNORE INTO push_delivery_events'),
+      params: ['event', 'hash', 'kid12345678', '2026-12-01T00:00:00.000Z'],
+    });
   });
 
   it('uses an atomic upsert for the shared rate limit', async () => {

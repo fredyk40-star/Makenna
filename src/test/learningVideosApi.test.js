@@ -17,6 +17,11 @@ const store = vi.hoisted(() => ({
   deleteLearningVideoUpload: vi.fn(),
   deleteLearningVideoChunks: vi.fn(),
 }));
+const push = vi.hoisted(() => ({
+  configured: false,
+  sendToAudience: vi.fn(),
+  notificationStore: { marker: 'notification-store' },
+}));
 
 vi.mock('../../api/_lib/video-store.js', () => ({
   requireTiDBVideoStore: () => store,
@@ -24,6 +29,13 @@ vi.mock('../../api/_lib/video-store.js', () => ({
 
 vi.mock('../../api/_lib/developer-auth.js', () => ({
   verifySessionToken: vi.fn(() => true),
+}));
+vi.mock('../../api/_lib/store.js', () => ({
+  requireStore: () => push.notificationStore,
+}));
+vi.mock('../../api/_lib/web-push.js', () => ({
+  isWebPushConfigured: () => push.configured,
+  sendPushToAudience: (...args) => push.sendToAudience(...args),
 }));
 
 const { verifySessionToken } = await import('../../api/_lib/developer-auth.js');
@@ -46,6 +58,7 @@ const request = (method, body = {}) => ({ method, body, headers: {} });
 
 beforeEach(() => {
   vi.clearAllMocks();
+  push.configured = false;
   verifySessionToken.mockReturnValue(true);
   store.findLearningVideoUpload.mockResolvedValue({
     id: '123e4567-e89b-42d3-a456-426614174000',
@@ -60,6 +73,30 @@ beforeEach(() => {
 });
 
 describe('learning videos API', () => {
+  it('sends a push event after a new hosted video is published', async () => {
+    push.configured = true;
+    store.findLearningVideo.mockResolvedValue(null);
+    const res = makeResponse();
+
+    await handler(request('POST', {
+      action: 'save',
+      developerToken: 'valid',
+      video: {
+        title: 'Letter sounds',
+        category: 'Alphabet',
+        sourceType: 'url',
+        videoUrl: 'https://youtu.be/abcdefghijk',
+      },
+    }), res);
+
+    expect(res.statusCode).toBe(201);
+    expect(push.sendToAudience).toHaveBeenCalledWith(
+      push.notificationStore,
+      'videos',
+      expect.objectContaining({ title: 'A new learning video!', url: '/videos' }),
+    );
+  });
+
   it('only exposes published videos to child clients', async () => {
     store.listLearningVideos.mockResolvedValue([
       {

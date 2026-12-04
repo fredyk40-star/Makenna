@@ -21,6 +21,7 @@ export default defineConfig({
         clientsClaim: true,
         skipWaiting: false,
         cleanupOutdatedCaches: true,
+        importScripts: ['/push-handler.js'],
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,mp3,ogg,wav,m4a}'],
         // Device startup images are large and only used by iOS at launch.
         // Full songs are cached only after playback is requested.

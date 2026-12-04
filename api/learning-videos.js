@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { requireTiDBVideoStore } from './_lib/video-store.js';
+import { requireStore } from './_lib/store.js';
 import { verifySessionToken } from './_lib/developer-auth.js';
 import { HttpError, json, readBody, requirePost, withErrors } from './_lib/http.js';
+import { isWebPushConfigured, sendPushToAudience } from './_lib/web-push.js';
 
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 const MAX_THUMBNAIL_BYTES = 128 * 1024;
@@ -224,6 +226,7 @@ const handler = async (req, res) => {
       throw new HttpError(400, 'Choose a video upload or a hosted video URL.');
     }
     const store = requireTiDBVideoStore();
+    const isNewVideo = !(await store.findLearningVideo(id));
     const title = textField(video.title, 'Title', 120, true);
     const description = textField(video.description, 'Description', 500);
     const category = CATEGORIES.has(video.category) ? video.category : 'General';
@@ -289,6 +292,19 @@ const handler = async (req, res) => {
       if (!completed) throw new HttpError(400, 'The video upload is incomplete. Please try again.');
     } else {
       await store.upsertLearningVideo(row);
+    }
+    if (isNewVideo && isWebPushConfigured()) {
+      try {
+        await sendPushToAudience(requireStore(), 'videos', {
+          id: `new_video_${id}`,
+          title: 'A new learning video!',
+          body: `${title} is ready to watch.`,
+          url: '/videos',
+          tag: `new_video_${id}`,
+        });
+      } catch (error) {
+        console.warn('Video was published, but push notifications could not be delivered:', error.message);
+      }
     }
     return json(res, 201, { success: true, video: toPublicVideo(row) });
   }

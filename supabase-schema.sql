@@ -218,6 +218,32 @@ CREATE TABLE IF NOT EXISTS public.child_progress_snapshots (
 CREATE INDEX IF NOT EXISTS idx_child_progress_snapshots_child_recorded
   ON public.child_progress_snapshots (child_id, recorded_at DESC);
 
+CREATE TABLE IF NOT EXISTS public.push_subscriptions (
+  endpoint_hash TEXT PRIMARY KEY,
+  child_id TEXT NOT NULL REFERENCES public.child_accounts(child_id) ON DELETE CASCADE,
+  endpoint TEXT NOT NULL,
+  p256dh TEXT NOT NULL,
+  auth TEXT NOT NULL,
+  preferences JSONB NOT NULL DEFAULT '{"videos":true,"milestones":true,"updates":true,"reminders":false}'::jsonb,
+  last_reminder_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_push_subscriptions_child
+  ON public.push_subscriptions (child_id);
+
+CREATE TABLE IF NOT EXISTS public.push_delivery_events (
+  event_id TEXT NOT NULL,
+  endpoint_hash TEXT NOT NULL,
+  child_id TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (event_id, endpoint_hash)
+);
+
+CREATE INDEX IF NOT EXISTS idx_push_delivery_events_created
+  ON public.push_delivery_events (created_at);
+
 CREATE TABLE IF NOT EXISTS public.learning_videos (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   title TEXT NOT NULL,
@@ -349,6 +375,8 @@ ALTER TABLE public.developer_trash ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.developer_audit_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.developer_backups ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.child_progress_snapshots ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.push_subscriptions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.push_delivery_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.learning_videos ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.sync_state ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.parent_profiles ENABLE ROW LEVEL SECURITY;
@@ -372,6 +400,7 @@ BEGIN
          'child_accounts', 'support_requests', 'developer_auth',
          'feature_flags', 'developer_updates', 'developer_trash',
          'developer_audit_logs', 'developer_backups', 'child_progress_snapshots',
+         'push_subscriptions', 'push_delivery_events',
          'learning_videos',
          'sync_state', 'parent_profiles', 'auth_rate_limits',
           'developer_reset_tokens', 'parent_email_verifications', 'sync_operations'
@@ -385,6 +414,7 @@ REVOKE ALL ON TABLE public.child_accounts, public.support_requests,
   public.developer_auth, public.feature_flags, public.developer_updates,
   public.developer_trash, public.sync_state, public.parent_profiles,
   public.developer_audit_logs, public.developer_backups, public.child_progress_snapshots,
+  public.push_subscriptions, public.push_delivery_events,
   public.learning_videos,
   public.auth_rate_limits, public.developer_reset_tokens, public.parent_email_verifications,
   public.sync_operations
@@ -394,6 +424,7 @@ GRANT ALL ON TABLE public.child_accounts, public.support_requests,
   public.developer_auth, public.feature_flags, public.developer_updates,
   public.developer_trash, public.sync_state, public.parent_profiles,
   public.developer_audit_logs, public.developer_backups, public.child_progress_snapshots,
+  public.push_subscriptions, public.push_delivery_events,
   public.learning_videos,
   public.auth_rate_limits, public.developer_reset_tokens, public.parent_email_verifications,
   public.sync_operations

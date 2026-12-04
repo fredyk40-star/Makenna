@@ -8,6 +8,7 @@ import AudioSettings from '../../components/audio/AudioSettings';
 import PWAGuidance from '../../components/PWAGuidance/PWAGuidance';
 import AccessibilitySettings from '../../components/accessibility/AccessibilitySettings';
 import ParentSettingsPanel from '../../components/parent/ParentSettingsPanel';
+import PushNotificationSettings from '../../components/settings/PushNotificationSettings';
 
 const Settings = () => {
   const { theme, toggleTheme, setThemeMode } = useTheme();
@@ -144,6 +145,10 @@ const Settings = () => {
         className="min-w-0 rounded-2xl bg-white p-3 shadow-soft dark:bg-gray-800 sm:p-6"
       >
         <AudioSettings />
+      </motion.div>
+
+      <motion.div variants={itemVariants}>
+        <PushNotificationSettings />
       </motion.div>
 
       <motion.div

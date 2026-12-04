@@ -138,6 +138,10 @@ async function softDelete(client, body) {
     token_revoked_at: now,
     updated_at: now,
   });
+  await Promise.all([
+    client.deletePushSubscriptionsForChild(childId),
+    client.deletePushDeliveriesForChild(childId),
+  ]);
   const response = { childId };
   await rememberOperation(client, childId, operationId, 'delete', response);
   return response;

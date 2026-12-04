@@ -16,7 +16,11 @@ const mocks = vi.hoisted(() => ({
     findAccount: vi.fn(),
     upsertChildProgressSnapshot: vi.fn(),
     listChildProgressSnapshots: vi.fn(),
+    listDeveloperUpdates: vi.fn(),
+    upsertDeveloperUpdates: vi.fn(),
+    listActiveAccounts: vi.fn(),
   },
+  sendPushToAudience: vi.fn(),
 }));
 
 vi.mock('../../api/_lib/store.js', () => ({
@@ -32,6 +36,9 @@ vi.mock('../../api/_lib/developer-backup-crypto.js', () => ({
     encryption_iv: 'iv',
     auth_tag: 'tag',
   })),
+}));
+vi.mock('../../api/_lib/web-push.js', () => ({
+  sendPushToAudience: (...args) => mocks.sendPushToAudience(...args),
 }));
 
 const { default: handler } = await import('../../api/developer-data.js');
@@ -191,5 +198,45 @@ describe('developer data API', () => {
     });
     expect(JSON.stringify(res.body)).not.toContain('private@example.test');
     expect(JSON.stringify(res.body)).not.toContain('secret-hash');
+  });
+
+  it('sends an app-update push only when an update first becomes active', async () => {
+    mocks.store.listDeveloperUpdates.mockResolvedValue([{
+      id: 'release-2',
+      status: 'preview',
+    }]);
+    mocks.store.listActiveAccounts.mockResolvedValue([{ child_id: 'kid12345678' }]);
+    mocks.sendPushToAudience.mockResolvedValue({ sent: 1 });
+    const update = {
+      id: 'release-2',
+      version: '2.0',
+      status: 'active',
+      target: 'all',
+      changelog: 'New learning activities',
+    };
+
+    const first = makeResponse();
+    await handler(makeRequest({
+      action: 'updates_push',
+      updates: [update],
+      developerToken: 'valid-session',
+    }), first);
+
+    expect(mocks.sendPushToAudience).toHaveBeenCalledWith(
+      mocks.store,
+      'updates',
+      expect.objectContaining({ title: 'Makenna Learning Lab update 2.0' }),
+      ['kid12345678'],
+    );
+    expect(first.body.notificationDeliveries).toEqual([{ sent: 1 }]);
+
+    mocks.store.listDeveloperUpdates.mockResolvedValue([{ id: 'release-2', status: 'active' }]);
+    const repeated = makeResponse();
+    await handler(makeRequest({
+      action: 'updates_push',
+      updates: [update],
+      developerToken: 'valid-session',
+    }), repeated);
+    expect(mocks.sendPushToAudience).toHaveBeenCalledOnce();
   });
 });

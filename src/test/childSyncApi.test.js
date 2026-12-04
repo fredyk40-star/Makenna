@@ -8,6 +8,8 @@ const fakeStore = () => ({
   describeConfig: () => 'the test store',
   findAccount: vi.fn(async childId => syncState.account[childId] || null),
   updateAccount: vi.fn(async () => {}),
+  deletePushSubscriptionsForChild: vi.fn(async () => {}),
+  deletePushDeliveriesForChild: vi.fn(async () => {}),
   findSyncOperation: vi.fn(async (childId, operationId) => (
     syncState.operations.get(`${childId}:${operationId}`) || null
   )),
@@ -126,11 +128,14 @@ describe('child-sync API idempotency', () => {
     expect(first.statusCode).toBe(200);
     expect(first.payload.success).toBe(true);
     expect(syncState.store.updateAccount).toHaveBeenCalledTimes(1);
+    expect(syncState.store.deletePushSubscriptionsForChild).toHaveBeenCalledWith(childId);
+    expect(syncState.store.deletePushDeliveriesForChild).toHaveBeenCalledWith(childId);
 
     const replay = await invoke(body);
     expect(replay.statusCode).toBe(200);
     expect(replay.payload.replayed).toBe(true);
     expect(syncState.store.updateAccount).toHaveBeenCalledTimes(1);
+    expect(syncState.store.deletePushSubscriptionsForChild).toHaveBeenCalledTimes(1);
   });
 
   it('rejects the whole batch before writing when one token is invalid', async () => {

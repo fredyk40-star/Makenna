@@ -84,11 +84,32 @@ export class AnalyticsService {
               : (eventType === 'practice_complete' ? 'practice' : 'lesson'),
           });
         }
+        if (childId && eventType === 'lesson_complete') {
+          const lessonCount = events.filter(item => (
+            item.childId === childId && item.type === 'lesson_complete'
+          )).length;
+          const milestone = lessonCount === 1 ? 'first_lesson'
+            : lessonCount === 5 ? 'five_lessons'
+              : lessonCount === 10 ? 'ten_lessons' : null;
+          if (milestone) this._notifyPushMilestone(childId, milestone);
+        }
+        if (childId && eventType === 'badge_earned') {
+          const badgeCount = events.filter(item => (
+            item.childId === childId && item.type === 'badge_earned'
+          )).length;
+          if (badgeCount === 1) this._notifyPushMilestone(childId, 'first_badge');
+        }
       }
       return event;
     } catch (error) {
       console.warn('Analytics tracking error:', error);
     }
+  }
+
+  static _notifyPushMilestone(childId, code) {
+    void import('./PushNotificationService')
+      .then(({ PushNotificationService }) => PushNotificationService.notifyMilestone(childId, code))
+      .catch(error => console.warn('Learning milestone push notification failed:', error.message));
   }
 
   /**

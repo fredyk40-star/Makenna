@@ -53,17 +53,23 @@ const COLUMNS = {
   learning_video_thumbnails: new Set(['video_id', 'thumbnail_data', 'created_at']),
   learning_video_uploads: new Set(['id', 'content_type', 'file_size', 'total_chunks', 'created_at', 'expires_at']),
   learning_video_chunks: new Set(['video_id', 'chunk_index', 'chunk_data', 'created_at']),
+  push_subscriptions: new Set([
+    'endpoint_hash', 'child_id', 'endpoint', 'p256dh', 'auth', 'preferences',
+    'last_reminder_at', 'created_at', 'updated_at',
+  ]),
+  push_delivery_events: new Set(['event_id', 'endpoint_hash', 'child_id', 'created_at']),
 };
 
 const ALL_COLUMNS = new Set(Object.values(COLUMNS).flatMap(columns => [...columns]));
 
 const JSON_FIELDS = new Set([
   'progress', 'settings', 'flags', 'target_ids', 'preview_children', 'response',
-  'details',
+  'details', 'preferences',
 ]);
 const DATE_FIELDS = new Set([
   'created_at', 'updated_at', 'last_login', 'deleted_at', 'token_revoked_at',
   'temp_password_expires_at', 'expires_at', 'used_at', 'first_at', 'last_at', 'recorded_at',
+  'last_reminder_at',
 ]);
 
 const sqlValue = (field, value) => {
@@ -437,6 +443,49 @@ export function createTiDBStore(poolOverride = null) {
       [{ column: 'child_id', value: childId }],
       { orderBy: 'recorded_at', limit: Math.min(30, Math.max(1, Number(limit) || 30)) },
     ),
+    findPushSubscription: async (endpointHash) => (await selectRows('push_subscriptions', [
+      { column: 'endpoint_hash', value: endpointHash },
+    ], { limit: 1 }))[0] || null,
+    listPushSubscriptions: async (childId = null) => selectRows(
+      'push_subscriptions',
+      childId ? [{ column: 'child_id', value: childId }] : [],
+      { orderBy: 'created_at' },
+    ),
+    upsertPushSubscription: async (row) => upsertRows('push_subscriptions', [row], ['endpoint_hash']),
+    updatePushSubscription: async (endpointHash, childId, patch) => updateRows(
+      'push_subscriptions',
+      patch,
+      [
+        { column: 'endpoint_hash', value: endpointHash },
+        { column: 'child_id', value: childId },
+      ],
+    ),
+    deletePushSubscription: async (endpointHash, childId) => deleteRows('push_subscriptions', [
+      { column: 'endpoint_hash', value: endpointHash },
+      { column: 'child_id', value: childId },
+    ]),
+    deletePushSubscriptionsForChild: async (childId) => deleteRows('push_subscriptions', [
+      { column: 'child_id', value: childId },
+    ]),
+    deletePushDeliveriesForChild: async (childId) => deleteRows('push_delivery_events', [
+      { column: 'child_id', value: childId },
+    ]),
+    claimPushDelivery: async (eventId, endpointHash, childId, createdAt) => {
+      const activePool = pool();
+      if (!activePool) throw new Error('TiDB is not configured.');
+      const [result] = await activePool.query(
+        'INSERT IGNORE INTO push_delivery_events (event_id, endpoint_hash, child_id, created_at) VALUES (?, ?, ?, ?)',
+        [eventId, endpointHash, childId, createdAt],
+      );
+      return (result.affectedRows || 0) > 0;
+    },
+    releasePushDelivery: async (eventId, endpointHash) => deleteRows('push_delivery_events', [
+      { column: 'event_id', value: eventId },
+      { column: 'endpoint_hash', value: endpointHash },
+    ]),
+    deleteOldPushDeliveryEvents: async (cutoff) => deleteRows('push_delivery_events', [
+      { column: 'created_at', op: '<', value: cutoff },
+    ]),
 
     // Child-facing video library content
     findLearningVideo: async (id) => (await selectRows('learning_videos', [

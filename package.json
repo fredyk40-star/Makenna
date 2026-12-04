@@ -8,6 +8,7 @@
     "dev": "vite",
     "prebuild": "node scripts/prebuild-check.js",
     "build": "vite build",
+    "db:tidb:apply": "node --env-file=.env scripts/apply-tidb-schema.js",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -24,7 +25,8 @@
     "react-dom": "^18.2.0",
     "react-icons": "^4.12.0",
     "react-router-dom": "^7.18.7",
-    "tailwindcss": "^3.3.0"
+    "tailwindcss": "^3.3.0",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^8.0.0",

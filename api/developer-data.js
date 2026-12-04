@@ -5,6 +5,7 @@ import { HttpError, json, readBody, requirePost, withErrors } from './_lib/http.
 import { decryptDeveloperBackup, encryptDeveloperBackup } from './_lib/developer-backup-crypto.js';
 import { recordChildProgressSnapshot, summarizeChildProgress } from './_lib/child-progress.js';
 import { validateChildId } from './_lib/child-auth.js';
+import { sendPushToAudience } from './_lib/web-push.js';
 
 const requireDeveloper = (body) => {
   if (!verifySessionToken(body.developerToken || body.sessionToken)) {
@@ -262,8 +263,45 @@ const handler = async (req, res) => {
     }
     case 'updates_push': {
       const updates = Array.isArray(body.updates) ? body.updates : [];
+      const previousUpdates = await client.listDeveloperUpdates();
+      const previousById = new Map((previousUpdates || []).map(update => [update.id, update]));
       await client.upsertDeveloperUpdates(updates.map(updateToRow));
-      return json(res, 200, { success: true, count: updates.length });
+      const newlyActive = updates.filter(update => (
+        update?.id
+        && update.status === 'active'
+        && previousById.get(update.id)?.status !== 'active'
+      ));
+      const deliveries = [];
+      if (newlyActive.length) {
+        const activeAccounts = await client.listActiveAccounts();
+        const activeIds = new Set((activeAccounts || []).map(account => account.child_id));
+        for (const update of newlyActive) {
+          let audience = null;
+          if (update.target === 'all' || !update.target) {
+            audience = [...activeIds];
+          } else if (update.target === 'children' || update.target === 'selected') {
+            audience = (Array.isArray(update.targetIds) ? update.targetIds : [])
+              .filter(childId => activeIds.has(childId));
+          } else {
+            continue;
+          }
+          try {
+            deliveries.push(await sendPushToAudience(client, 'updates', {
+              id: `active_update_${String(update.id).slice(0, 100)}`,
+              title: `Makenna Learning Lab update ${String(update.version || '').slice(0, 32)}`,
+              body: String(update.changelog || 'A new app update is ready.')
+                .replace(/\s+/g, ' ')
+                .slice(0, 180),
+              url: '/settings',
+              tag: `active_update_${String(update.id).slice(0, 100)}`,
+            }, audience));
+          } catch (error) {
+            console.warn('An app update was activated, but push notifications could not be delivered:', error.message);
+            deliveries.push({ failed: 1 });
+          }
+        }
+      }
+      return json(res, 200, { success: true, count: updates.length, notificationDeliveries: deliveries });
     }
     case 'updates_pull': {
       const rows = await client.listDeveloperUpdates();

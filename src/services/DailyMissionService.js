@@ -308,6 +308,9 @@ export class DailyMissionService {
     state.stars = (state.stars || 0) + REWARD_STARS;
     GamificationService.saveState(childId, state);
     GamificationService.addXP(childId, REWARD_XP, 'daily-mission');
+    void import('./PushNotificationService')
+      .then(({ PushNotificationService }) => PushNotificationService.notifyMilestone(childId, 'first_mission'))
+      .catch(error => console.warn('Daily mission push notification failed:', error.message));
 
     return { success: true, stars: REWARD_STARS, xp: REWARD_XP, streak };
   }

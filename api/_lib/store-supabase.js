@@ -231,6 +231,65 @@ export function createSupabaseStore(client = null) {
       .order('recorded_at', { ascending: false })
       .limit(Math.min(30, Math.max(1, Number(limit) || 30)))) || []),
 
+    // Server-only Web Push subscriptions and idempotency records
+    findPushSubscription: async (endpointHash) => unwrap(await activeClient()
+      .from('push_subscriptions')
+      .select('*')
+      .eq('endpoint_hash', endpointHash)
+      .maybeSingle()),
+    listPushSubscriptions: async (childId = null) => {
+      let query = activeClient().from('push_subscriptions').select('*');
+      if (childId) query = query.eq('child_id', childId);
+      return unwrap(await query) || [];
+    },
+    upsertPushSubscription: async (row) => {
+      unwrap(await activeClient().from('push_subscriptions').upsert(row, { onConflict: 'endpoint_hash' }));
+    },
+    updatePushSubscription: async (endpointHash, childId, patch) => {
+      unwrap(await activeClient()
+        .from('push_subscriptions')
+        .update(patch)
+        .eq('endpoint_hash', endpointHash)
+        .eq('child_id', childId));
+    },
+    deletePushSubscription: async (endpointHash, childId) => {
+      unwrap(await activeClient()
+        .from('push_subscriptions')
+        .delete()
+        .eq('endpoint_hash', endpointHash)
+        .eq('child_id', childId));
+    },
+    deletePushSubscriptionsForChild: async (childId) => {
+      unwrap(await activeClient().from('push_subscriptions').delete().eq('child_id', childId));
+    },
+    deletePushDeliveriesForChild: async (childId) => {
+      unwrap(await activeClient().from('push_delivery_events').delete().eq('child_id', childId));
+    },
+    claimPushDelivery: async (eventId, endpointHash, childId, createdAt) => {
+      const { error } = await activeClient().from('push_delivery_events').insert({
+        event_id: eventId,
+        endpoint_hash: endpointHash,
+        child_id: childId,
+        created_at: createdAt,
+      });
+      if (!error) return true;
+      if (error.code === '23505') return false;
+      throw new Error(error.message);
+    },
+    releasePushDelivery: async (eventId, endpointHash) => {
+      unwrap(await activeClient()
+        .from('push_delivery_events')
+        .delete()
+        .eq('event_id', eventId)
+        .eq('endpoint_hash', endpointHash));
+    },
+    deleteOldPushDeliveryEvents: async (cutoff) => {
+      unwrap(await activeClient()
+        .from('push_delivery_events')
+        .delete()
+        .lt('created_at', cutoff));
+    },
+
     // Child-facing video library content
     findLearningVideo: async (id) => unwrap(await activeClient()
       .from('learning_videos')

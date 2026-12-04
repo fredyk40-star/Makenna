@@ -64,10 +64,28 @@ mean the schema is missing from the database selected by `TIDB_DATABASE`. Never
 expose `TIDB_PASSWORD`, `TIDB_CA`, or any other database secret with a `VITE_` prefix.
 The video catalog and uploaded video bytes use TiDB directly and require the
 same server-side TiDB credentials, independent of the global store selection.
+With a local `.env` containing the TiDB connection settings, apply the canonical
+schema using `npm run db:tidb:apply`. The runner connects with TLS verification,
+requires `TIDB_DATABASE=makenna`, and only executes additive `CREATE` statements
+and `ALTER ... ADD COLUMN IF NOT EXISTS`; review and run destructive or other
+unsupported migrations manually.
 
 Child registration, login, credential reset, cloud sync and support requests are handled by `api/child-auth.js`, `api/child-sync.js` and `api/support.js`. Browser calls carry signed device tokens or developer session tokens.
 
 The developer portal’s **Videos** tab publishes hosted HTTPS URLs or MP4/WebM files (up to 20 MB) to the child-facing **Watch & Learn** library. Uploaded file bytes are sent in bounded chunks and stored in TiDB Cloud; playback is served by a first-party byte-range API. Run `tidb-schema.sql` against the TiDB Cloud MySQL-compatible database before using video uploads. Optional HTTPS WebVTT captions can be attached to direct video files; the captions host must allow cross-origin track requests. In-app notifications update live, sync across tabs, and announce newly published videos when a child returns to Watch & Learn. Vite’s `npm run dev` serves only the client; use `vercel dev` with the server environment configured to test `/api/learning-videos` locally.
+
+Push notifications are opt-in per signed-in child and device. Settings allows families to enable new-video, learning-milestone, app-update, and optional daily-mission alerts. Background delivery requires browser/OS support and notification permission; on iOS, install the supported web app to the Home Screen first. The in-app notification bell continues to work when push is unavailable or disabled.
+
+Run `supabase-schema.sql` against Supabase (or `tidb-schema.sql` against TiDB when `DATA_STORE=tidb`) to create the private subscription and delivery-idempotency tables. Learning videos remain TiDB-backed independently of `DATA_STORE`, so run `tidb-schema.sql` as well for video publication push delivery. Configure these server-only Vercel environment variables:
+
+```
+VAPID_PUBLIC_KEY=<generated public key>
+VAPID_PRIVATE_KEY=<generated private key>
+VAPID_SUBJECT=mailto:your-admin-email@example.com
+PUSH_CRON_SECRET=<random secret>
+```
+
+Generate a VAPID key pair with `node --input-type=module -e "import * as webpush from 'web-push'; console.log(JSON.stringify(webpush.generateVAPIDKeys(), null, 2))"`. Keep the private key and cron secret only in server environment settings; never use a `VITE_` prefix. Vercel runs the protected mission-reminder endpoint daily at 16:00 UTC. Reminders are sent only to opted-in devices after 20–40 hours without account activity, at most once per 23 hours. For local testing, use `vercel dev` and configure the same server variables.
 
 The staged migration plan and manual TiDB setup/shadow-test steps are in
 [`docs/tidb-migration-plan.md`](docs/tidb-migration-plan.md). Supabase remains
@@ -97,8 +115,9 @@ Production setup in Vercel:
 
 3. Add the printed `DEVELOPER_PASSWORD_HASH` / `DEVELOPER_PASSWORD_SALT`, plus `DATA_STORE=supabase`, `DEVELOPER_JWT_SECRET`, `CHILD_SESSION_SECRET`, `DEVELOPER_BACKUP_ENCRYPTION_KEY`, `DEVELOPER_EMAIL`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` as **server-only** Vercel env vars.
 4. Add `GMAIL_USER`, `GMAIL_APP_PASSWORD` (Google App Password), `GMAIL_FROM`, and `APP_URL`. Gmail SMTP is handled by `api/mail.js`; browser code never sees these secrets.
-5. Add only `VITE_DEVELOPER_EMAIL` and `VITE_ENABLE_CLOUD_SYNC` as client env vars. Never expose `SUPABASE_SERVICE_ROLE_KEY`, `TIDB_PASSWORD`, `TIDB_CA`, or any other database/JWT/SMTP secret with a `VITE_` prefix.
-6. If Gmail is not configured locally, the developer portal shows the one-time password on screen so the flow can still be tested.
+5. Add `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, and `PUSH_CRON_SECRET` as **server-only** env vars to enable Web Push.
+6. Add only `VITE_DEVELOPER_EMAIL` and `VITE_ENABLE_CLOUD_SYNC` as client env vars. Never expose `SUPABASE_SERVICE_ROLE_KEY`, `TIDB_PASSWORD`, `TIDB_CA`, the VAPID private key, cron secret, or any other database/JWT/SMTP secret with a `VITE_` prefix.
+7. If Gmail is not configured locally, the developer portal shows the one-time password on screen so the flow can still be tested.
 
 ## 🎨 Branding Assets
 

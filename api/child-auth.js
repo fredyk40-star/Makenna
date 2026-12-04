@@ -235,6 +235,10 @@ async function issueTemporaryPassword(req, client, body) {
     token_revoked_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   });
+  await Promise.all([
+    client.deletePushSubscriptionsForChild(childId),
+    client.deletePushDeliveriesForChild(childId),
+  ]);
 
   await clearFailures(req, parentEmail, client, 'recovery');
   return {
