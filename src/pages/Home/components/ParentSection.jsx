@@ -66,11 +66,13 @@ const ParentSection = () => {
             <div>
               <button
                 onClick={() => setShowPinInput(true)}
-                className="w-full flex items-center justify-center gap-3 text-gray-600 dark:text-gray-300 hover:text-primary dark:hover:text-blue-400 transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded-xl p-3"
+                className="flex w-full min-w-0 items-center justify-center gap-2 rounded-xl p-3 text-center text-gray-600 transition-colors hover:text-primary focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 dark:text-gray-300 dark:hover:text-blue-400"
                 aria-label="Open Parent Zone"
               >
-                <FaLock className="text-xl" aria-hidden="true" />
-                <span className="font-semibold text-lg">Parent Zone — grown-ups</span>
+                <FaLock className="shrink-0 text-xl" aria-hidden="true" />
+                <span className="min-w-0 break-words text-base font-semibold leading-tight sm:text-lg">
+                  Parent Zone — grown-ups
+                </span>
               </button>
               <p className="mt-1 text-center text-sm text-gray-500 dark:text-gray-400">
                 Progress reports, time limits, and safety settings are protected with the learner account's PIN or password.
@@ -84,15 +86,17 @@ const ParentSection = () => {
               role="dialog"
               aria-label="Parent zone PIN entry"
             >
-              <div className="flex items-center justify-between">
-                <h3 className="font-bold text-gray-800 dark:text-white">Unlock grown-up settings</h3>
+              <div className="flex min-w-0 items-start gap-2">
+                <h3 className="min-w-0 flex-1 break-words pt-1 text-base font-bold leading-snug text-gray-800 dark:text-white sm:text-lg">
+                  Unlock grown-up settings
+                </h3>
                 <button
                   onClick={() => {
                     setShowPinInput(false);
                     setPin('');
                     setError('');
                   }}
-                  className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors focus:outline-none focus:ring-2 focus:ring-primary rounded-full p-1"
+                  className="shrink-0 rounded-full p-1 text-gray-400 transition-colors hover:text-gray-600 focus:outline-none focus:ring-2 focus:ring-primary dark:hover:text-gray-200"
                   aria-label="Close PIN entry"
                 >
                   <FaTimes className="text-xl" aria-hidden="true" />
