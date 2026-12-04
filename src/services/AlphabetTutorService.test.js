@@ -38,6 +38,18 @@ describe('AlphabetTutorService', () => {
     }).text).toContain('B is a consonant');
   });
 
+  it('gives a letter-specific hint without using the online tutor', () => {
+    const result = AlphabetTutorService.answer({
+      letterId: 'a',
+      query: 'Give me a hint.',
+      task: 'hint',
+    });
+
+    expect(result.localOnly).toBe(true);
+    expect(result.text).toContain('capital A and small a');
+    expect(result.text).toContain('Apple');
+  });
+
   it('returns no context for an invalid letter', () => {
     expect(AlphabetTutorService.answer({ letterId: 'unknown' })).toBeNull();
   });

@@ -40,9 +40,9 @@ const CurriculumTutorSettings = () => {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-start justify-between gap-4 rounded-xl bg-purple-50 dark:bg-purple-900/30 p-4">
-        <div>
+    <div className="min-w-0 space-y-4">
+      <div className="flex min-w-0 flex-col gap-3 rounded-xl bg-purple-50 p-3 dark:bg-purple-900/30 sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:p-4">
+        <div className="min-w-0">
           <p className="font-semibold text-gray-800 dark:text-white flex items-center gap-2">
             <FaRobot /> Curriculum tutor
           </p>
@@ -55,7 +55,7 @@ const CurriculumTutorSettings = () => {
           type="button"
           onClick={() => update({ enabled: !draft.enabled })}
           aria-pressed={draft.enabled}
-          className={`shrink-0 px-4 py-2 rounded-full text-sm font-bold ${
+          className={`min-h-10 shrink-0 self-start px-4 py-2 rounded-full text-sm font-bold sm:self-auto ${
             draft.enabled ? 'bg-green-500 text-white' : 'bg-gray-300 dark:bg-gray-600 text-gray-700 dark:text-gray-200'
           }`}
         >
@@ -64,8 +64,8 @@ const CurriculumTutorSettings = () => {
       </div>
 
       <div className="rounded-xl bg-gray-50 dark:bg-gray-800 p-4">
-        <div className="flex items-center justify-between gap-4">
-          <span className="text-sm font-semibold text-gray-700 dark:text-gray-200">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <span className="min-w-0 text-sm font-semibold text-gray-700 dark:text-gray-200">
             Allow online Gemini answers
           </span>
           <button
@@ -85,7 +85,7 @@ const CurriculumTutorSettings = () => {
         </p>
       </div>
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <span className="text-sm text-gray-700 dark:text-gray-200">Allow voice questions</span>
         <button
           type="button"
@@ -135,7 +135,7 @@ const CurriculumTutorSettings = () => {
         </div>
       </div>
 
-  <div className="rounded-xl bg-gray-50 dark:bg-gray-800 p-4">
+  <div className="min-w-0 rounded-xl bg-gray-50 p-3 dark:bg-gray-800 sm:p-4">
     <p className="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-2">
       Topics your child asked about
     </p>

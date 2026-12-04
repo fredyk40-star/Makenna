@@ -49,11 +49,11 @@ const ParentalControlsComponent = () => {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}
-      className="min-h-screen bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-white p-6 space-y-8"
+      className="min-w-0 space-y-4 bg-gray-100 p-3 text-gray-900 dark:bg-gray-900 dark:text-white sm:space-y-6 sm:p-4"
     >
       {/* Header */}
-      <div className="text-center mb-8">
-        <h1 className="text-4xl font-bold font-baloo text-gray-800 dark:text-white">
+      <div className="mb-4 text-center sm:mb-6">
+        <h1 className="font-baloo text-2xl font-bold text-gray-800 dark:text-white sm:text-3xl">
           Parental Controls <FaShieldAlt className="inline-block ml-2 text-purple-500" />
         </h1>
         <p className="mt-2 text-gray-600 dark:text-gray-400">
@@ -66,7 +66,7 @@ const ParentalControlsComponent = () => {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.1 }}
-        className="p-5 bg-white dark:bg-gray-800 rounded-xl shadow-md space-y-4"
+        className="min-w-0 space-y-3 rounded-xl bg-white p-3 shadow-md dark:bg-gray-800 sm:space-y-4 sm:p-5"
       >
         <h2 className="font-bold text-xl">
           <FaClock className="inline-block mr-2 text-blue-400" /> Daily Time Limit
@@ -93,12 +93,12 @@ const ParentalControlsComponent = () => {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.2 }}
-        className="p-5 bg-white dark:bg-gray-800 rounded-xl shadow-md space-y-4"
+        className="min-w-0 space-y-3 rounded-xl bg-white p-3 shadow-md dark:bg-gray-800 sm:space-y-4 sm:p-5"
       >
         <h2 className="font-bold text-xl">
           <FaMoon className="inline-block mr-2 text-yellow-400" /> <FaSun className="inline-block mr-2 text-orange-400" /> Allowed Hours
         </h2>
-        <div className="flex gap-4 items-center">
+        <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:gap-4">
           <div className="flex-1">
             <label htmlFor="pc-input-106" className="block text-sm mb-1">Start Time</label>
             <input id="pc-input-106"
@@ -128,7 +128,7 @@ const ParentalControlsComponent = () => {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.3 }}
-        className="p-5 bg-white dark:bg-gray-800 rounded-xl shadow-md space-y-4"
+        className="min-w-0 space-y-3 rounded-xl bg-white p-3 shadow-md dark:bg-gray-800 sm:space-y-4 sm:p-5"
       >
         <h2 className="font-bold text-xl">
           <FaBan className="inline-block mr-2 text-red-400" /> Content Filters

@@ -37,7 +37,9 @@ export class AlphabetTutorService {
     ));
 
     let response;
-    if (task === 'practice') {
+    if (task === 'hint') {
+      response = `${name}, look at capital ${letter.letter} and small ${letter.lowercase}. Can you spot ${letter.letter} in the word ${sample.word}?`;
+    } else if (task === 'practice') {
       response = `${name}, find capital ${letter.letter} and small ${letter.lowercase}. Then listen to ${sample.word} and say it together.`;
     } else if (task === 'story') {
       response = `${name}, here is a tiny story for ${letter.letter}: ${sample.word} went on an adventure. It found a friend and they went home safely. The end!`;

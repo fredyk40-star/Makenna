@@ -7,6 +7,7 @@ import {
   FaMicrophoneSlash,
   FaPaperPlane,
   FaRobot,
+  FaRedo,
   FaVolumeUp,
 } from 'react-icons/fa';
 import { AIAssistantService } from '../../services/AIAssistantService';
@@ -33,6 +34,14 @@ const VOICE_RECOGNITION_LANGUAGES = {
   english: 'en-US',
 };
 
+const SPEECH_SYNTHESIS_LANGUAGES = {
+  english: ['en'],
+  twi: ['ak', 'tw'],
+  ewe: ['ee'],
+  ga: ['gaa'],
+  fante: ['ak', 'fat'],
+};
+
 const STOP_WORDS = new Set([
   'about', 'after', 'again', 'also', 'and', 'are', 'because', 'been', 'before',
   'but', 'can', 'could', 'does', 'each', 'for', 'from', 'have', 'into', 'learn',
@@ -54,9 +63,10 @@ const keyTopicWords = (unit) => {
   return [...new Set(words.filter(word => word.length > 3 && !STOP_WORDS.has(word)))].slice(0, 4);
 };
 
-const localTaskAnswer = (task, unit, fullName) => {
+const localTaskAnswer = (task, unit, fullName, language = 'english') => {
   const name = firstName(fullName);
   const title = unit?.title || 'this lesson';
+  const languageName = LANGUAGES.find(item => item.value === language)?.label || 'English';
   const content = String(unit?.content || '').trim();
   const sentence = firstSentenceOf(content);
   const topics = keyTopicWords(unit);
@@ -65,6 +75,7 @@ const localTaskAnswer = (task, unit, fullName) => {
   const startingCount = Math.min(10, Math.max(2, lessonNumbers[0] ?? 3));
 
   const summaries = {
+    hint: `${name}, here's a clue about ${title}: look for ${topic} in the lesson. ${sentence} What do you notice?`,
     practice: `${name}, here are three practice questions about ${title}:\n1. What did you learn about ${topic}?\n2. Can you explain "${sentence}" in your own words?\n3. Find one example of ${title.toLowerCase()} at home or in class.`,
     story: `${name}, here is a short story about ${title}:\nOnce, a learner wanted to understand ${topic}. ${sentence} They practised a little every day, and soon they could explain it to a friend. The end.`,
     pronunciation: `${name}, let's say the important words slowly.\n${topics.length > 0
@@ -74,12 +85,19 @@ const localTaskAnswer = (task, unit, fullName) => {
       ? `${name}, try this ${title} problem:\nAma has ${startingCount} mangoes. She buys ${Math.min(10, startingCount)} more. How many mangoes does she have now? Count them aloud.`
       : `${name}, let's count with ${title}. ${sentence} Try counting the chairs in your room.`,
     why: `${name}, ${title} matters because it helps you understand ${topic} step by step. ${sentence}`,
-    translate: `${name}, here is ${title} in simple words: ${sentence} That means you can explain ${topic} to a friend.`,
+    translate: language === 'english'
+      ? `${name}, here is ${title} in simple words: ${sentence} That means you can explain ${topic} to a friend.`
+      : `${name}, the local tutor cannot translate ${title} into ${languageName} right now. The lesson says: ${sentence}`,
   };
   return summaries[task] || `${name}, let's learn about ${title}. ${sentence}`;
 };
 
 const QUICK_ACTIONS = [
+  {
+    task: 'hint',
+    label: 'Hint',
+    question: 'Give me one small hint about this lesson without telling me the answer.',
+  },
   {
     task: 'practice',
     label: 'Practice',
@@ -132,6 +150,7 @@ const TutorPage = () => {
   );
   const [tutorLanguage, setTutorLanguage] = useState('english');
   const [mood, setMood] = useState('happy');
+  const [isReplying, setIsReplying] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [onlineNotice, setOnlineNotice] = useState('');
   const [voiceError, setVoiceError] = useState('');
@@ -144,6 +163,7 @@ const TutorPage = () => {
 
   const recognitionRef = useRef(null);
   const recognitionActiveRef = useRef(false);
+  const replyInProgressRef = useRef(false);
   const transcriptRef = useRef('');
   const messagesEndRef = useRef(null);
   const handleVoiceInputRef = useRef(null);
@@ -197,96 +217,118 @@ const TutorPage = () => {
     utterance.volume = 0.8;
 
     const voices = window.speechSynthesis.getVoices();
-    const targetLang = String(tutorLanguage || 'en');
-    const targetPrefix = targetLang.toLowerCase().split('-')[0];
-    const englishVoices = voices.filter((voice) => String(voice.lang || '').toLowerCase().startsWith('en'));
-    const pickKidVoice = (prefix) => englishVoices.find((voice) => String(voice.lang || '').toLowerCase().startsWith(prefix)
-      && (voice.name.includes('Female') || voice.name.includes('Samantha') || voice.name.includes('Google UK English Female') || voice.name.includes('Microsoft Zira'))) || englishVoices[0];
-    const kidVoice = pickKidVoice(targetPrefix) || pickKidVoice('en');
+    const languagePrefixes = SPEECH_SYNTHESIS_LANGUAGES[tutorLanguage] || ['en'];
+    const languageVoices = voices.filter((voice) => languagePrefixes.some(
+      prefix => String(voice.lang || '').toLowerCase().startsWith(prefix),
+    ));
+    const childFriendlyVoice = languageVoices.find((voice) => (
+      /female|samantha|google uk english female|microsoft zira/i.test(voice.name)
+    ));
+    const englishVoice = voices.find((voice) => String(voice.lang || '').toLowerCase().startsWith('en'));
+    const kidVoice = childFriendlyVoice || languageVoices[0] || englishVoice;
     if (kidVoice) utterance.voice = kidVoice;
-    utterance.lang = String(kidVoice?.lang || targetLang || 'en-GB');
+    utterance.lang = String(kidVoice?.lang || languagePrefixes[0] || 'en-US');
 
     window.speechSynthesis.speak(utterance);
   }, [tutorLanguage]);
 
   const askTutor = useCallback(async (question, task = 'answer', language = tutorLanguage) => {
     const cleanQuestion = question?.trim();
-    if (!cleanQuestion || !childId || !tutorEnabled) return;
+    if (!cleanQuestion || !childId || !tutorEnabled || replyInProgressRef.current) return;
 
+    replyInProgressRef.current = true;
+    setIsReplying(true);
     setMessages(previous => [
       ...previous,
       { id: nextMessageId(), text: cleanQuestion, sender: 'user' },
     ]);
     setOnlineNotice('');
-
-    // Match the child's words to a real curriculum unit. Quick actions use the
-    // lesson selected in the toolbar because their text is task-only.
-    const localAnswer = alphabetLetter
-      ? AlphabetTutorService.answer({
-        letterId: alphabetLetter.id,
-        query: cleanQuestion,
-        task,
-        progress: activeChild?.progress?.alphabet_progress || {},
-        fullName: childName,
-      })
-      : CurriculumTutorService.answer(childId, cleanQuestion, childName);
-    const matchedUnit = localAnswer?.matched ? localAnswer.unit : null;
-    // Quick actions describe their text as task-only, so they use the lesson
-    // picked in the toolbar. A typed question must match a real lesson before
-    // it is allowed to produce an "Open lesson" link.
-    const unit = matchedUnit || (task !== 'answer' ? activeUnit : null);
-    const localResult = unit
-      ? {
-        unit,
-        matched: Boolean(matchedUnit) || task !== 'answer',
-        text: matchedUnit && localAnswer?.text
-          ? localAnswer.text
-          : localTaskAnswer(task, unit, childName),
-      }
-      : {
-        unit: null,
-        matched: false,
-        text: localAnswer?.text || 'Choose a lesson first, then ask me about it.',
-      };
-
-    if (matchedUnit && !alphabetLetter) setSelectedUnitKey(matchedUnit.source);
-
     setMood('thinking');
-    const result = alphabetLetter
-      ? localResult
-      : await GeminiTutorService.answer(
+
+    try {
+      // Match the child's words to a real curriculum unit. Quick actions use the
+      // lesson selected in the toolbar because their text is task-only.
+      const localAnswer = alphabetLetter
+        ? AlphabetTutorService.answer({
+          letterId: alphabetLetter.id,
+          query: cleanQuestion,
+          task,
+          progress: activeChild?.progress?.alphabet_progress || {},
+          fullName: childName,
+        })
+        : task === 'answer'
+          ? CurriculumTutorService.answer(childId, cleanQuestion, childName)
+          : null;
+      const matchedUnit = localAnswer?.matched ? localAnswer.unit : null;
+      // A typed question must match a real lesson before it can have an
+      // "Open lesson" link. Quick activities use the selected lesson.
+      const unit = matchedUnit || (task !== 'answer' ? activeUnit : null);
+      const localResult = unit
+        ? {
+          unit,
+          matched: Boolean(matchedUnit) || task !== 'answer',
+          text: matchedUnit && localAnswer?.text
+            ? localAnswer.text
+            : localTaskAnswer(task, unit, childName, language),
+        }
+        : {
+          unit: null,
+          matched: false,
+          text: localAnswer?.text || 'Choose a lesson first, then ask me about it.',
+        };
+
+      if (matchedUnit && !alphabetLetter) setSelectedUnitKey(matchedUnit.source);
+
+      const result = alphabetLetter
+        ? localResult
+        : await GeminiTutorService.answer(
+          childId,
+          cleanQuestion,
+          localResult,
+          childName,
+          allowOnlineAI,
+          task,
+          language,
+        );
+
+      const response = result?.text || localResult.text;
+      if (result?.onlineError) setOnlineNotice(result.onlineError);
+      setMessages(previous => [
+        ...previous,
+        {
+          id: nextMessageId(),
+          text: response,
+          sender: 'assistant',
+          unit: result?.unit || null,
+          matched: result?.matched === true,
+          onlineError: result?.onlineError || '',
+        },
+      ]);
+      speak(response);
+      CurriculumTutorService.recordQuestion(childId, result?.unit || null);
+      AIAssistantService.recordAIInteraction({
         childId,
-        cleanQuestion,
-        localResult,
-        childName,
-        allowOnlineAI,
-        task,
-        language,
-      );
-
-    const response = result?.text || localResult.text;
-    if (result?.onlineError) setOnlineNotice(result.onlineError);
-    setMessages(previous => [
-      ...previous,
-      {
-        id: nextMessageId(),
-        text: response,
-        sender: 'assistant',
-        unit: result?.unit || null,
-        matched: result?.matched === true,
-        onlineError: result?.onlineError || '',
-      },
-    ]);
-    speak(response);
-    setMood('happy');
-    CurriculumTutorService.recordQuestion(childId, result?.unit || null);
-
-    AIAssistantService.recordAIInteraction({
-      childId,
-      type: `${task}_query`,
-      query: cleanQuestion,
-      response,
-    });
+        type: `${task}_query`,
+        query: cleanQuestion,
+        response,
+      });
+    } catch (error) {
+      console.error('Tutor could not complete the request:', error);
+      setMessages(previous => [
+        ...previous,
+        {
+          id: nextMessageId(),
+          text: 'I could not finish that just now. Please try again or choose another lesson.',
+          sender: 'assistant',
+          unit: null,
+          matched: false,
+        },
+      ]);
+    } finally {
+      replyInProgressRef.current = false;
+      setIsReplying(false);
+      setMood('happy');
+    }
   }, [
     activeUnit,
     activeChild?.progress?.alphabet_progress,
@@ -458,15 +500,42 @@ const TutorPage = () => {
     }
   };
 
+  const startNewConversation = () => {
+    if (recognitionActiveRef.current) stopListening();
+    window.speechSynthesis?.cancel();
+    setInputText('');
+    setOnlineNotice('');
+    setVoiceError('');
+    setMood('happy');
+    if (!tutorEnabled) {
+      setMessages([]);
+      return;
+    }
+
+    const suggestion = alphabetLetter
+      ? null
+      : CurriculumTutorService.getSuggestion(childId, childName);
+    setMessages([{
+      id: nextMessageId(),
+      text: alphabetLetter
+        ? `${firstName(childName)}, let us learn letter ${alphabetLetter.letter}. This lesson context stays on this device.`
+        : suggestion?.text || AIAssistantService.getGreeting(childId, childName),
+      sender: 'assistant',
+      unit: suggestion?.unit || null,
+      matched: false,
+    }]);
+  };
+
   const handleTextSubmit = (event) => {
     event.preventDefault();
-    if (!inputText.trim() || !childId || !tutorEnabled) return;
+    if (!inputText.trim() || !childId || !tutorEnabled || isReplying) return;
     const question = inputText.trim();
     setInputText('');
     askTutor(question, 'answer');
   };
 
-  const isSpeechSupported = 'webkitSpeechRecognition' in window || 'SpeechRecognition' in window;
+  const isSpeechSupported = typeof window !== 'undefined'
+    && ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window);
   const canUseVoice = isSpeechSupported && Boolean(recognitionLanguage);
   const voiceButtonLabel = !allowVoice
     ? 'Voice questions are off in parent settings'
@@ -475,7 +544,7 @@ const TutorPage = () => {
       : 'Ask with your voice');
 
   return (
-    <div className="min-h-dvh h-[100dvh] flex flex-col overflow-hidden bg-gradient-to-br from-blue-50 via-white to-purple-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 text-gray-800 dark:text-white">
+    <div className="tutor-shell min-h-dvh h-[100dvh] flex flex-col overflow-hidden bg-gradient-to-br from-blue-50 via-white to-purple-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 text-gray-800 dark:text-white">
       <header
         className="tutor-header shrink-0 border-b border-purple-100 bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-lg"
         style={{ paddingTop: 'calc(0.5rem + env(safe-area-inset-top))' }}
@@ -507,6 +576,16 @@ const TutorPage = () => {
               </p>
             </div>
           </div>
+          <button
+            type="button"
+            onClick={startNewConversation}
+            disabled={!tutorEnabled || isReplying}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/20 hover:bg-white/30 focus:outline-none focus:ring-2 focus:ring-white disabled:opacity-50"
+            aria-label="Start a new conversation"
+            title="New conversation"
+          >
+            <FaRedo />
+          </button>
         </div>
       </header>
 
@@ -582,6 +661,17 @@ const TutorPage = () => {
             </div>
           ))}
 
+          {isReplying && (
+            <div className="flex justify-start">
+              <div
+                className="rounded-2xl bg-blue-100 px-3 py-2 text-sm italic text-blue-600 dark:bg-blue-900/40 dark:text-blue-200"
+                role="status"
+                aria-live="polite"
+              >
+                Makenna is thinking…
+              </div>
+            </div>
+          )}
           {isListening && (
             <div className="flex justify-start">
               <div className="rounded-2xl bg-blue-100 px-3 py-2 text-sm italic text-blue-600 dark:bg-blue-900/40 dark:text-blue-200">
@@ -595,45 +685,55 @@ const TutorPage = () => {
 
       {tutorEnabled && (
         <div className="shrink-0 border-t border-gray-200 bg-white/80 dark:border-gray-700 dark:bg-gray-900/80">
-          <div className="mx-auto flex w-full max-w-3xl items-center gap-2 overflow-x-auto px-3 pt-2 pb-1">
-            <select
-              value={activeUnit?.source || ''}
-              onChange={event => {
-                setSelectedUnitKey(event.target.value);
-                setOnlineNotice('');
-              }}
-              disabled={units.length === 0}
-              className="h-9 max-w-[11rem] shrink-0 rounded-lg bg-purple-100 px-2 text-xs text-purple-800 dark:bg-purple-900/40 dark:text-purple-200"
-              aria-label="Tutor lesson"
-              title="Lesson used for practice and story activities"
-            >
-              {units.length === 0 && <option value="">No lesson</option>}
-              {units.map(unit => (
-                <option key={unit.source} value={unit.source}>
-                  {unit.subject}: {unit.title}
-                </option>
-              ))}
-            </select>
-            <select
-              value={tutorLanguage}
-              onChange={event => setTutorLanguage(event.target.value)}
-              className="h-9 shrink-0 rounded-lg bg-gray-100 px-2 text-xs text-gray-700 dark:bg-gray-700 dark:text-gray-200"
-              aria-label="Tutor language"
-            >
-              {LANGUAGES.map(language => (
-                <option key={language.value} value={language.value}>{language.label}</option>
-              ))}
-            </select>
-            {QUICK_ACTIONS.map(action => (
-              <button
-                key={action.task}
-                type="button"
-                onClick={() => askTutor(action.question, action.task, tutorLanguage)}
-                className="h-9 shrink-0 whitespace-nowrap rounded-lg bg-gray-100 px-2 text-xs text-gray-700 hover:bg-purple-100 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-purple-900/40"
+          <div className="mx-auto w-full max-w-3xl px-3 py-2">
+            <div className="grid min-w-0 grid-cols-2 gap-2">
+              <select
+                value={activeUnit?.source || ''}
+                onChange={event => {
+                  setSelectedUnitKey(event.target.value);
+                  setOnlineNotice('');
+                }}
+                disabled={units.length === 0 || isReplying}
+                className="h-9 min-w-0 w-full rounded-lg bg-purple-100 px-2 text-xs text-purple-800 dark:bg-purple-900/40 dark:text-purple-200"
+                aria-label="Tutor lesson"
+                title="Lesson used for practice and story activities"
               >
-                {action.label}
-              </button>
-            ))}
+                {units.length === 0 && <option value="">No lesson</option>}
+                {units.map(unit => (
+                  <option key={unit.source} value={unit.source}>
+                    {unit.subject}: {unit.title}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={tutorLanguage}
+                onChange={event => setTutorLanguage(event.target.value)}
+                disabled={isReplying}
+                className="h-9 min-w-0 w-full rounded-lg bg-gray-100 px-2 text-xs text-gray-700 dark:bg-gray-700 dark:text-gray-200"
+                aria-label="Tutor language"
+              >
+                {LANGUAGES.map(language => (
+                  <option key={language.value} value={language.value}>{language.label}</option>
+                ))}
+              </select>
+            </div>
+            <div
+              className="mt-2 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap"
+              role="group"
+              aria-label="Tutor activities"
+            >
+              {QUICK_ACTIONS.map(action => (
+                <button
+                  key={action.task}
+                  type="button"
+                  onClick={() => askTutor(action.question, action.task, tutorLanguage)}
+                  disabled={isReplying || !activeUnit}
+                  className="min-h-9 min-w-0 rounded-lg bg-gray-100 px-2 text-xs text-gray-700 hover:bg-purple-100 disabled:opacity-50 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-purple-900/40"
+                >
+                  {action.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       )}
@@ -648,14 +748,14 @@ const TutorPage = () => {
             type="text"
             value={inputText}
             onChange={event => setInputText(event.target.value)}
-            disabled={!tutorEnabled}
+            disabled={!tutorEnabled || isReplying}
             placeholder={tutorEnabled ? 'Ask about your lessons...' : 'Ask a parent to unlock the tutor'}
             className="h-10 min-w-0 flex-1 rounded-lg bg-gray-100 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:opacity-50 dark:bg-gray-700"
             aria-label="Ask about your lessons"
           />
           <button
             type="submit"
-            disabled={!tutorEnabled || !inputText.trim()}
+            disabled={!tutorEnabled || isReplying || !inputText.trim()}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-purple-500 text-white hover:bg-purple-600 disabled:opacity-50"
             aria-label="Send question"
             title="Send"
@@ -666,7 +766,7 @@ const TutorPage = () => {
             <button
               type="button"
               onClick={isListening ? stopListening : startListening}
-              disabled={!childId || !tutorEnabled || !allowVoice}
+              disabled={!childId || !tutorEnabled || !allowVoice || isReplying}
               title={voiceButtonLabel}
               aria-label={voiceButtonLabel}
               aria-pressed={isListening}

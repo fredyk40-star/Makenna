@@ -34,6 +34,11 @@ body[data-top-banner='true'] .tutor-header {
   margin-top: 3.5rem;
 }
 
+body[data-top-banner='true'] .tutor-shell {
+  height: calc(100dvh - 3.5rem);
+  min-height: calc(100dvh - 3.5rem);
+}
+
 /* Never stack two fixed top banners on top of each other. */
 body[data-top-banner='true'] .update-preview-banner {
   display: none;

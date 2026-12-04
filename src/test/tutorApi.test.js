@@ -153,6 +153,55 @@ describe('Gemini tutor API', () => {
     expect(prompt).not.toContain(childId);
   });
 
+  it('supports a guided hint that helps without giving away the answer', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'test-api-key');
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ text: 'Look for the letters that make a sound.' }] } }],
+      }),
+    });
+
+    const response = await invoke({
+      childId,
+      token: createChildToken(childId),
+      question: 'Give me a hint about vowels.',
+      task: 'hint',
+      unit: validUnit,
+    });
+
+    expect(response.statusCode).toBe(200);
+    const request = JSON.parse(vi.mocked(globalThis.fetch).mock.calls[0][1].body);
+    const prompt = request.contents[0].parts[0].text;
+    expect(prompt).toContain('Give one small clue');
+    expect(prompt).toContain('Do not state the final answer');
+  });
+
+  it('uses the selected language for every online activity', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'test-api-key');
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ text: 'Practice question in Twi.' }] } }],
+      }),
+    });
+
+    const response = await invoke({
+      childId,
+      token: createChildToken(childId),
+      question: 'Create practice questions.',
+      task: 'practice',
+      language: 'twi',
+      unit: validUnit,
+    });
+
+    expect(response.statusCode).toBe(200);
+    const request = JSON.parse(vi.mocked(globalThis.fetch).mock.calls[0][1].body);
+    const prompt = request.contents[0].parts[0].text;
+    expect(prompt).toContain('Write the response in Twi.');
+    expect(prompt).toContain('Create exactly three short practice questions');
+  });
+
   it('returns a clear 502 when Gemini supplies no answer text', async () => {
     vi.stubEnv('GEMINI_API_KEY', 'test-api-key');
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({

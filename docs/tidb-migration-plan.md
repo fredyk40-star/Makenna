@@ -1,8 +1,12 @@
 # TiDB Cloud migration plan
 
-**Status:** local implementation and offline tests are complete. No TiDB instance,
-schema, Vercel environment variable, or production behaviour has been changed.
-Supabase remains the default store and is still authoritative.
+**Status:** local implementation and offline tests are complete. Production
+function logs supplied during troubleshooting show the app is selecting TiDB, but
+`developer_audit_logs`, `developer_backups`, and `child_progress_snapshots` are
+missing. The TiDB schema and cutover are therefore not verified. Apply the full
+`tidb-schema.sql` to the active TiDB database with a DDL-capable account before
+treating the cutover as complete. Do not switch stores until any writes accepted by
+TiDB have been considered and reconciled.
 
 ## Decisions
 
@@ -100,7 +104,7 @@ The canonical `supabase-schema.sql` was updated with `sync_operations` and its l
 privilege grants. **Re-run it in Supabase** before any cutover so Supabase can still
 accept replayed sync operations if a rollback is needed.
 
-## Phase 4 — Manual TiDB setup (not yet done)
+## Phase 4 — Manual TiDB setup (incomplete)
 
 1. In TiDB Cloud, create a cluster in **MySQL-compatible mode**. Confirm the Starter
    quota and region before selecting a tier.
@@ -113,7 +117,9 @@ accept replayed sync operations if a rollback is needed.
    FLUSH PRIVILEGES;
    ```
 
-3. Run `tidb-schema.sql` with an admin user. The app user never needs DDL rights.
+3. Run the full `tidb-schema.sql` with an admin user. The app user never needs DDL
+   rights. If production logs report a missing table, re-run the schema against the
+   active `TIDB_DATABASE`; its DDL is additive and safe to re-run.
 4. Restrict network access with TiDB Cloud's IP allowlist or private connectivity.
 5. Add these **server-only** Vercel variables. Do not prefix any of them with `VITE_`:
 

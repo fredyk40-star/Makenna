@@ -28,7 +28,10 @@ describe('GeminiTutorService', () => {
       localResult,
       '',
       true,
-    )).resolves.toBe(localResult);
+    )).resolves.toEqual({
+      ...localResult,
+      onlineError: 'The online tutor is unavailable. I used your lesson instead.',
+    });
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
 
     await expect(GeminiTutorService.answer(
@@ -110,6 +113,24 @@ describe('GeminiTutorService', () => {
       'What are vowels?',
       localResult,
     )).resolves.toBe(localResult);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('explains when online language support is off instead of implying it translated', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+
+    await expect(GeminiTutorService.answer(
+      'kid12345678',
+      'Explain this lesson in Twi.',
+      localResult,
+      '',
+      false,
+      'translate',
+      'twi',
+    )).resolves.toEqual({
+      ...localResult,
+      onlineError: 'Online language help is off. I used the lesson-only response instead.',
+    });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 

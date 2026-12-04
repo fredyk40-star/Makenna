@@ -2,6 +2,7 @@ import { ChildAccountService } from './ChildAccountService';
 
 const OFFLINE_TUTOR_MESSAGE = 'The online tutor is unavailable. I used your lesson instead.';
 const BUSY_TUTOR_MESSAGE = 'The online tutor is busy right now. I used your lesson instead.';
+const LOCAL_LANGUAGE_MESSAGE = 'Online language help is off. I used the lesson-only response instead.';
 
 const removePersonalDetails = (question, fullName) => {
   const safeQuestion = String(question || '');
@@ -24,13 +25,21 @@ export class GeminiTutorService {
       return localResult;
     }
     if (!allowOnlineAI) {
-      return localResult || { text: 'Ask a grown-up to turn on online AI for this activity.', unit: localResult?.unit || null };
+      const lessonResult = localResult || {
+        text: 'Ask a grown-up to turn on online AI for this activity.',
+        unit: null,
+      };
+      return language === 'english'
+        ? lessonResult
+        : withOnlineNotice(lessonResult, LOCAL_LANGUAGE_MESSAGE);
     }
     if (task === 'answer' && (!localResult?.matched || !localResult.unit)) return localResult;
     if (!localResult?.unit) {
       return localResult || { text: 'Choose a lesson first, then try this activity.', unit: null };
     }
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return localResult;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return withOnlineNotice(localResult, OFFLINE_TUTOR_MESSAGE);
+    }
 
     const safeQuestion = removePersonalDetails(question, fullName);
     if (!safeQuestion || safeQuestion.length > 500) return localResult;

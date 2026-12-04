@@ -56,8 +56,12 @@ backups cannot be restored if this key is lost.
 
 `DATA_STORE` defaults to `supabase`. TiDB Cloud MySQL-compatible mode is implemented
 behind the same server-side store contract but is only selected with
-`DATA_STORE=tidb` after its server-only credentials are configured. Never expose
-`TIDB_PASSWORD`, `TIDB_CA`, or any other database secret with a `VITE_` prefix.
+`DATA_STORE=tidb` after its server-only credentials are configured and the full
+`tidb-schema.sql` has been run against the selected database with a DDL-capable
+account. The runtime application user does not have DDL privileges. The schema is
+additive and safe to re-run; errors such as `Table 'makenna.<name>' doesn't exist`
+mean the schema is missing from the database selected by `TIDB_DATABASE`. Never
+expose `TIDB_PASSWORD`, `TIDB_CA`, or any other database secret with a `VITE_` prefix.
 The video catalog and uploaded video bytes use TiDB directly and require the
 same server-side TiDB credentials, independent of the global store selection.
 

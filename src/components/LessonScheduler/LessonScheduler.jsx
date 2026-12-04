@@ -113,7 +113,7 @@ const LessonSchedulerComponent = () => {
         >
           <FaChevronLeft />
         </motion.button>
-        <h3 className="font-bold text-lg">
+        <h3 className="min-w-0 text-center text-sm font-bold sm:text-lg">
           {getFormattedDate(weekSchedule[0]?.date)} - {getFormattedDate(weekSchedule[6]?.date)}
         </h3>
         <motion.button
@@ -126,18 +126,18 @@ const LessonSchedulerComponent = () => {
       </div>
 
       {/* Week View */}
-      <div className="grid grid-cols-7 gap-2 overflow-x-auto">
+      <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
         {weekSchedule.map(day => (
           <motion.div
             key={day.dateStr}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3 }}
-            className={`p-3 rounded-lg flex-shrink-0 w-36 md:w-auto ${
+            className={`min-w-0 rounded-lg p-2 sm:p-3 ${
               day.dateStr === new Date().toISOString().split('T')[0] ? 'bg-purple-100 dark:bg-purple-900/40 border border-purple-400' : 'bg-gray-100 dark:bg-gray-700'
             }`}
           >
-            <p className="font-bold text-center text-sm mb-2">
+            <p className="mb-2 break-words text-center text-xs font-bold sm:text-sm">
               {getDayName(day.date)} {getFormattedDate(day.date)}
             </p>
             <div className="space-y-2">
@@ -146,7 +146,7 @@ const LessonSchedulerComponent = () => {
               ) : (
                 day.lessons.map(lesson => (
                   <div key={lesson.id} className={`p-2 rounded-md ${lesson.completed ? 'bg-green-200 dark:bg-green-800' : 'bg-white dark:bg-gray-600'} shadow-sm`}>
-                    <p className="text-sm font-medium line-clamp-1">{lesson.subject} - {lesson.type}</p>
+                    <p className="break-words text-xs font-medium sm:text-sm">{lesson.subject} - {lesson.type}</p>
                     <p className="text-xs text-gray-500 dark:text-gray-300">{lesson.duration} min</p>
                     <div className="flex justify-between items-center mt-1">
                       {!lesson.completed ? (
@@ -191,7 +191,7 @@ const LessonSchedulerComponent = () => {
               initial={{ y: -50, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: -50, opacity: 0 }}
-              className="bg-white dark:bg-gray-800 rounded-xl p-6 w-full max-w-md shadow-lg"
+              className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-4 shadow-lg dark:bg-gray-800 sm:p-6"
             >
               <h3 className="text-xl font-bold mb-4">Add New Lesson</h3>
               <div className="space-y-3">

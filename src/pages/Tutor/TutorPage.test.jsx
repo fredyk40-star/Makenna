@@ -184,6 +184,52 @@ describe('Makenna Tutor page', () => {
     expect(screen.getByRole('combobox', { name: 'Tutor lesson' })).toBeInTheDocument();
   });
 
+  it('offers a guided hint from the selected lesson without needing Gemini', async () => {
+    mockState.curriculumAnswer.mockReturnValue(null);
+    mockState.geminiAnswer.mockImplementation(async (_childId, _text, local) => local);
+    renderTutorPage();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hint' }));
+
+    await screen.findByText(/here's a clue about Vowels/i);
+    expect(mockState.geminiAnswer).toHaveBeenCalledWith(
+      'kid12345678',
+      'Give me one small hint about this lesson without telling me the answer.',
+      expect.objectContaining({ unit: vowelsUnit, matched: true }),
+      'Ama Mensah',
+      false,
+      'hint',
+      'english',
+    );
+    expect(screen.getByRole('group', { name: 'Tutor activities' })).not.toHaveClass('overflow-x-auto');
+  });
+
+  it('shows a thinking state and prevents duplicate questions while answering', async () => {
+    let resolveGemini;
+    mockState.curriculumAnswer.mockReturnValue(mockState.localAnswer);
+    mockState.geminiAnswer.mockReturnValue(new Promise(resolve => {
+      resolveGemini = resolve;
+    }));
+    renderTutorPage();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Ask about your lessons' }), {
+      target: { value: 'What are vowels?' },
+    });
+    const sendButton = screen.getByRole('button', { name: 'Send question' });
+    fireEvent.click(sendButton);
+
+    expect(screen.getByRole('status')).toHaveTextContent('Makenna is thinking');
+    expect(sendButton).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Hint' })).toBeDisabled();
+
+    await act(async () => {
+      resolveGemini(mockState.localAnswer);
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
+  });
+
   it('keeps active alphabet lesson context local when Gemini is enabled', async () => {
     mockState.allowOnlineAI = true;
     renderTutorPage([{
@@ -265,5 +311,6 @@ describe('Makenna Tutor page', () => {
         'english',
       );
     });
+    expect(mockState.curriculumAnswer).not.toHaveBeenCalled();
   });
 });

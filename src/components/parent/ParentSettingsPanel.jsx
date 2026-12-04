@@ -13,7 +13,7 @@ import AlphabetPronunciationSettings from './AlphabetPronunciationSettings';
 import CredentialChangeSettings from './CredentialChangeSettings';
 
 const Section = ({ title, children }) => (
-  <div className="p-4 sm:p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft">
+  <div className="min-w-0 rounded-2xl bg-white p-3 shadow-soft dark:bg-gray-800 sm:p-6">
     <h3 className="font-baloo text-xl font-bold text-gray-800 dark:text-white mb-4">{title}</h3>
     {children}
   </div>
@@ -32,7 +32,7 @@ const ParentSettingsPanel = () => {
 
   return (
     <ParentGate title="Unlock parent settings">
-      <div className="space-y-6">
+      <div className="min-w-0 space-y-4 sm:space-y-6">
         <Section title="Parental controls">
           <ParentalControls />
         </Section>
@@ -91,18 +91,18 @@ const ParentSettingsPanel = () => {
               <p className="text-gray-600 dark:text-gray-300 mt-2 mb-6">
                 All alphabet and number progress will be permanently deleted.
               </p>
-              <div className="flex justify-center gap-4">
+              <div className="flex flex-col justify-center gap-3 sm:flex-row sm:gap-4">
                 <button
                   type="button"
                   onClick={() => setConfirmReset(false)}
-                  className="px-6 py-2 rounded-xl bg-gray-100 dark:bg-gray-700 font-semibold"
+                  className="min-h-11 rounded-xl bg-gray-100 px-6 py-2 font-semibold dark:bg-gray-700"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="px-6 py-2 rounded-xl bg-red-500 text-white font-semibold"
+                  className="min-h-11 rounded-xl bg-red-500 px-6 py-2 font-semibold text-white"
                 >
                   Yes, reset
                 </button>

@@ -34,10 +34,10 @@ const Settings = () => {
       variants={containerVariants}
       initial="hidden"
       animate="visible"
-      className="space-y-4 pb-20 sm:space-y-6"
+      className="min-w-0 space-y-4 pb-20 sm:space-y-6"
     >
-      <motion.div variants={itemVariants} className="flex items-center justify-between">
-        <h1 className="font-baloo text-3xl md:text-4xl font-bold text-gray-800 dark:text-white flex items-center gap-3">
+      <motion.div variants={itemVariants} className="flex min-w-0 items-center justify-between gap-3">
+        <h1 className="flex min-w-0 items-center gap-2 font-baloo text-2xl font-bold text-gray-800 dark:text-white sm:gap-3 sm:text-3xl md:text-4xl">
           <FaCog />
           Settings
         </h1>
@@ -45,7 +45,7 @@ const Settings = () => {
           onClick={toggleTheme}
           whileHover={{ scale: 1.1, rotate: 15 }}
           whileTap={{ scale: 0.9 }}
-          className="p-3 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200"
           aria-label={`Toggle theme, currently ${theme}`}
         >
           {isDark ? <FaSun /> : <FaMoon />}
@@ -54,7 +54,7 @@ const Settings = () => {
 
       <motion.div
         variants={itemVariants}
-        className="p-4 sm:p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft"
+        className="min-w-0 rounded-2xl bg-white p-3 shadow-soft dark:bg-gray-800 sm:p-6"
       >
         <div className="flex items-center gap-3 mb-4">
           <FaLanguage className="text-2xl text-purple-500" />
@@ -94,7 +94,7 @@ const Settings = () => {
 
       <motion.div
         variants={itemVariants}
-        className="p-4 sm:p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft"
+        className="min-w-0 rounded-2xl bg-white p-3 shadow-soft dark:bg-gray-800 sm:p-6"
       >
         <div className="flex items-center gap-3 mb-4">
           <FaMobileAlt className="text-2xl text-blue-500" />
@@ -141,14 +141,14 @@ const Settings = () => {
 
       <motion.div
         variants={itemVariants}
-        className="p-4 sm:p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft"
+        className="min-w-0 rounded-2xl bg-white p-3 shadow-soft dark:bg-gray-800 sm:p-6"
       >
         <AudioSettings />
       </motion.div>
 
       <motion.div
         variants={itemVariants}
-        className="p-4 sm:p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-soft"
+        className="min-w-0 rounded-2xl bg-white p-3 shadow-soft dark:bg-gray-800 sm:p-6"
       >
         <AccessibilitySettings />
       </motion.div>
