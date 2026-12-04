@@ -4,6 +4,7 @@ import { requireStore } from './_lib/store.js';
 import { verifySessionToken } from './_lib/developer-auth.js';
 import { HttpError, json, readBody, requirePost, withErrors } from './_lib/http.js';
 import { isWebPushConfigured, sendPushToAudience } from './_lib/web-push.js';
+import { serveLearningVideoMedia, serveLearningVideoThumbnail } from './_lib/learning-video-assets.js';
 
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 const MAX_THUMBNAIL_BYTES = 128 * 1024;
@@ -110,6 +111,13 @@ const toPublicVideo = (row) => {
 };
 
 const handler = async (req, res) => {
+  const requestUrl = new URL(req.url || '/', 'https://makenna.local');
+  const asset = typeof req.query?.asset === 'string'
+    ? req.query.asset
+    : requestUrl.searchParams.get('asset');
+  if (asset === 'thumbnail') return serveLearningVideoThumbnail(req, res);
+  if (asset === 'media') return serveLearningVideoMedia(req, res);
+
   if (req.method === 'GET') {
     const store = requireTiDBVideoStore();
     const rows = await store.listLearningVideos();

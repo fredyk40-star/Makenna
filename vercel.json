@@ -5,6 +5,28 @@
   "installCommand": "npm install",
   "rewrites": [
     {
+      "source": "/api/learning-video-thumbnail",
+      "has": [
+        { "type": "query", "key": "id", "value": "(?<id>.*)" }
+      ],
+      "destination": "/api/learning-videos?asset=thumbnail&id=:id"
+    },
+    {
+      "source": "/api/learning-video-thumbnail",
+      "destination": "/api/learning-videos?asset=thumbnail"
+    },
+    {
+      "source": "/api/learning-video-media",
+      "has": [
+        { "type": "query", "key": "id", "value": "(?<id>.*)" }
+      ],
+      "destination": "/api/learning-videos?asset=media&id=:id"
+    },
+    {
+      "source": "/api/learning-video-media",
+      "destination": "/api/learning-videos?asset=media"
+    },
+    {
       "source": "/((?!api/|assets/|favicon.ico|favicon.svg|manifest.json|service-worker.js|sw.js|workbox-.*|registerSW.js|offline.html|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico|css|js|json|txt|woff|woff2)$).*)",
       "destination": "/index.html"
     }

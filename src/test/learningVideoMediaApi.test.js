@@ -9,7 +9,7 @@ vi.mock('../../api/_lib/video-store.js', () => ({
   requireTiDBVideoStore: () => store,
 }));
 
-const handler = (await import('../../api/learning-video-media.js')).default;
+const handler = (await import('../../api/learning-videos.js')).default;
 
 const makeResponse = () => {
   const res = { statusCode: 200, headers: {}, body: null };
@@ -29,7 +29,8 @@ const makeResponse = () => {
 
 const request = ({ method = 'GET', range } = {}) => ({
   method,
-  url: '/api/learning-video-media?id=123e4567-e89b-42d3-a456-426614174000',
+  url: '/api/learning-videos?asset=media&id=123e4567-e89b-42d3-a456-426614174000',
+  query: { asset: 'media', id: '123e4567-e89b-42d3-a456-426614174000' },
   headers: range ? { range } : {},
 });
 
