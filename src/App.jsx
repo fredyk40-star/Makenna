@@ -20,6 +20,7 @@ import OfflineDetector from './components/common/OfflineDetector';
 import InstallPrompt from './components/common/InstallPrompt';
 import LoadingSpinner from './components/common/LoadingSpinner';
 import ErrorBoundary from './components/common/ErrorBoundary';
+import RouteErrorBoundary from './components/common/RouteErrorBoundary';
 import AIAssistant from './components/AIAssistant/AIAssistant';
 import { ROUTES } from './routes';
 import UpdatePreviewBanner from './components/UpdatePreview/UpdatePreviewBanner';
@@ -34,6 +35,7 @@ import {
   CO_OP_ARCADE_GAMES,
 } from './data/arcadeGamesData';
 import { isChunkLoadError, reloadOnceForChunkLoad } from './utils/chunkLoadRecovery';
+import { dispatchPwaSafeUpdateMoment } from './pwa/register';
 
 // Lazy load pages with error handling
 const lazyWithErrorHandler = (importFn) => {
@@ -166,6 +168,17 @@ const AssistantGate = () => {
   return <AIAssistant />;
 };
 
+const PwaSafeUpdatePoint = () => {
+  const location = useLocation();
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(dispatchPwaSafeUpdateMoment, 750);
+    return () => window.clearTimeout(timeoutId);
+  }, [location.key]);
+
+  return null;
+};
+
 const AppContent = () => {
   const { activeChild, isAuthenticated, loading } = useChildAccount();
 
@@ -210,6 +223,7 @@ const AppContent = () => {
       v7_relativeSplatPath: true
     }}>
       <OfflineDetector />
+      <PwaSafeUpdatePoint />
       <LearningTimeTracker />
       <CaptionDisplay />
       <SessionTimeoutOverlay />
@@ -217,9 +231,10 @@ const AppContent = () => {
       <VoiceGuideProvider>
         <AssistantGate />
         <UpdatePreviewBanner />
-        <AnimatePresence mode="wait">
-          <Suspense fallback={<LoadingSpinner />}>
-            <Routes>
+        <RouteErrorBoundary>
+          <AnimatePresence mode="wait">
+            <Suspense fallback={<LoadingSpinner />}>
+              <Routes>
               {/* Public Auth Routes */}
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
@@ -359,9 +374,10 @@ const AppContent = () => {
               ) : (
                 <Route path="*" element={<LoginPage />} />
               )}
-            </Routes>
-          </Suspense>
-        </AnimatePresence>
+              </Routes>
+            </Suspense>
+          </AnimatePresence>
+        </RouteErrorBoundary>
       </VoiceGuideProvider>
     </BrowserRouter>
   );

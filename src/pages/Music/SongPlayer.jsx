@@ -9,6 +9,9 @@ import { voiceGuide } from '../../services/VoiceGuideService';
 import { GamificationService } from '../../services/GamificationService';
 import { announceToScreenReader } from '../../utils/accessibility';
 import RecordingStore from '../../services/RecordingStore';
+import { setPwaUpdateBlocked } from '../../pwa/register';
+
+const UPDATE_BLOCKER = 'song-player-recording';
 
 const SongPlayer = () => {
   const { songId } = useParams();
@@ -370,6 +373,9 @@ const SongPlayer = () => {
         stream.getTracks().forEach(track => track.stop());
         if (!blob.size) {
           if (mountedRef.current) setRecordingError('No audio was captured. Check the microphone and try again.');
+          audioChunksRef.current = [];
+          mediaRecorderRef.current = null;
+          setPwaUpdateBlocked(UPDATE_BLOCKER, false);
           return;
         }
         try {
@@ -386,12 +392,14 @@ const SongPlayer = () => {
         } finally {
           audioChunksRef.current = [];
           mediaRecorderRef.current = null;
+          setPwaUpdateBlocked(UPDATE_BLOCKER, false);
           if (mountedRef.current) setShowRecording(false);
         }
         if (mountedRef.current) voiceGuide.speak('Great recording! You can listen to it again anytime.');
       };
 
       mediaRecorderRef.current.start();
+      setPwaUpdateBlocked(UPDATE_BLOCKER, true);
       setShowRecording(true);
       setRecordingTime(0);
       recordingTimeRef.current = 0;
@@ -403,6 +411,7 @@ const SongPlayer = () => {
 
       voiceGuide.speak('Recording started! Sing beautifully!');
     } catch (error) {
+      setPwaUpdateBlocked(UPDATE_BLOCKER, false);
       stream?.getTracks().forEach(track => track.stop());
       setShowRecording(false);
       setRecordingError(`Microphone access is needed to record. ${error.message}`);

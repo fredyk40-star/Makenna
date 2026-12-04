@@ -84,6 +84,7 @@ and cutover is explicitly approved.
 - Legacy PIN/password hashes are upgraded to salted scrypt hashes automatically on the next successful verification. Developer reset links are single-use, and sign-in/recovery/tutor throttles are shared across serverless instances via Supabase.
 - Developer login is restricted to `addaifrederick72@gmail.com` and a strong password. Reset links are only sent to that mailbox.
 - Children already signed in on a device can keep using the app offline; signing in on a new device requires a network connection.
+- Installed PWAs check for updates at launch, reconnect, and when returning to the app. Updates download automatically and apply at a safe transition; uninstalling and reinstalling is not required.
 
 Production setup in Vercel:
 

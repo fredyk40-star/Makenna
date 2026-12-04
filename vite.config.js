@@ -11,16 +11,15 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      // Activate new builds immediately so clients never keep running an old
-      // bundle that still contains client-side database access.
-      registerType: 'autoUpdate',
+      // The app activates waiting updates at a safe route/idle boundary.
+      registerType: 'prompt',
       // App registration is handled in src/pwa/register.js; avoid registering
       // the worker twice from the generated script.
       injectRegister: null,
       manifest: false, 
       workbox: {
         clientsClaim: true,
-        skipWaiting: true,
+        skipWaiting: false,
         cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,mp3,ogg,wav,m4a}'],
         // Device startup images are large and only used by iOS at launch.

@@ -7,6 +7,9 @@ import { useMusicProgress } from '../../hooks/useMusicProgress';
 import { voiceGuide } from '../../services/VoiceGuideService';
 import { useChildAccount } from '../../context/useChildAccount';
 import RecordingStore from '../../services/RecordingStore';
+import { setPwaUpdateBlocked } from '../../pwa/register';
+
+const UPDATE_BLOCKER = 'record-voice-recording';
 
 const RecordVoice = () => {
   const { songId } = useParams();
@@ -115,6 +118,9 @@ const RecordVoice = () => {
             setIsSaving(false);
             setErrorMessage('No audio was captured. Check the microphone and try again.');
           }
+          audioChunksRef.current = [];
+          mediaRecorderRef.current = null;
+          setPwaUpdateBlocked(UPDATE_BLOCKER, false);
           return;
         }
         try {
@@ -135,10 +141,12 @@ const RecordVoice = () => {
         } finally {
           audioChunksRef.current = [];
           mediaRecorderRef.current = null;
+          setPwaUpdateBlocked(UPDATE_BLOCKER, false);
         }
       };
 
       recorder.start();
+      setPwaUpdateBlocked(UPDATE_BLOCKER, true);
       setIsRecording(true);
       setRecordingTime(0);
       recordingTimeRef.current = 0;
@@ -152,6 +160,7 @@ const RecordVoice = () => {
 
       voiceGuide.speak('Recording started! Sing beautifully!');
     } catch (error) {
+      setPwaUpdateBlocked(UPDATE_BLOCKER, false);
       stream?.getTracks().forEach(track => track.stop());
       setIsRecording(false);
       setErrorMessage(`Microphone access is needed to record. ${error.message}`);

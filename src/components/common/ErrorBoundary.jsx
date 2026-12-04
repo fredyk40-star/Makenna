@@ -32,9 +32,10 @@ class ErrorBoundary extends Component {
     });
 
     // Check if error is recoverable
-    const isNetworkError = error.message.includes('network') || 
-                           error.message.includes('offline') ||
-                           error.message.includes('fetch');
+    const errorMessage = String(error?.message ?? error).toLowerCase();
+    const isNetworkError = errorMessage.includes('network') ||
+                           errorMessage.includes('offline') ||
+                           errorMessage.includes('fetch');
     
     const hasChunkLoadError = isChunkLoadError(error);
     
@@ -95,6 +96,15 @@ class ErrorBoundary extends Component {
             >
               {this.state.recoverable ? 'Try Again' : 'Refresh Page'}
             </button>
+            {this.props.onGoHome && (
+              <button
+                type="button"
+                onClick={this.props.onGoHome}
+                className="ml-3 rounded-xl border border-gray-300 px-4 py-2 font-semibold text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+              >
+                Go to Home
+              </button>
+            )}
           </div>
         </motion.div>
       );
