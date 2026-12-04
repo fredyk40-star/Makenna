@@ -227,6 +227,7 @@ CREATE TABLE IF NOT EXISTS public.learning_videos (
   video_url TEXT NOT NULL,
   storage_path TEXT,
   captions_url TEXT,
+  thumbnail_url TEXT,
   published BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -234,6 +235,9 @@ CREATE TABLE IF NOT EXISTS public.learning_videos (
 
 ALTER TABLE public.learning_videos
   ADD COLUMN IF NOT EXISTS captions_url TEXT;
+
+ALTER TABLE public.learning_videos
+  ADD COLUMN IF NOT EXISTS thumbnail_url TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_learning_videos_published_created
   ON public.learning_videos (published, created_at DESC);

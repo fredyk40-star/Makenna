@@ -9,6 +9,29 @@ const getYoutubeId = (url) => {
   return '';
 };
 
+const getSafeHttpsUrl = (value) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password ? url.toString() : '';
+  } catch {
+    return '';
+  }
+};
+
+export const getVideoThumbnail = (videoUrl, thumbnailUrl = '') => {
+  const suppliedUrl = getSafeHttpsUrl(thumbnailUrl);
+  if (suppliedUrl) return suppliedUrl;
+
+  const safeVideoUrl = getSafeHttpsUrl(videoUrl);
+  if (!safeVideoUrl) return null;
+  const url = new URL(safeVideoUrl);
+
+  const youtubeId = getYoutubeId(url);
+  return /^[A-Za-z0-9_-]{11}$/.test(youtubeId)
+    ? `https://img.youtube.com/vi/${youtubeId}/hqdefault.jpg`
+    : null;
+};
+
 export const getVideoPlayback = (value) => {
   if (typeof value === 'string' && value.startsWith('/')) {
     let localUrl;

@@ -51,7 +51,7 @@ export class LearningVideoService {
     return data.video;
   }
 
-  static async uploadVideo({ file, title, description, category, captionsUrl }) {
+  static async uploadVideo({ file, title, description, category, captionsUrl, thumbnailUrl }) {
     if (!file || typeof file.size !== 'number' || typeof file.type !== 'string') {
       throw new Error('Choose a video file to upload.');
     }
@@ -86,6 +86,7 @@ export class LearningVideoService {
           description,
           category,
           captionsUrl,
+          thumbnailUrl,
           sourceType: 'upload',
         },
       });
@@ -100,10 +101,10 @@ export class LearningVideoService {
     }
   }
 
-  static async updateVideo(id, { title, description, category, captionsUrl }) {
+  static async updateVideo(id, { title, description, category, captionsUrl, thumbnailUrl }) {
     const data = await postVideoAction('update', {
       id,
-      video: { title, description, category, captionsUrl },
+      video: { title, description, category, captionsUrl, thumbnailUrl },
     });
     return data.video;
   }

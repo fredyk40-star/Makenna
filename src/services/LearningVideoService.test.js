@@ -42,6 +42,7 @@ describe('LearningVideoService uploads', () => {
       description: '',
       category: 'Alphabet',
       captionsUrl: '',
+      thumbnailUrl: 'https://cdn.example.test/first-sounds.jpg',
     });
 
     const calls = mocks.postApi.mock.calls.map(([, body]) => body);
@@ -53,7 +54,11 @@ describe('LearningVideoService uploads', () => {
     ]);
     expect(calls[1].chunkIndex).toBe(0);
     expect(calls[2]).toMatchObject({ chunkIndex: 1, chunkBase64: 'QUE=' });
-    expect(calls[3].video).toMatchObject({ id: uploadId, sourceType: 'upload' });
+    expect(calls[3].video).toMatchObject({
+      id: uploadId,
+      sourceType: 'upload',
+      thumbnailUrl: 'https://cdn.example.test/first-sounds.jpg',
+    });
     expect(calls.every(body => body.developerToken === 'developer-session')).toBe(true);
   });
 
@@ -92,6 +97,7 @@ describe('LearningVideoService uploads', () => {
       description: 'A new description',
       category: 'Alphabet',
       captionsUrl: 'https://cdn.example.test/captions.vtt',
+      thumbnailUrl: 'https://cdn.example.test/updated-thumbnail.jpg',
     })).resolves.toMatchObject({
       id: uploadId,
       title: 'Updated lesson',
@@ -106,6 +112,7 @@ describe('LearningVideoService uploads', () => {
         description: 'A new description',
         category: 'Alphabet',
         captionsUrl: 'https://cdn.example.test/captions.vtt',
+        thumbnailUrl: 'https://cdn.example.test/updated-thumbnail.jpg',
       },
       developerToken: 'developer-session',
     });

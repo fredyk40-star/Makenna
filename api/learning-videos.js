@@ -57,6 +57,22 @@ const validateVideoUrl = (value) => {
   return url.toString();
 };
 
+const validateThumbnailUrl = (value) => {
+  if (value === undefined || value === null) return '';
+  const rawUrl = textField(value, 'Thumbnail URL', 2048);
+  if (!rawUrl) return '';
+  let url;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    throw new HttpError(400, 'Enter a valid HTTPS thumbnail URL.');
+  }
+  if (url.protocol !== 'https:' || url.username || url.password) {
+    throw new HttpError(400, 'Thumbnail URLs must use HTTPS and cannot include credentials.');
+  }
+  return url.toString();
+};
+
 const toPublicVideo = (row) => ({
   id: row.id,
   title: row.title,
@@ -65,6 +81,7 @@ const toPublicVideo = (row) => ({
   sourceType: row.source_type,
   videoUrl: row.video_url,
   captionsUrl: row.captions_url || '',
+  thumbnailUrl: row.thumbnail_url || '',
   createdAt: row.created_at,
 });
 
@@ -168,6 +185,7 @@ const handler = async (req, res) => {
     const description = textField(video.description, 'Description', 500);
     const category = CATEGORIES.has(video.category) ? video.category : 'General';
     const captionsUrl = video.captionsUrl ? textField(video.captionsUrl, 'Captions URL', 2048) : '';
+    const thumbnailUrl = validateThumbnailUrl(video.thumbnailUrl);
     if (captionsUrl) {
       let captions;
       try {
@@ -210,6 +228,7 @@ const handler = async (req, res) => {
       video_url: videoUrl,
       storage_path: storagePath,
       captions_url: captionsUrl || null,
+      thumbnail_url: thumbnailUrl || null,
       content_type: contentType,
       file_size: fileSize,
       published: true,
@@ -237,6 +256,9 @@ const handler = async (req, res) => {
     const description = textField(video.description, 'Description', 500);
     if (!CATEGORIES.has(video.category)) throw new HttpError(400, 'Choose a supported video subject.');
     const captionsUrl = video.captionsUrl ? textField(video.captionsUrl, 'Captions URL', 2048) : '';
+    const thumbnailUrl = Object.prototype.hasOwnProperty.call(video, 'thumbnailUrl')
+      ? validateThumbnailUrl(video.thumbnailUrl)
+      : current.thumbnail_url || '';
     if (captionsUrl) {
       let captions;
       try {
@@ -258,6 +280,7 @@ const handler = async (req, res) => {
       description,
       category: video.category,
       captions_url: captionsUrl || null,
+      thumbnail_url: thumbnailUrl || null,
       updated_at: new Date().toISOString(),
     };
     await store.upsertLearningVideo(row);

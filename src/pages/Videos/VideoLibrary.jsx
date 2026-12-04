@@ -5,10 +5,52 @@ import { LearningVideoService } from '../../services/LearningVideoService';
 import { NotificationBellService } from '../../services/NotificationBellService';
 import { StorageService } from '../../services/StorageService';
 import { useChildAccount } from '../../context/useChildAccount';
-import { getVideoPlayback } from '../../utils/videoPlayback';
+import { getVideoPlayback, getVideoThumbnail } from '../../utils/videoPlayback';
 
 const CATEGORIES = ['All', 'Alphabet', 'Reading', 'Numbers', 'Maths', 'Shapes', 'Colours', 'Science', 'Ghana', 'General'];
 const LAST_VIDEO_CHECK_PREFIX = 'makenna_video_notification_check_v1_';
+
+const VideoCard = ({ video, isNew, onClick }) => {
+  const [thumbnailFailed, setThumbnailFailed] = useState(false);
+  const thumbnailUrl = getVideoThumbnail(video.videoUrl, video.thumbnailUrl);
+
+  return (
+    <motion.button
+      type="button"
+      onClick={onClick}
+      whileTap={{ scale: 0.98 }}
+      disabled={!getVideoPlayback(video.videoUrl)}
+      className="group overflow-hidden rounded-2xl bg-white text-left shadow-soft transition-shadow hover:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed dark:bg-gray-800"
+      aria-label={`Watch ${video.title}${isNew ? ', new video' : ''}`}
+    >
+      <div className="relative flex aspect-video items-center justify-center overflow-hidden bg-gradient-to-br from-indigo-500 to-violet-400 text-white">
+        {!thumbnailFailed && thumbnailUrl && (
+          <img
+            src={thumbnailUrl}
+            alt=""
+            aria-hidden="true"
+            loading="lazy"
+            decoding="async"
+            onError={() => setThumbnailFailed(true)}
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        )}
+        {(!thumbnailUrl || thumbnailFailed) && (
+          <FaVideo className="absolute left-4 top-4 text-2xl opacity-60" aria-hidden="true" />
+        )}
+        <span className="z-10 flex h-14 w-14 items-center justify-center rounded-full bg-black/40 text-2xl text-white shadow transition-transform group-hover:scale-110" aria-hidden="true">
+          <FaPlay />
+        </span>
+        {isNew && <span className="absolute right-3 top-3 z-10 rounded-full bg-yellow-300 px-3 py-1 text-xs font-bold text-indigo-950">NEW</span>}
+      </div>
+      <div className="p-4">
+        <span className="text-xs font-bold uppercase tracking-wide text-violet-600 dark:text-violet-300">{video.category}</span>
+        <h2 className="mt-1 font-baloo text-lg font-bold text-gray-800 dark:text-white">{video.title}</h2>
+        {video.description && <p className="mt-1 line-clamp-2 text-sm text-gray-600 dark:text-gray-300">{video.description}</p>}
+      </div>
+    </motion.button>
+  );
+};
 
 const VideoLibrary = () => {
   const { activeChild } = useChildAccount();
@@ -100,7 +142,7 @@ const VideoLibrary = () => {
           </span>
           <div>
             <h1 id="video-library-title" className="font-baloo text-2xl font-bold sm:text-3xl">Watch &amp; Learn</h1>
-            <p className="mt-1 text-white/90">Choose a short video, then watch it right here with your grown-up nearby.</p>
+            <p className="mt-1 text-white/90">Choose a video to learn together. Ask your grown-up to help you pick one.</p>
           </div>
         </div>
       </header>
@@ -157,31 +199,14 @@ const VideoLibrary = () => {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {filteredVideos.map(video => {
-          const playbackSource = getVideoPlayback(video.videoUrl);
           const isNew = Date.now() - Date.parse(video.createdAt) < 7 * 24 * 60 * 60 * 1000;
           return (
-            <motion.button
+            <VideoCard
               key={video.id}
-              type="button"
+              video={video}
+              isNew={isNew}
               onClick={() => openVideo(video)}
-              whileTap={{ scale: 0.98 }}
-              disabled={!playbackSource}
-              className="group overflow-hidden rounded-2xl bg-white text-left shadow-soft transition-shadow hover:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed dark:bg-gray-800"
-              aria-label={`Watch ${video.title}${isNew ? ', new video' : ''}`}
-            >
-              <div className="relative flex aspect-video items-center justify-center bg-gradient-to-br from-indigo-500 to-violet-400 text-white">
-                <FaVideo className="absolute left-4 top-4 text-2xl opacity-40" aria-hidden="true" />
-                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/25 text-2xl transition-transform group-hover:scale-110" aria-hidden="true">
-                  <FaPlay />
-                </span>
-                {isNew && <span className="absolute right-3 top-3 rounded-full bg-yellow-300 px-3 py-1 text-xs font-bold text-indigo-950">NEW</span>}
-              </div>
-              <div className="p-4">
-                <span className="text-xs font-bold uppercase tracking-wide text-violet-600 dark:text-violet-300">{video.category}</span>
-                <h2 className="mt-1 font-baloo text-lg font-bold text-gray-800 dark:text-white">{video.title}</h2>
-                {video.description && <p className="mt-1 line-clamp-2 text-sm text-gray-600 dark:text-gray-300">{video.description}</p>}
-              </div>
-            </motion.button>
+            />
           );
         })}
       </div>

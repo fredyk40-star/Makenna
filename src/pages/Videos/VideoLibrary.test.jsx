@@ -33,13 +33,38 @@ describe('VideoLibrary', () => {
   it('plays a selected lesson in an in-app modal', async () => {
     render(<VideoLibrary />);
 
-    fireEvent.click(await screen.findByRole('button', { name: /watch count the stars/i }));
+    const card = await screen.findByRole('button', { name: /watch count the stars/i });
+    expect(card.querySelector('img')).toHaveAttribute(
+      'src',
+      'https://img.youtube.com/vi/abcdefghijk/hqdefault.jpg',
+    );
+    fireEvent.click(card);
 
     expect(await screen.findByRole('dialog', { name: 'Count the stars' })).toBeInTheDocument();
     expect(screen.getByTitle('Count the stars')).toHaveAttribute(
       'src',
       'https://www.youtube-nocookie.com/embed/abcdefghijk?rel=0',
     );
+  });
+
+  it('uses a supplied thumbnail and keeps the video playable when its image fails', async () => {
+    LearningVideoService.getPublishedVideos.mockResolvedValue([{
+      ...lessonVideo,
+      videoUrl: 'https://cdn.example/counting.mp4',
+      thumbnailUrl: 'https://cdn.example/counting.jpg',
+    }]);
+    render(<VideoLibrary />);
+
+    const card = await screen.findByRole('button', { name: /watch count the stars/i });
+    const image = card.querySelector('img');
+    expect(image).toHaveAttribute('src', 'https://cdn.example/counting.jpg');
+
+    fireEvent.error(image);
+
+    expect(card.querySelector('img')).toBeNull();
+    expect(card).toBeEnabled();
+    fireEvent.click(card);
+    expect(await screen.findByRole('dialog', { name: 'Count the stars' })).toBeInTheDocument();
   });
 
   it('renders only a real supplied WebVTT track for direct videos', async () => {

@@ -156,6 +156,7 @@ CREATE TABLE IF NOT EXISTS learning_videos (
   video_url TEXT NOT NULL,
   storage_path VARCHAR(512) NULL,
   captions_url TEXT NULL,
+  thumbnail_url TEXT NULL,
   content_type VARCHAR(32) NULL,
   file_size BIGINT UNSIGNED NULL,
   published TINYINT(1) NOT NULL DEFAULT 1,
@@ -165,6 +166,9 @@ CREATE TABLE IF NOT EXISTS learning_videos (
 
 ALTER TABLE learning_videos
   ADD COLUMN IF NOT EXISTS captions_url TEXT NULL;
+
+ALTER TABLE learning_videos
+  ADD COLUMN IF NOT EXISTS thumbnail_url TEXT NULL;
 
 ALTER TABLE learning_videos
   ADD COLUMN IF NOT EXISTS content_type VARCHAR(32) NULL;

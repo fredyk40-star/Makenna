@@ -47,7 +47,7 @@ const COLUMNS = {
   ]),
   learning_videos: new Set([
     'id', 'title', 'description', 'category', 'source_type', 'video_url',
-    'storage_path', 'captions_url', 'content_type', 'file_size', 'published', 'created_at', 'updated_at',
+    'storage_path', 'captions_url', 'thumbnail_url', 'content_type', 'file_size', 'published', 'created_at', 'updated_at',
   ]),
   learning_video_uploads: new Set(['id', 'content_type', 'file_size', 'total_chunks', 'created_at', 'expires_at']),
   learning_video_chunks: new Set(['video_id', 'chunk_index', 'chunk_data', 'created_at']),

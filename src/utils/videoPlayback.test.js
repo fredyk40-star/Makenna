@@ -1,5 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { getVideoPlayback } from './videoPlayback';
+import { getVideoPlayback, getVideoThumbnail } from './videoPlayback';
+
+describe('getVideoThumbnail', () => {
+  it('derives YouTube thumbnails and prefers a safe supplied thumbnail', () => {
+    expect(getVideoThumbnail('https://youtu.be/abcdefghijk')).toBe(
+      'https://img.youtube.com/vi/abcdefghijk/hqdefault.jpg',
+    );
+    expect(getVideoThumbnail(
+      'https://youtu.be/abcdefghijk',
+      'https://cdn.example/lesson.jpg',
+    )).toBe('https://cdn.example/lesson.jpg');
+    expect(getVideoThumbnail(
+      'https://vimeo.com/123456',
+      'http://cdn.example/lesson.jpg',
+    )).toBeNull();
+  });
+
+  it('does not derive thumbnails for unsupported or unsafe video URLs', () => {
+    expect(getVideoThumbnail('https://cdn.example/lesson.mp4')).toBeNull();
+    expect(getVideoThumbnail('javascript:alert(1)', 'https://user:pass@cdn.example/thumb.jpg')).toBeNull();
+  });
+});
 
 describe('getVideoPlayback', () => {
   it('accepts only the first-party TiDB media endpoint for uploaded videos', () => {

@@ -59,7 +59,14 @@ beforeEach(() => {
 describe('learning videos API', () => {
   it('only exposes published videos to child clients', async () => {
     store.listLearningVideos.mockResolvedValue([
-      { id: 'public', title: 'Public', published: true, source_type: 'url', video_url: 'https://youtu.be/abcdefghijk' },
+      {
+        id: 'public',
+        title: 'Public',
+        published: true,
+        source_type: 'url',
+        video_url: 'https://youtu.be/abcdefghijk',
+        thumbnail_url: 'https://cdn.example.test/public.jpg',
+      },
       { id: 'draft', title: 'Draft', published: false, source_type: 'url', video_url: 'https://youtu.be/lmnopqrstuv' },
     ]);
     const res = makeResponse();
@@ -68,6 +75,7 @@ describe('learning videos API', () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.body.videos.map(video => video.id)).toEqual(['public']);
+    expect(res.body.videos[0].thumbnailUrl).toBe('https://cdn.example.test/public.jpg');
   });
 
   it('requires a developer session and rejects unsafe hosted URLs', async () => {
@@ -107,6 +115,21 @@ describe('learning videos API', () => {
 
     expect(invalidCaptions.statusCode).toBe(400);
     expect(store.upsertLearningVideo).not.toHaveBeenCalled();
+
+    const invalidThumbnail = makeResponse();
+    await handler(request('POST', {
+      action: 'save',
+      developerToken: 'valid',
+      video: {
+        title: 'Video with invalid thumbnail',
+        sourceType: 'url',
+        videoUrl: 'https://youtu.be/abcdefghijk',
+        thumbnailUrl: 'http://example.com/thumbnail.jpg',
+      },
+    }), invalidThumbnail);
+
+    expect(invalidThumbnail.statusCode).toBe(400);
+    expect(store.upsertLearningVideo).not.toHaveBeenCalled();
   });
 
   it('stores a valid developer-published video in the shared catalog', async () => {
@@ -122,6 +145,7 @@ describe('learning videos API', () => {
         sourceType: 'url',
         videoUrl: 'https://cdn.example/letter.mp4',
         captionsUrl: 'https://cdn.example/letter-captions.vtt',
+        thumbnailUrl: 'https://cdn.example/letter.jpg',
       },
     }), res);
 
@@ -131,12 +155,66 @@ describe('learning videos API', () => {
       category: 'Alphabet',
       source_type: 'url',
       captions_url: 'https://cdn.example/letter-captions.vtt',
+      thumbnail_url: 'https://cdn.example/letter.jpg',
       content_type: null,
       file_size: null,
       published: true,
     }));
     expect(res.body.video.videoUrl).toBe('https://cdn.example/letter.mp4');
     expect(res.body.video.captionsUrl).toBe('https://cdn.example/letter-captions.vtt');
+    expect(res.body.video.thumbnailUrl).toBe('https://cdn.example/letter.jpg');
+  });
+
+  it('updates and returns a safe thumbnail URL without changing the existing media source', async () => {
+    store.findLearningVideo.mockResolvedValue({
+      id: '123e4567-e89b-42d3-a456-426614174000',
+      source_type: 'url',
+      video_url: 'https://youtu.be/abcdefghijk',
+    });
+    const res = makeResponse();
+
+    await handler(request('POST', {
+      action: 'update',
+      developerToken: 'valid',
+      id: '123e4567-e89b-42d3-a456-426614174000',
+      video: {
+        title: 'Updated lesson',
+        description: '',
+        category: 'Alphabet',
+        thumbnailUrl: 'https://cdn.example/updated.jpg',
+      },
+    }), res);
+
+    expect(store.upsertLearningVideo).toHaveBeenCalledWith(expect.objectContaining({
+      video_url: 'https://youtu.be/abcdefghijk',
+      thumbnail_url: 'https://cdn.example/updated.jpg',
+    }));
+    expect(res.body.video.thumbnailUrl).toBe('https://cdn.example/updated.jpg');
+  });
+
+  it('preserves an existing thumbnail when older clients omit the optional field', async () => {
+    store.findLearningVideo.mockResolvedValue({
+      id: '123e4567-e89b-42d3-a456-426614174000',
+      source_type: 'url',
+      video_url: 'https://youtu.be/abcdefghijk',
+      thumbnail_url: 'https://cdn.example/existing.jpg',
+    });
+    const res = makeResponse();
+
+    await handler(request('POST', {
+      action: 'update',
+      developerToken: 'valid',
+      id: '123e4567-e89b-42d3-a456-426614174000',
+      video: {
+        title: 'Updated lesson',
+        description: '',
+        category: 'Alphabet',
+      },
+    }), res);
+
+    expect(store.upsertLearningVideo).toHaveBeenCalledWith(expect.objectContaining({
+      thumbnail_url: 'https://cdn.example/existing.jpg',
+    }));
   });
 
   it('creates an ID for hosted videos when the developer form does not provide one', async () => {

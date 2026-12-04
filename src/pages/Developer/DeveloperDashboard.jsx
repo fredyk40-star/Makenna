@@ -7,6 +7,7 @@ import { SupportService } from '../../services/SupportService';
 import { FaUser, FaTrash, FaUndo, FaDownload, FaStar, FaChartBar, FaDatabase, FaCog, FaSignOutAlt, FaSync, FaRocket, FaRobot, FaPlus, FaEnvelope, FaKey, FaCheck, FaVideo, FaEdit, FaEye } from 'react-icons/fa';
 import appMetadata from '../../../package.json';
 import { LearningVideoService } from '../../services/LearningVideoService';
+import { getVideoThumbnail } from '../../utils/videoPlayback';
 
 const isDirectVideoUrl = (value) => {
   try {
@@ -36,6 +37,21 @@ const getVideoEmbedUrl = (value) => {
   } catch {
     return null;
   }
+};
+
+const ThumbnailPreview = ({ src }) => {
+  const [failedSrc, setFailedSrc] = useState('');
+  if (failedSrc === src) {
+    return <p className="text-xs text-gray-400" role="status">Thumbnail preview could not be loaded.</p>;
+  }
+  return (
+    <img
+      src={src}
+      alt="Video thumbnail preview"
+      className="aspect-video w-full rounded-lg object-cover"
+      onError={() => setFailedSrc(src)}
+    />
+  );
 };
 
 const DeveloperDashboard = () => {
@@ -100,6 +116,7 @@ const DeveloperDashboard = () => {
     sourceType: 'url',
     videoUrl: '',
     captionsUrl: '',
+    thumbnailUrl: '',
   });
   const [videoFile, setVideoFile] = useState(null);
   const [videoLoading, setVideoLoading] = useState(false);
@@ -110,6 +127,7 @@ const DeveloperDashboard = () => {
   const [previewVideo, setPreviewVideo] = useState(null);
   const videoFormRef = useRef(null);
   const supportsVideoCaptions = videoForm.sourceType === 'upload' || isDirectVideoUrl(videoForm.videoUrl);
+  const thumbnailPreviewUrl = getVideoThumbnail(videoForm.videoUrl, videoForm.thumbnailUrl);
 
   const loadBackups = useCallback(async () => {
     try {
@@ -264,6 +282,7 @@ const DeveloperDashboard = () => {
           description: videoForm.description,
           category: videoForm.category,
           captionsUrl: supportsVideoCaptions ? videoForm.captionsUrl : '',
+          thumbnailUrl: videoForm.thumbnailUrl,
         })
         : videoForm.sourceType === 'upload'
         ? await LearningVideoService.uploadVideo({
@@ -272,13 +291,14 @@ const DeveloperDashboard = () => {
           description: videoForm.description,
           category: videoForm.category,
           captionsUrl: supportsVideoCaptions ? videoForm.captionsUrl : '',
+          thumbnailUrl: videoForm.thumbnailUrl,
         })
         : await LearningVideoService.addHostedVideo({
           ...videoForm,
           captionsUrl: supportsVideoCaptions ? videoForm.captionsUrl : '',
         });
       setLearningVideos(current => [savedVideo, ...current.filter(video => video.id !== savedVideo.id)]);
-      setVideoForm({ title: '', description: '', category: 'General', sourceType: 'url', videoUrl: '', captionsUrl: '' });
+      setVideoForm({ title: '', description: '', category: 'General', sourceType: 'url', videoUrl: '', captionsUrl: '', thumbnailUrl: '' });
       setVideoFile(null);
       setEditingVideoId(null);
       videoFormRef.current?.reset();
@@ -301,7 +321,7 @@ const DeveloperDashboard = () => {
       setLearningVideos(current => current.filter(item => item.id !== video.id));
       if (editingVideoId === video.id) {
         setEditingVideoId(null);
-        setVideoForm({ title: '', description: '', category: 'General', sourceType: 'url', videoUrl: '', captionsUrl: '' });
+        setVideoForm({ title: '', description: '', category: 'General', sourceType: 'url', videoUrl: '', captionsUrl: '', thumbnailUrl: '' });
       }
       if (previewVideo?.id === video.id) setPreviewVideo(null);
       setVideoMessage('Video removed from the children’s library.');
@@ -322,6 +342,7 @@ const DeveloperDashboard = () => {
       sourceType: video.sourceType,
       videoUrl: video.sourceType === 'url' ? video.videoUrl : '',
       captionsUrl: video.captionsUrl || '',
+      thumbnailUrl: video.thumbnailUrl || '',
     });
     setVideoFile(null);
     videoFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1578,6 +1599,26 @@ const DeveloperDashboard = () => {
                 />
               </label>
             )}
+            <label className="block space-y-1">
+              <span className="text-sm font-semibold">Thumbnail image URL (optional)</span>
+              <input
+                type="url"
+                maxLength={2048}
+                value={videoForm.thumbnailUrl}
+                onChange={event => setVideoForm(current => ({ ...current, thumbnailUrl: event.target.value }))}
+                className="min-h-[44px] w-full rounded-lg border border-gray-600 bg-gray-700 px-3 text-white"
+                placeholder="https://example.com/lesson-thumbnail.jpg"
+              />
+              <span className="block text-xs text-gray-400">
+                YouTube thumbnails are added automatically. Use an HTTPS image link for other videos.
+              </span>
+            </label>
+            {thumbnailPreviewUrl && (
+              <div className="max-w-sm space-y-2">
+                <span className="text-sm font-semibold">Thumbnail preview</span>
+                <ThumbnailPreview key={thumbnailPreviewUrl} src={thumbnailPreviewUrl} />
+              </div>
+            )}
             {videoError && <p className="rounded-lg bg-red-900/40 p-3 text-sm text-red-200" role="alert">{videoError}</p>}
             {videoMessage && <p className="rounded-lg bg-green-900/40 p-3 text-sm text-green-200" role="status">{videoMessage}</p>}
             <button
@@ -1593,7 +1634,7 @@ const DeveloperDashboard = () => {
                 type="button"
                 onClick={() => {
                   setEditingVideoId(null);
-                  setVideoForm({ title: '', description: '', category: 'General', sourceType: 'url', videoUrl: '', captionsUrl: '' });
+                  setVideoForm({ title: '', description: '', category: 'General', sourceType: 'url', videoUrl: '', captionsUrl: '', thumbnailUrl: '' });
                   setVideoFile(null);
                   videoFormRef.current?.reset();
                 }}
